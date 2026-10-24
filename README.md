@@ -71,6 +71,19 @@ Open [http://localhost:5173](http://localhost:5173) in your browser.
    docker compose --profile production up
    ```
 
+### Self-host without Cloudflare
+
+The production container needs **no Cloudflare account, Workers, Pages, or Wrangler**.
+The image builds the app with `pnpm run build:node` and serves it through a plain
+Node.js HTTP server (`pnpm run start:node` → `scripts/serve.mjs`), which runs the
+full app including the server routes (`/api/chat`, `/api/health`, ...). Cloudflare
+is only involved in the optional hosted deployment (`pnpm run deploy` → Cloudflare
+Workers).
+
+For self-hosted production guidance — environment setup, health checks, hardening,
+and ready-to-use reverse proxy configs (Nginx/Caddy) — see
+[PRODUCTION_DEPLOYMENT.txt](PRODUCTION_DEPLOYMENT.txt).
+
 ---
 
 ## Desktop App (Electron)

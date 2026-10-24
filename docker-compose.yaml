@@ -8,8 +8,10 @@ services:
     ports:
       - '5173:5173'
     env_file: 
-      - '.env'
-      - '.env.local'
+      - path: .env
+        required: false
+      - path: .env.local
+        required: false
     environment:
       - NODE_ENV=production
       - COMPOSE_PROFILES=production
@@ -31,7 +33,7 @@ services:
       - RUNNING_IN_DOCKER=true
     extra_hosts:
       - 'host.docker.internal:host-gateway'
-    command: pnpm run dockerstart
+    command: pnpm run start:node
     profiles:
       - production
 
@@ -42,8 +44,10 @@ services:
       dockerfile: Dockerfile
       target: development
     env_file: 
-      - '.env'
-      - '.env.local'
+      - path: .env
+        required: false
+      - path: .env.local
+        required: false
     environment:
       - NODE_ENV=development
       - VITE_HMR_PROTOCOL=ws

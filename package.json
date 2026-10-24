@@ -13,6 +13,8 @@
   "scripts": {
     "deploy": "pnpm run build && wrangler deploy",
     "build": "react-router build",
+    "build:node": "react-router build --config vite-server.config.ts",
+    "start:node": "node scripts/serve.mjs",
     "dev": "node pre-start.cjs  && react-router dev --host ::",
     "test": "vitest --run",
     "test:watch": "vitest",

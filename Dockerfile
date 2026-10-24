@@ -17,6 +17,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends git \
 ARG VITE_PUBLIC_APP_URL
 ENV VITE_PUBLIC_APP_URL=${VITE_PUBLIC_APP_URL}
 
+# Allow overriding the Node.js heap size for the build step on memory-limited hosts
+ARG NODE_BUILD_MEMORY=4096
+
 # Install deps efficiently
 COPY package.json pnpm-lock.yaml* ./
 RUN pnpm fetch
@@ -26,8 +29,8 @@ COPY . .
 # install with dev deps (needed to build)
 RUN pnpm install --offline --frozen-lockfile
 
-# Build the Remix app (SSR + client)
-RUN NODE_OPTIONS=--max-old-space-size=4096 pnpm run build
+# Build the app for the self-hosted Node.js runtime (SSR + client, no Cloudflare)
+RUN NODE_OPTIONS=--max-old-space-size=${NODE_BUILD_MEMORY} pnpm run build:node
 
 # ---- production dependencies stage ----
 FROM build AS prod-deps
@@ -66,6 +69,7 @@ COPY --from=prod-deps /app/build /app/build
 COPY --from=prod-deps /app/node_modules /app/node_modules
 COPY --from=prod-deps /app/package.json /app/package.json
 COPY --from=prod-deps /app/wrangler.jsonc /app/wrangler.jsonc
+COPY --from=prod-deps /app/scripts/serve.mjs /app/scripts/serve.mjs
 
 # Pre-configure wrangler to disable metrics
 RUN mkdir -p /root/.config/.wrangler && \
@@ -77,8 +81,8 @@ EXPOSE 5173
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=5 \
   CMD curl -fsS http://localhost:5173/ || exit 1
 
-# Start using dockerstart script with Wrangler
-CMD ["pnpm", "run", "dockerstart"]
+# Start the self-hosted Node.js server (no Cloudflare Pages, Workers, or Wrangler)
+CMD ["pnpm", "run", "start:node"]
 
 
 # ---- development stage ----
