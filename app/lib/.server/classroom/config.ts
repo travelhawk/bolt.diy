@@ -1,0 +1,131 @@
+import { normalizeLocale, type Locale } from '~/lib/i18n/t';
+
+/*
+ * Code-Raum configuration. Everything comes from environment variables
+ * (NFR-06). `process.env` wins; a Cloudflare-style env object is the fallback.
+ */
+
+export type AiProviderKind = 'gateway' | 'openrouter' | 'ollama';
+
+export interface ClassroomConfig {
+  enabled: boolean;
+  adminPassword?: string;
+  sessionSecret?: string;
+  dataDir: string;
+  aiProvider: AiProviderKind;
+  aiGatewayApiKey?: string;
+  aiGatewayBaseUrl?: string;
+  openRouterApiKey?: string;
+  openRouterBaseUrl: string;
+  ollamaBaseUrl?: string;
+  monthlyBudgetUsd: number;
+  retentionDays: number;
+  shareMaxBytes: number;
+  publicUrl?: string;
+  trustProxy: boolean;
+  defaultLocale: Locale;
+  fallbackPriceInputPerMTok: number;
+  fallbackPriceOutputPerMTok: number;
+}
+
+type EnvSource = object | undefined | null;
+
+function pick(name: string, fallbackEnv: EnvSource): string | undefined {
+  const fromProcess = typeof process !== 'undefined' ? process.env?.[name] : undefined;
+
+  if (typeof fromProcess === 'string' && fromProcess.trim() !== '') {
+    return fromProcess.trim();
+  }
+
+  const fromFallback = (fallbackEnv as Record<string, unknown> | undefined | null)?.[name];
+
+  if (typeof fromFallback === 'string' && fromFallback.trim() !== '') {
+    return fromFallback.trim();
+  }
+
+  return undefined;
+}
+
+function number(name: string, fallback: number, env: EnvSource, { min = 0 }: { min?: number } = {}): number {
+  const raw = pick(name, env);
+
+  if (raw === undefined) {
+    return fallback;
+  }
+
+  const value = Number(raw);
+
+  return Number.isFinite(value) && value >= min ? value : fallback;
+}
+
+function flag(name: string, fallback: boolean, env: EnvSource): boolean {
+  const raw = pick(name, env)?.toLowerCase();
+
+  if (raw === undefined) {
+    return fallback;
+  }
+
+  if (['0', 'off', 'false', 'no'].includes(raw)) {
+    return false;
+  }
+
+  if (['1', 'on', 'true', 'yes'].includes(raw)) {
+    return true;
+  }
+
+  return fallback;
+}
+
+function aiProvider(env: EnvSource): AiProviderKind {
+  const raw = pick('AI_PROVIDER', env)?.toLowerCase();
+
+  return raw === 'openrouter' || raw === 'ollama' ? raw : 'gateway';
+}
+
+function publicUrl(env: EnvSource): string | undefined {
+  const raw = pick('PUBLIC_URL', env);
+
+  if (!raw) {
+    return undefined;
+  }
+
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Read the configuration. Cheap; called per request so env changes in tests
+ * (vi.stubEnv) take effect immediately.
+ *
+ * @param env optional fallback env (e.g. `context.cloudflare.env`)
+ */
+export function getClassroomConfig(env?: EnvSource): ClassroomConfig {
+  return {
+    enabled: flag('CLASSROOM_MODE', true, env),
+    adminPassword: pick('ADMIN_PASSWORD', env),
+    sessionSecret: pick('SESSION_SECRET', env),
+    dataDir: pick('DATA_DIR', env) ?? './data',
+    aiProvider: aiProvider(env),
+    aiGatewayApiKey: pick('AI_GATEWAY_API_KEY', env),
+    aiGatewayBaseUrl: pick('AI_GATEWAY_BASE_URL', env),
+    openRouterApiKey: pick('OPEN_ROUTER_API_KEY', env),
+    openRouterBaseUrl: (pick('OPENROUTER_BASE_URL', env) ?? 'https://openrouter.ai/api/v1').replace(/\/+$/, ''),
+    ollamaBaseUrl: pick('OLLAMA_API_BASE_URL', env)?.replace(/\/+$/, ''),
+    monthlyBudgetUsd: number('MONTHLY_BUDGET_USD', 50, env),
+    retentionDays: number('RETENTION_DAYS', 30, env),
+    shareMaxBytes: number('SHARE_MAX_BYTES', 10 * 1024 * 1024, env, { min: 1 }),
+    publicUrl: publicUrl(env),
+    trustProxy: flag('TRUST_PROXY', true, env),
+    defaultLocale: normalizeLocale(pick('DEFAULT_LOCALE', env), 'de'),
+    fallbackPriceInputPerMTok: number('FALLBACK_PRICE_INPUT_PER_MTOK', 15, env),
+    fallbackPriceOutputPerMTok: number('FALLBACK_PRICE_OUTPUT_PER_MTOK', 75, env),
+  };
+}
+
+/** True unless CLASSROOM_MODE is explicitly off. */
+export function isClassroomMode(env?: EnvSource): boolean {
+  return flag('CLASSROOM_MODE', true, env);
+}

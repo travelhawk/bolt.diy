@@ -7,29 +7,55 @@
  * back to the React Router server build (`build/server/index.js`) which runs
  * the app's server routes (`/api/chat`, `/api/health`, ...) in Node.
  *
+ * Hardening for running behind a TLS reverse proxy (Code-Raum):
+ * - client disconnect aborts `request.signal` (stops paid LLM streams)
+ * - every Set-Cookie header is forwarded
+ * - X-Forwarded-Proto/Host/For honoured when TRUST_PROXY is on (default)
+ * - no stack traces to clients, stream errors cannot crash the process
+ * - COEP/CORP on static assets, request body limit, graceful SIGTERM
+ *
  * Usage:
  *   pnpm run build:node
  *   pnpm run start:node        # or: HOST=0.0.0.0 PORT=5173 node scripts/serve.mjs
  */
-import { createServer } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
-import { extname, join, normalize } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createServer } from 'node:http';
+import { extname, join } from 'node:path';
 import { Readable } from 'node:stream';
-import { createReadableStreamFromReadable } from '@react-router/node';
-import { createRequestHandler, RouterContextProvider } from 'react-router';
+import { pipeline } from 'node:stream/promises';
+import { pathToFileURL } from 'node:url';
 import mime from 'mime';
+import { createRequestHandler, RouterContextProvider } from 'react-router';
+import {
+  assetHeaders,
+  bodyLimit,
+  envFlag,
+  limitBody,
+  resolveAssetPath,
+  resolveForwarded,
+  toNodeHeaders,
+} from './serve-utils.mjs';
+
+/* node:sqlite prints an ExperimentalWarning on Node 22; it is expected here. */
+const originalEmitWarning = process.emitWarning;
+
+process.emitWarning = function emitWarning(warning, ...args) {
+  if (!String(warning?.message ?? warning).includes('SQLite')) {
+    originalEmitWarning.call(process, warning, ...args);
+  }
+};
 
 const HOST = process.env.HOST || '0.0.0.0';
 const PORT = Number(process.env.PORT || 5173);
 const ROOT = process.cwd();
 const CLIENT_DIR = join(ROOT, 'build', 'client');
 const SERVER_BUILD = join(ROOT, 'build', 'server', 'index.js');
+const TRUST_PROXY = envFlag(process.env.TRUST_PROXY, true);
+const BODY_LIMIT = bodyLimit(process.env);
+const SHUTDOWN_GRACE_MS = 10_000;
 
 if (!existsSync(SERVER_BUILD)) {
-  console.error(
-    `Server build not found at ${SERVER_BUILD}. Build it first with \`pnpm run build:node\`.`,
-  );
+  console.error(`Server build not found at ${SERVER_BUILD}. Build it first with \`pnpm run build:node\`.`);
   process.exit(1);
 }
 
@@ -51,43 +77,86 @@ class NodeRouterContext extends RouterContextProvider {
 }
 
 /** Serve a static file from build/client, guarding against path traversal. */
-function serveAsset(url) {
-  const { pathname } = new URL(url, 'http://localhost');
-  const filePath = normalize(join(CLIENT_DIR, decodeURIComponent(pathname)));
+async function serveAsset(req, res) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return false;
+  }
 
-  if (!filePath.startsWith(CLIENT_DIR) || !existsSync(filePath) || !statSync(filePath).isFile()) {
-    return undefined;
+  const filePath = resolveAssetPath(CLIENT_DIR, req.url ?? '/');
+
+  if (!filePath || !existsSync(filePath)) {
+    return false;
+  }
+
+  const stats = statSync(filePath);
+
+  if (!stats.isFile()) {
+    return false;
   }
 
   const type = mime.getType(extname(filePath)) || 'application/octet-stream';
+  const { pathname } = new URL(req.url ?? '/', 'http://localhost');
 
-  return new Response(createReadableStreamFromReadable(createReadStream(filePath)), {
-    headers: { 'content-type': type },
-  });
+  res.writeHead(200, { ...assetHeaders(type, pathname), 'content-length': stats.size });
+
+  if (req.method === 'HEAD') {
+    res.end();
+    return true;
+  }
+
+  await pipeline(createReadStream(filePath), res);
+
+  return true;
 }
 
-function sendResponse(res, response) {
-  res.writeHead(response.status, Object.fromEntries(response.headers));
+async function sendResponse(req, res, response) {
+  res.writeHead(response.status, toNodeHeaders(response.headers));
 
-  if (!response.body) {
+  if (!response.body || req.method === 'HEAD') {
     res.end();
     return;
   }
 
-  Readable.fromWeb(response.body).pipe(res);
+  await pipeline(Readable.fromWeb(response.body), res);
+}
+
+function sendError(res, status, message) {
+  if (res.headersSent) {
+    res.destroy();
+    return;
+  }
+
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  res.end(
+    JSON.stringify({ error: true, code: status === 413 ? 'too_large' : 'server_error', message, statusCode: status }),
+  );
 }
 
 const server = createServer(async (req, res) => {
+  /* Abort the route's request.signal when the client goes away before the response is complete. */
+  const controller = new AbortController();
+
+  res.on('close', () => {
+    if (!res.writableFinished) {
+      controller.abort();
+    }
+  });
+
   try {
-    const url = req.url ?? '/';
-
-    const asset = serveAsset(url);
-
-    if (asset) {
-      sendResponse(res, asset);
+    if (await serveAsset(req, res)) {
       return;
     }
 
+    const declaredLength = Number(req.headers['content-length']);
+
+    if (Number.isFinite(declaredLength) && declaredLength > BODY_LIMIT) {
+      sendError(res, 413, 'Die Anfrage ist zu groß.');
+      req.resume();
+
+      return;
+    }
+
+    const { proto, host, clientAddress } = resolveForwarded(req.headers, req.socket.remoteAddress, TRUST_PROXY);
     const headers = new Headers();
 
     for (const [key, value] of Object.entries(req.headers)) {
@@ -96,30 +165,68 @@ const server = createServer(async (req, res) => {
       }
     }
 
-    const request = new Request(`http://${req.headers.host || 'localhost'}${url}`, {
+    const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
+
+    const request = new Request(`${proto}://${host}${req.url ?? '/'}`, {
       method: req.method,
       headers,
-      body: req.method === 'GET' || req.method === 'HEAD' ? undefined : Readable.toWeb(req),
+      body: hasBody ? Readable.toWeb(Readable.from(limitBody(req, BODY_LIMIT), { objectMode: false })) : undefined,
       duplex: 'half',
+      signal: controller.signal,
     });
 
-    const response = await requestHandler(
-      request,
-      new NodeRouterContext(req.socket.remoteAddress || ''),
-    );
+    const response = await requestHandler(request, new NodeRouterContext(clientAddress));
 
-    sendResponse(res, response);
+    await sendResponse(req, res, response);
   } catch (error) {
-    console.error('Error handling request:', req.method, req.url, error);
-
-    if (!res.headersSent) {
-      res.writeHead(500, { 'content-type': 'text/plain' });
+    if (controller.signal.aborted || error?.code === 'ERR_STREAM_PREMATURE_CLOSE') {
+      res.destroy();
+      return;
     }
 
-    res.end(error?.stack || String(error));
+    console.error('Error handling request:', req.method, (req.url ?? '').split('?')[0], error?.name || 'Error');
+
+    if (error?.status === 413) {
+      sendError(res, 413, 'Die Anfrage ist zu groß.');
+      return;
+    }
+
+    sendError(res, 500, 'Interner Serverfehler. Bitte versuch es noch einmal.');
   }
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`⚡ bolt.diy self-hosted server listening on http://${HOST}:${PORT}`);
+  console.log(`⚡ bolt.diy self-hosted server listening on http://${HOST}:${PORT} (trust proxy: ${TRUST_PROXY})`);
 });
+
+let shuttingDown = false;
+
+function shutdown(signal) {
+  if (shuttingDown) {
+    return;
+  }
+
+  shuttingDown = true;
+  console.log(`${signal} received, shutting down`);
+
+  const finish = () => {
+    try {
+      globalThis.__codeRaumCloseDb?.();
+    } catch {
+      // ignore
+    }
+
+    process.exit(0);
+  };
+
+  server.close(finish);
+  server.closeIdleConnections?.();
+
+  setTimeout(() => {
+    server.closeAllConnections?.();
+    finish();
+  }, SHUTDOWN_GRACE_MS).unref();
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

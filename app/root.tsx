@@ -1,7 +1,15 @@
 import { useStore } from '@nanostores/react';
 import tailwindReset from '@unocss/reset/tailwind-compat.css?url';
 import { useEffect } from 'react';
-import { Links, Meta, Outlet, Scripts, ScrollRestoration, type LinksFunction } from 'react-router';
+import {
+  Links,
+  Meta,
+  Outlet,
+  Scripts,
+  ScrollRestoration,
+  type LinksFunction,
+  type LoaderFunctionArgs,
+} from 'react-router';
 import { cssTransition, ToastContainer } from 'react-toastify';
 
 import reactToastifyStyles from 'react-toastify/dist/ReactToastify.css?url';
@@ -44,6 +52,10 @@ export const links: LinksFunction = () => [
   },
 ];
 
+// Code-Raum: locale + classroom session for every page (logic in app/lib/.server/classroom/me.ts).
+export const loader = ({ request, context }: LoaderFunctionArgs) =>
+  getRootLoaderData(request, context?.cloudflare?.env);
+
 const inlineThemeCode = stripIndents`
   setTutorialKitTheme();
 
@@ -71,6 +83,7 @@ const inlineThemeCode = stripIndents`
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const theme = useStore(themeStore);
+  const rootData = useClassroomRootSync();
 
   useEffect(() => {
     // Apply the preloaded font stylesheet without blocking the first render.
@@ -93,7 +106,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   // The theme script applies saved browser preferences before hydration.
   return (
     <html
-      lang="en"
+      lang={rootData.locale}
       suppressHydrationWarning
       data-theme={theme === 'dark' || theme.startsWith('dark-') ? 'dark' : 'light'}
       data-color-theme={theme === 'dark' ? 'dark-dracula' : theme}
@@ -141,6 +154,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 import { PerformanceMonitor } from './components/debug/PerformanceMonitor';
+import { getRootLoaderData } from './lib/.server/classroom/me';
+import { useClassroomRootSync } from './lib/classroom/hooks';
 import { journeys, observeWebVitals } from './lib/performance/metrics';
 import { prebootWebContainer } from './lib/performance/webcontainer-optimizer';
 import { logStore } from './lib/stores/logs';
