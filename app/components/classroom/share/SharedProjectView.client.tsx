@@ -197,7 +197,7 @@ function SharedHeader({ project }: { project: SharedProject }) {
           </Button>
         ) : (
           <a
-            href={`/r/${encodeURIComponent(project.roomSlug)}`}
+            href={`/r/${encodeURIComponent(project.roomSlug)}?next=${encodeURIComponent(`/s/${project.id}`)}`}
             className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium border border-bolt-elements-borderColor hover:bg-bolt-elements-background-depth-2"
           >
             <span className="i-ph:sign-in" aria-hidden="true" />

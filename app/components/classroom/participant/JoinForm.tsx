@@ -31,8 +31,21 @@ function storeName(name: string) {
   }
 }
 
+/**
+ * Where to go after joining: `?next=/s/<id>` (from "Join to remix" on a shared
+ * project) leads back to that project. Anything else goes to the editor.
+ */
+export function nextPathAfterJoin(search: string): string {
+  const next = new URLSearchParams(search).get('next') ?? '';
+
+  return /^\/s\/[A-Za-z0-9_-]{1,64}$/.test(next) ? next : '/';
+}
+
 /** Password + name form for /r/:slug (FR-07). */
-export function JoinForm({ slug, onJoined = () => window.location.assign('/') }: JoinFormProps) {
+export function JoinForm({
+  slug,
+  onJoined = () => window.location.assign(nextPathAfterJoin(window.location.search)),
+}: JoinFormProps) {
   const t = useT();
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');

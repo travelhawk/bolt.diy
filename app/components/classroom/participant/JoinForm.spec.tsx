@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { JoinForm } from './JoinForm';
+import { JoinForm, nextPathAfterJoin } from './JoinForm';
 import { JoinPage } from './ParticipantPages';
 import { joinErrorFromResponse } from './join';
 import { participantSession } from './test-fixtures';
@@ -174,5 +174,15 @@ describe('JoinPage', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent(text);
     expect(screen.queryByRole('button', { name: 'Beitreten' })).not.toBeInTheDocument();
+  });
+});
+
+describe('nextPathAfterJoin', () => {
+  it('returns to a shared project, and to the editor for anything else', () => {
+    expect(nextPathAfterJoin('?next=%2Fs%2Fabc_DEF-123')).toBe('/s/abc_DEF-123');
+    expect(nextPathAfterJoin('')).toBe('/');
+    expect(nextPathAfterJoin('?next=https://evil.example/s/x')).toBe('/');
+    expect(nextPathAfterJoin('?next=//evil.example')).toBe('/');
+    expect(nextPathAfterJoin('?next=/admin')).toBe('/');
   });
 });
