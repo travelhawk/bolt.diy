@@ -176,7 +176,7 @@ function SharedHeader({ project }: { project: SharedProject }) {
         <img src="/logo-light-styled.png" alt="" className="w-[72px] inline-block dark:hidden" />
         <img src="/logo-dark-styled.png" alt="" className="w-[72px] hidden dark:inline-block" />
       </a>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-40">
         <h1 className="text-base font-semibold truncate">{project.title}</h1>
         <p className="text-xs text-bolt-elements-textSecondary truncate">
           {project.authorName
