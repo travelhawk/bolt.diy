@@ -88,9 +88,9 @@ function cookieValue(setCookie: string) {
   return setCookie.split(';')[0];
 }
 
-function participantCookie() {
+async function participantCookie() {
   const { room, password } = createRoom(roomInput());
-  const { participant } = joinRoom({ slug: room.slug, password, name: 'Anna' });
+  const { participant } = await joinRoom({ slug: room.slug, password, name: 'Anna' });
   const request = new Request('http://localhost/');
 
   return cookieValue(createParticipantCookie(request, { participantId: participant.id, roomId: room.id }));
@@ -201,7 +201,7 @@ describe('root middleware gate (classroom mode)', () => {
     expect(anonymous.status).toBe(401);
     expect(anonymous.body).toMatchObject({ code: 'no_session', message: 'Bitte tritt zuerst einem Raum bei.' });
 
-    const participant = await call('/api/models', { cookie: participantCookie() });
+    const participant = await call('/api/models', { cookie: await participantCookie() });
     expect(participant.status).toBe(200);
     expect(participant.body.reached).toBe('routes/api.models.ts');
 

@@ -10,8 +10,10 @@ import { t } from '~/lib/i18n/t';
  * counted, and only failed attempts get 429 when over the limit. A correct
  * password always works, so failures of other people (a whole class behind
  * one school NAT, or an outsider who knows the room link) cannot lock anyone
- * out. Guessing stays slow because room passwords are checked with scrypt and
- * the admin password is long and random (BETRIEB.md).
+ * out. Guessing stays slow: each client has its own failure bucket that is
+ * checked before the password, IPv6 clients are grouped per /48 for login and
+ * join, room passwords have about 27 bits and are checked with async scrypt,
+ * and the admin password is long and random (BETRIEB.md).
  */
 
 export class SlidingWindowLimiter {
@@ -178,15 +180,32 @@ export function clientKey(ip: string | undefined): string {
 }
 
 /**
- * Count one failed attempt against all `checks` and return the wait in ms
- * when the client is already over a limit (0 = still within). Over the limit,
- * nothing more is stored, so a flood cannot grow memory or extend the block.
+ * Wider key for password guessing (admin login, room join). One end customer
+ * usually gets a /56 or /48, so rotating /64s must not buy fresh attempts.
+ */
+export function guessClientKey(ip: string | undefined): string {
+  const key = clientKey(ip);
+
+  return key.endsWith('::/64') ? `${key.split(':').slice(0, 3).join(':')}::/48` : key;
+}
+
+/**
+ * Count one failed attempt and return the wait in ms when a limit is already
+ * reached (0 = still within). The first check is the client's own bucket: it
+ * always counts while it is under its limit, so a full shared bucket cannot
+ * give a client unlimited guesses. Shared buckets only count while under their
+ * limit, so a flood cannot grow memory or extend the block.
  */
 function recordFailure(checks: Array<[SlidingWindowLimiter, string]>, now: number): number {
   const wait = Math.max(0, ...checks.map(([limiter, key]) => limiter.retryAfter(key, now)));
+  const [own, ...shared] = checks;
+
+  if (own[0].retryAfter(own[1], now) === 0) {
+    own[0].hit(own[1], now);
+  }
 
   if (wait === 0) {
-    for (const [limiter, key] of checks) {
+    for (const [limiter, key] of shared) {
       limiter.hit(key, now);
     }
   }
@@ -210,11 +229,11 @@ function assertClientUnderLimit(limiter: SlidingWindowLimiter, key: string, even
 }
 
 export function assertAdminLoginClientAllowed(ip: string | undefined, now = Date.now()) {
-  assertClientUnderLimit(limiters.adminLoginPerIp, clientKey(ip), 'admin_login_blocked', now);
+  assertClientUnderLimit(limiters.adminLoginPerIp, guessClientKey(ip), 'admin_login_blocked', now);
 }
 
 export function assertJoinClientAllowed(ip: string | undefined, roomId: string, now = Date.now()) {
-  assertClientUnderLimit(limiters.joinPerIpRoom, `${clientKey(ip)}|${roomId}`, 'join_blocked', now, roomId);
+  assertClientUnderLimit(limiters.joinPerIpRoom, `${guessClientKey(ip)}|${roomId}`, 'join_blocked', now, roomId);
 }
 
 /**
@@ -225,7 +244,7 @@ export function assertJoinClientAllowed(ip: string | undefined, roomId: string, 
 export function recordAdminLoginFailure(ip: string | undefined, now = Date.now()) {
   const wait = recordFailure(
     [
-      [limiters.adminLoginPerIp, clientKey(ip)],
+      [limiters.adminLoginPerIp, guessClientKey(ip)],
       [limiters.adminLoginGlobal, 'all'],
     ],
     now,
@@ -244,7 +263,7 @@ export function recordAdminLoginFailure(ip: string | undefined, now = Date.now()
 export function recordJoinFailure(ip: string | undefined, roomId: string, now = Date.now()) {
   const wait = recordFailure(
     [
-      [limiters.joinPerIpRoom, `${clientKey(ip)}|${roomId}`],
+      [limiters.joinPerIpRoom, `${guessClientKey(ip)}|${roomId}`],
       [limiters.joinPerRoom, roomId],
     ],
     now,

@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ClassroomError } from './errors';
 import {
+  assertAdminLoginClientAllowed,
+  assertJoinClientAllowed,
   clientKey,
+  guessClientKey,
   consumeShare,
   recordAdminLoginFailure,
   recordJoinFailure,
@@ -79,15 +82,36 @@ describe('login and join limits (failures only)', () => {
     expect(() => recordAdminLoginFailure('3.3.3.3', now + 15 * 60 * 1000 + 1)).not.toThrow();
   });
 
-  it('counts one IPv6 /64 as one client', () => {
+  it('counts one IPv6 /48 as one client for password guessing', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
+    // Rotating /64s inside one /48 (a normal customer prefix) gives no fresh attempts.
     for (let i = 1; i <= 5; i++) {
-      recordAdminLoginFailure(`2001:db8:1:2::${i}`, 0);
+      recordAdminLoginFailure(`2001:db8:1:${i}::1`, 0);
     }
 
-    expect(failAdmin('2001:db8:1:2::99', 0)?.statusCode).toBe(429);
-    expect(() => recordAdminLoginFailure('2001:db8:1:3::1', 0)).not.toThrow();
+    expect(failAdmin('2001:db8:1:99::1', 0)?.statusCode).toBe(429);
+    expect(() => assertAdminLoginClientAllowed('2001:db8:1:ff::1', 0)).toThrow();
+    expect(() => recordAdminLoginFailure('2001:db8:2:3::1', 0)).not.toThrow();
+    expect(guessClientKey('2001:db8:1:2:aaaa::1')).toBe('2001:db8:1::/48');
+    expect(guessClientKey('203.0.113.7')).toBe('203.0.113.7');
+  });
+
+  it('keeps counting the own failures of a client while the shared room bucket is full', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    for (let i = 0; i < 200; i++) {
+      recordJoinFailure(`10.0.${i}.1`, 'room-a', 0);
+    }
+
+    // Each failure of the new client is answered with 429 and still counted against it.
+    for (let i = 0; i < 50; i++) {
+      expect(captureError(() => recordJoinFailure('9.9.9.9', 'room-a', 0))).toMatchObject({ statusCode: 429 });
+    }
+
+    // Now the pre-check stops it before any password check.
+    expect(() => assertJoinClientAllowed('9.9.9.9', 'room-a', 0)).toThrow();
+    expect(() => assertJoinClientAllowed('8.8.8.8', 'room-a', 0)).not.toThrow();
   });
 
   it('lets a school NAT make 50 failed joins before 429, per room', () => {

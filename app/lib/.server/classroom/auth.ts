@@ -4,6 +4,7 @@ import {
   createHash,
   createHmac,
   randomBytes,
+  scrypt,
   scryptSync,
   timingSafeEqual,
 } from 'node:crypto';
@@ -110,6 +111,28 @@ export function verifySecret(secret: string, stored: string): boolean {
     expected.length,
     SCRYPT_PARAMS,
   );
+
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+/**
+ * Same check as verifySecret, but scrypt runs on the libuv thread pool, so a
+ * flood of guesses cannot block the event loop for everyone else.
+ */
+export async function verifySecretAsync(secret: string, stored: string): Promise<boolean> {
+  const [scheme, saltText, hashText] = stored.split('$');
+
+  if (scheme !== 'scrypt' || !saltText || !hashText) {
+    return false;
+  }
+
+  const expected = Buffer.from(hashText, 'base64url');
+
+  const actual = await new Promise<Buffer>((resolve, reject) => {
+    scrypt(secret.normalize('NFC'), Buffer.from(saltText, 'base64url'), expected.length, SCRYPT_PARAMS, (error, key) =>
+      error ? reject(error) : resolve(key),
+    );
+  });
 
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }

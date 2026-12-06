@@ -61,3 +61,13 @@ export function captureError(fn: () => unknown): unknown {
 
   throw new Error('Expected the function to throw');
 }
+
+export async function captureErrorAsync(fn: () => Promise<unknown>): Promise<unknown> {
+  try {
+    await fn();
+  } catch (error) {
+    return error;
+  }
+
+  throw new Error('Expected the function to throw');
+}

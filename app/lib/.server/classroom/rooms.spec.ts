@@ -21,7 +21,7 @@ import {
   validateRoomInput,
 } from './rooms';
 import { createShare } from './shares';
-import { captureError, roomInput, useClassroomTestEnv } from './test-helpers';
+import { captureError, captureErrorAsync, roomInput, useClassroomTestEnv } from './test-helpers';
 
 const MODELS = new Map([
   ['anthropic/claude-sonnet-4.5', 'Claude Sonnet 4.5'],
@@ -101,7 +101,7 @@ describe('rooms', () => {
   });
 
   it('generates readable passwords and unique slugs', () => {
-    expect(generateRoomPassword()).toMatch(/^[a-z]+-\d{2}-[a-z]+$/);
+    expect(generateRoomPassword()).toMatch(/^[a-z]+-\d{4}-[a-z]+$/);
 
     const first = createRoom(roomInput({ name: 'Kurs' }));
     const second = createRoom(roomInput({ name: 'Kurs' }));
@@ -120,47 +120,51 @@ describe('rooms', () => {
     expect(getRoomStatus({ ends_at: now + 1000, closed_at: now - 1 }, now)).toBe('closed');
   });
 
-  it('lets a participant re-join with the same name and keep identity (FR-07)', () => {
+  it('lets a participant re-join with the same name and keep identity (FR-07)', async () => {
     const { room, password } = createRoom(roomInput());
-    const first = joinRoom({ slug: room.slug, password, name: 'Anna' });
-    const again = joinRoom({ slug: room.slug.toUpperCase(), password: ` ${password} `, name: '  anna ' });
+    const first = await joinRoom({ slug: room.slug, password, name: 'Anna' });
+    const again = await joinRoom({ slug: room.slug.toUpperCase(), password: ` ${password} `, name: '  anna ' });
 
     expect(again.participant.id).toBe(first.participant.id);
     expect(again.participant.name).toBe('Anna');
   });
 
-  it('rejects wrong passwords, closed rooms, unknown rooms and bad names', () => {
+  it('rejects wrong passwords, closed rooms, unknown rooms and bad names', async () => {
     const { room, password } = createRoom(roomInput());
     const other = createRoom(roomInput({ name: 'Anderer Raum' }));
 
-    const wrong = captureError(() =>
+    const wrong = (await captureErrorAsync(() =>
       joinRoom({ slug: room.slug, password: other.password, name: 'Anna' }),
-    ) as ClassroomError;
+    )) as ClassroomError;
     expect(wrong.code).toBe('wrong_password');
     expect(wrong.statusCode).toBe(401);
     expect(wrong.message).toBe('Passwort falsch. Bitte prüf es und versuch es noch einmal.');
 
-    expect((captureError(() => joinRoom({ slug: 'nope', password, name: 'Anna' })) as ClassroomError).code).toBe(
-      'room_not_found',
-    );
-    expect((captureError(() => joinRoom({ slug: room.slug, password, name: '' })) as ClassroomError).code).toBe(
-      'invalid_name',
-    );
     expect(
-      (captureError(() => joinRoom({ slug: room.slug, password, name: 'x'.repeat(41) })) as ClassroomError).code,
+      ((await captureErrorAsync(() => joinRoom({ slug: 'nope', password, name: 'Anna' }))) as ClassroomError).code,
+    ).toBe('room_not_found');
+    expect(
+      ((await captureErrorAsync(() => joinRoom({ slug: room.slug, password, name: '' }))) as ClassroomError).code,
     ).toBe('invalid_name');
-    expect((captureError(() => joinRoom({ slug: room.slug, password, name: 'Leitung' })) as ClassroomError).code).toBe(
-      'invalid_name',
-    );
+    expect(
+      ((await captureErrorAsync(() => joinRoom({ slug: room.slug, password, name: 'x'.repeat(41) }))) as ClassroomError)
+        .code,
+    ).toBe('invalid_name');
+    expect(
+      ((await captureErrorAsync(() => joinRoom({ slug: room.slug, password, name: 'Leitung' }))) as ClassroomError)
+        .code,
+    ).toBe('invalid_name');
 
     closeRoom(room.id);
 
-    const closed = captureError(() => joinRoom({ slug: room.slug, password, name: 'Anna' })) as ClassroomError;
+    const closed = (await captureErrorAsync(() =>
+      joinRoom({ slug: room.slug, password, name: 'Anna' }),
+    )) as ClassroomError;
     expect(closed.code).toBe('room_closed');
     expect(closed.statusCode).toBe(403);
   });
 
-  it('stops a client over its own limit, but shared room limits never block a correct password', () => {
+  it('stops a client over its own limit, but shared room limits never block a correct password', async () => {
     const { room, password } = createRoom(roomInput());
 
     for (let i = 0; i < 200; i++) {
@@ -171,19 +175,21 @@ describe('rooms', () => {
       limiters.joinPerIpRoom.hit(`203.0.113.9|${room.id}`);
     }
 
-    const wrong = captureError(() =>
+    const wrong = (await captureErrorAsync(() =>
       joinRoom({ slug: room.slug, password: 'falsch', name: 'Eve', ip: '203.0.113.9' }),
-    ) as ClassroomError;
+    )) as ClassroomError;
     expect(wrong.statusCode).toBe(429);
 
     // The guessing client is stopped before the password check, even with the right password.
-    const blocked = captureError(() =>
+    const blocked = (await captureErrorAsync(() =>
       joinRoom({ slug: room.slug, password, name: 'Eve', ip: '203.0.113.9' }),
-    ) as ClassroomError;
+    )) as ClassroomError;
     expect(blocked.statusCode).toBe(429);
 
     // The room bucket is full, but another client with the right password gets in.
-    expect(joinRoom({ slug: room.slug, password, name: 'Ben', ip: '198.51.100.1' }).participant.name).toBe('Ben');
+    expect((await joinRoom({ slug: room.slug, password, name: 'Ben', ip: '198.51.100.1' })).participant.name).toBe(
+      'Ben',
+    );
   });
 
   it('accepts names up to 40 characters including emoji', () => {
@@ -191,9 +197,9 @@ describe('rooms', () => {
     expect(normalizeParticipantName(' Ana\u0000 Lena ').name).toBe('Ana Lena');
   });
 
-  it('duplicates settings with a new password and slug; the old password fails (FR-04)', () => {
+  it('duplicates settings with a new password and slug; the old password fails (FR-04)', async () => {
     const { room, password } = createRoom(roomInput({ endsAt: Date.now() + 1000 }));
-    joinRoom({ slug: room.slug, password, name: 'Anna' });
+    await joinRoom({ slug: room.slug, password, name: 'Anna' });
 
     const copy = duplicateRoom(room.id);
 
@@ -209,9 +215,12 @@ describe('rooms', () => {
     expect(admin.joinUrl).toBe(`http://localhost/r/${copy.room.slug}`);
 
     expect(
-      (captureError(() => joinRoom({ slug: copy.room.slug, password, name: 'Anna' })) as ClassroomError).code,
+      ((await captureErrorAsync(() => joinRoom({ slug: copy.room.slug, password, name: 'Anna' }))) as ClassroomError)
+        .code,
     ).toBe('wrong_password');
-    expect(joinRoom({ slug: copy.room.slug, password: copy.password, name: 'Anna' }).room.id).toBe(copy.room.id);
+    expect((await joinRoom({ slug: copy.room.slug, password: copy.password, name: 'Anna' })).room.id).toBe(
+      copy.room.id,
+    );
   });
 
   it('moves a past end date forward when duplicating a closed room', () => {
@@ -225,22 +234,22 @@ describe('rooms', () => {
     expect(getRoomStatus(copy.room)).toBe('active');
   });
 
-  it('sets or regenerates the room password', () => {
+  it('sets or regenerates the room password', async () => {
     const { room, password } = createRoom(roomInput());
     const generated = setRoomPassword(room.id);
 
     expect(generated).not.toBe(password);
-    expect(() => joinRoom({ slug: room.slug, password, name: 'Anna' })).toThrow();
-    expect(joinRoom({ slug: room.slug, password: generated, name: 'Anna' }).participant.name).toBe('Anna');
+    await expect(joinRoom({ slug: room.slug, password, name: 'Anna' })).rejects.toThrow();
+    expect((await joinRoom({ slug: room.slug, password: generated, name: 'Anna' })).participant.name).toBe('Anna');
 
     expect(setRoomPassword(room.id, 'eigenes-passwort')).toBe('eigenes-passwort');
     expect(getRoomPassword(getRoom(room.id)!)).toBe('eigenes-passwort');
     expect((captureError(() => setRoomPassword(room.id, 'abc')) as ClassroomError).field).toBe('password');
   });
 
-  it('deletes a room with participants, usage and shares (FR-05)', () => {
+  it('deletes a room with participants, usage and shares (FR-05)', async () => {
     const { room, password } = createRoom(roomInput());
-    const { participant } = joinRoom({ slug: room.slug, password, name: 'Anna' });
+    const { participant } = await joinRoom({ slug: room.slug, password, name: 'Anna' });
     recordUsage({
       roomId: room.id,
       participantId: participant.id,

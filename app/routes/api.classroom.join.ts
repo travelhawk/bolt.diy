@@ -8,7 +8,7 @@ export const action = classroomRoute(
   async ({ request, context }) => {
     const body = await readJsonObject(request, 4 * 1024);
 
-    const { room, participant } = joinRoom({
+    const { room, participant } = await joinRoom({
       slug: body.slug,
       password: body.password,
       name: body.name,

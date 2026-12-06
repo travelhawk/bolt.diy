@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { decryptText, encryptText, hashSecret, verifySecret, type ParticipantRow, type RoomRow } from './auth';
+import { decryptText, encryptText, hashSecret, verifySecretAsync, type ParticipantRow, type RoomRow } from './auth';
 import { getClassroomConfig } from './config';
 import { getDb, transaction } from './db';
 import { ClassroomError, errors } from './errors';
@@ -183,10 +183,10 @@ const PASSWORD_WORDS = [
   'zitrone',
 ];
 
-/** Readable room password like `kiwi-47-mond` (about 20 bits; joins are rate limited). */
+/** Readable room password like `kiwi-4721-mond` (about 27 bits; joins are rate limited). */
 export function generateRoomPassword(): string {
   const word = () => PASSWORD_WORDS[randomInt(PASSWORD_WORDS.length)];
-  const digits = String(randomInt(10, 100));
+  const digits = String(randomInt(1000, 10000));
 
   return `${word()}-${digits}-${word()}`;
 }
@@ -671,10 +671,10 @@ export function upsertParticipant(roomId: string, name: string, nameKey: string,
  * Join a room with password and name. Order: name -> room -> rate limit ->
  * status -> password. Failed passwords count towards the rate limit.
  */
-export function joinRoom(
+export async function joinRoom(
   input: { slug: unknown; password: unknown; name: unknown; ip?: string },
   now = Date.now(),
-): { room: RoomRow; participant: ParticipantRow } {
+): Promise<{ room: RoomRow; participant: ParticipantRow }> {
   const { name, nameKey } = normalizeParticipantName(input.name);
 
   if (RESERVED_NAME_KEYS.has(nameKey)) {
@@ -703,7 +703,7 @@ export function joinRoom(
    */
   assertJoinClientAllowed(input.ip, room.id, now);
 
-  if (!password || password.length > 200 || !verifySecret(password, room.password_hash)) {
+  if (!password || password.length > 200 || !(await verifySecretAsync(password, room.password_hash))) {
     logWarn('join_failed', { room: room.id, reason: 'wrong_password' });
     recordJoinFailure(input.ip, room.id, now);
     throw new ClassroomError(401, 'wrong_password', t('Wrong password. Please check it and try again.'), {

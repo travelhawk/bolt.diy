@@ -275,7 +275,7 @@ describe('classroom API', () => {
       const admin = await adminClient();
       const room = await createRoom(admin);
 
-      expect(room.password).toMatch(/^[a-z]+-\d{2}-[a-z]+$/);
+      expect(room.password).toMatch(/^[a-z]+-\d{4}-[a-z]+$/);
       expect(room.joinUrl).toBe(`http://localhost/r/${room.slug}`);
       expect(room).toMatchObject({
         status: 'active',
@@ -529,6 +529,7 @@ describe('classroom API', () => {
 
       // The guessing address is stopped before the password check.
       expect((await joinAs(new Client('203.0.113.66'), room, 'Anna', room.password)).status).toBe(429);
+
       // Other addresses with the correct password still get in.
       expect((await joinAs(new Client('203.0.113.67'), room, 'Ben', room.password)).status).toBe(200);
     });
