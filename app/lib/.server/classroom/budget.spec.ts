@@ -99,6 +99,30 @@ describe('classroom budget', () => {
     expect(getBudgetStatus(anna.id)).toBeNull();
   });
 
+  it('still counts usage that finishes after its room was deleted (NULL ids, no FK error)', () => {
+    const { room, anna } = setup();
+    recordUsage(usage(room.id, anna.id, 0.3));
+    deleteRoom(room.id);
+
+    expect(() => recordUsage(usage(room.id, anna.id, 0.7))).not.toThrow();
+
+    expect(getGlobalMonthSpend()).toBeCloseTo(1);
+
+    const rows = getDb().prepare('SELECT room_id, participant_id, cost_usd FROM usage').all();
+    expect(rows).toEqual([{ room_id: null, participant_id: null, cost_usd: 0.7 }]);
+  });
+
+  it('keeps the room id when only the participant was removed', () => {
+    const { room, anna } = setup();
+    getDb().prepare('DELETE FROM participants WHERE id = ?').run(anna.id);
+
+    recordUsage(usage(room.id, anna.id, 0.2));
+
+    expect(getGlobalMonthSpend()).toBeCloseTo(0.2);
+    expect(getRoomUsage(room.id).room).toMatchObject({ requests: 1, costUsd: 0.2 });
+    expect(getDb().prepare('SELECT participant_id FROM usage').get()).toEqual({ participant_id: null });
+  });
+
   it('books usage into the month of its timestamp', () => {
     const { room, anna } = setup();
     const lastMonth = Date.UTC(2026, 10, 15);

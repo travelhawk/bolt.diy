@@ -96,6 +96,8 @@ const DOM_TESTS = [
   'tests/unit/starter-template-import.test.tsx',
   'tests/unit/StaticComposer.test.tsx',
   'tests/unit/syntax-highlighter-client.test.ts',
+  'app/lib/stores/mcp.spec.ts',
+  'app/components/chat/mcp-classroom.spec.tsx',
 ];
 
 /** Shared excludes for build output and suites owned by other runners. */
@@ -116,6 +118,13 @@ const SHARED = {
   define: {
     'import.meta.hot': 'undefined',
   },
+
+  /*
+   * Code-Raum: tests run with CLASSROOM_MODE=off (setup-base.ts), which now
+   * defaults to English. Keep the German test baseline; specs that need
+   * English set the locale themselves.
+   */
+  env: { DEFAULT_LOCALE: 'de' },
 };
 
 const ALIAS = { '~': fileURLToPath(new URL('./app', import.meta.url)) };

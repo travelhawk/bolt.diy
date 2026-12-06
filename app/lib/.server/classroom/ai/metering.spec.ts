@@ -193,6 +193,48 @@ describe('metering middleware', () => {
     await vi.waitFor(() => expect(rows()).toEqual([expect.objectContaining({ status: 'aborted' })]));
   });
 
+  it('records an estimate when the stream is aborted before it starts', async () => {
+    const meter = target();
+    const abort = new AbortController();
+    const prompt = [{ role: 'user', content: [{ type: 'text', text: 'y'.repeat(4000) }] }];
+
+    const model = new MockLanguageModelV4({
+      doStream: async () => {
+        abort.abort();
+        throw Object.assign(new Error('This operation was aborted'), { name: 'AbortError' });
+      },
+    });
+
+    await expect(metered(model, meter).doStream({ prompt, abortSignal: abort.signal } as any)).rejects.toThrow(
+      'aborted',
+    );
+
+    expect(rows()).toEqual([
+      expect.objectContaining({ status: 'aborted', cost_source: 'estimate', input_tokens: 1000, output_tokens: 0 }),
+    ]);
+    expect(rows()[0].cost_usd).toBeCloseTo((1000 * 15) / 1_000_000, 9);
+    expect(meter.ctx.failure).toBeUndefined();
+  });
+
+  it('records an estimate when a deadline signal aborts the stream before it starts', async () => {
+    const meter = target();
+    const deadline = new AbortController();
+    const timeout = Object.assign(new Error('The operation timed out'), { name: 'TimeoutError' });
+
+    const model = new MockLanguageModelV4({
+      doStream: async () => {
+        deadline.abort(timeout);
+        throw timeout;
+      },
+    });
+
+    await expect(metered(model, meter).doStream({ prompt: [], abortSignal: deadline.signal } as any)).rejects.toThrow(
+      'timed out',
+    );
+
+    expect(rows()).toEqual([expect.objectContaining({ status: 'aborted', cost_source: 'estimate' })]);
+  });
+
   it('records nothing when the gateway fails before any token (FR-08)', async () => {
     const meter = target();
     await runStream(failingModel(), meter);

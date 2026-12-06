@@ -52,6 +52,9 @@ export const links: LinksFunction = () => [
   },
 ];
 
+// Code-Raum: central API gate in classroom mode (logic in app/lib/.server/classroom/api-gate.ts).
+export const middleware = [classroomApiGate];
+
 // Code-Raum: locale + classroom session for every page (logic in app/lib/.server/classroom/me.ts).
 export const loader = ({ request, context }: LoaderFunctionArgs) =>
   getRootLoaderData(request, context?.cloudflare?.env);
@@ -154,6 +157,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 import { PerformanceMonitor } from './components/debug/PerformanceMonitor';
+import { classroomApiGate } from './lib/.server/classroom/api-gate';
 import { getRootLoaderData } from './lib/.server/classroom/me';
 import { useClassroomRootSync } from './lib/classroom/hooks';
 import { journeys, observeWebVitals } from './lib/performance/metrics';

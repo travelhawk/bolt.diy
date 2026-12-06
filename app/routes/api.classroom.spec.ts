@@ -228,7 +228,7 @@ describe('classroom API', () => {
       expect((await admin.call('GET', `/api/classroom/admin/rooms/${room.id}`)).status).toBe(200);
     });
 
-    it('rejects wrong admin passwords and locks login after 5 failures', async () => {
+    it('rejects wrong admin passwords, blocks the guessing client, and lets another client in', async () => {
       const client = new Client('203.0.113.5');
 
       for (let i = 0; i < 5; i++) {
@@ -237,16 +237,22 @@ describe('classroom API', () => {
         expect(response.body.code).toBe('wrong_password');
       }
 
-      const locked = await client.call('POST', '/api/classroom/admin/login', { password: TEST_ADMIN_PASSWORD });
+      const locked = await client.call('POST', '/api/classroom/admin/login', { password: 'falsch' });
       expect(locked.status).toBe(429);
       expect(locked.body.code).toBe('rate_limited');
       expect(locked.headers.get('Retry-After')).toBeTruthy();
       expect(client.cookies.has('cr_admin')).toBe(false);
 
-      expect(
-        (await new Client('203.0.113.6').call('POST', '/api/classroom/admin/login', { password: TEST_ADMIN_PASSWORD }))
-          .status,
-      ).toBe(200);
+      // The blocked client is stopped before the password check, so it cannot keep guessing.
+      const stillBlocked = await client.call('POST', '/api/classroom/admin/login', { password: TEST_ADMIN_PASSWORD });
+      expect(stillBlocked.status).toBe(429);
+      expect(client.cookies.has('cr_admin')).toBe(false);
+
+      // Other people's failures never block the real admin on another address.
+      const admin = new Client('198.51.100.20');
+      const ok = await admin.call('POST', '/api/classroom/admin/login', { password: TEST_ADMIN_PASSWORD });
+      expect(ok.status).toBe(200);
+      expect(admin.cookies.has('cr_admin')).toBe(true);
     });
 
     it('disables admin login without ADMIN_PASSWORD', async () => {
@@ -507,21 +513,24 @@ describe('classroom API', () => {
       expect((await ben.call('GET', '/api/classroom/me')).body.budget.person.spent).toBe(0);
     });
 
-    it('rate limits failed joins per IP and room', async () => {
+    it('rate limits failed joins per IP and room without locking out other clients', async () => {
       const admin = await adminClient();
       const room = await createRoom(admin);
       const attacker = new Client('203.0.113.66');
 
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < 50; i++) {
         expect((await joinAs(attacker, room, 'Eve', `falsch-${i}`)).status).toBe(401);
       }
 
-      const blocked = await joinAs(attacker, room, 'Eve', room.password);
+      const blocked = await joinAs(attacker, room, 'Eve', 'falsch-again');
       expect(blocked.status).toBe(429);
       expect(blocked.body.code).toBe('rate_limited');
       expect(blocked.body.message).toContain('Fehlversuche');
 
-      expect((await joinAs(new Client('203.0.113.67'), room, 'Anna', room.password)).status).toBe(200);
+      // The guessing address is stopped before the password check.
+      expect((await joinAs(new Client('203.0.113.66'), room, 'Anna', room.password)).status).toBe(429);
+      // Other addresses with the correct password still get in.
+      expect((await joinAs(new Client('203.0.113.67'), room, 'Ben', room.password)).status).toBe(200);
     });
 
     it('leaves the room', async () => {
@@ -614,6 +623,40 @@ describe('classroom API', () => {
       const anonymous = await new Client().call('POST', '/api/classroom/share', { title: 'x', files: {} });
       expect(anonymous.status).toBe(401);
       expect(anonymous.body.code).toBe('no_session');
+    });
+
+    it('limits shares per participant (429) and the total share size per room (413)', async () => {
+      vi.stubEnv('SHARE_ROOM_MAX_BYTES', '3000');
+
+      const admin = await adminClient();
+      const room = await createRoom(admin);
+      const anna = new Client();
+      const ben = new Client();
+      await joinAs(anna, room, 'Anna', room.password);
+      await joinAs(ben, room, 'Ben', room.password);
+
+      const files = (size: number) => ({ 'a.txt': { content: 'x'.repeat(size), isBinary: false } });
+
+      expect((await anna.call('POST', '/api/classroom/share', { title: '1', files: files(1000) })).status).toBe(201);
+      expect((await ben.call('POST', '/api/classroom/share', { title: '2', files: files(1000) })).status).toBe(201);
+
+      const full = await ben.call('POST', '/api/classroom/share', { title: '3', files: files(1500) });
+      expect(full.status).toBe(413);
+      expect(full.body.code).toBe('room_storage_full');
+      expect(full.body.message).toContain('Speicher für geteilte Projekte');
+
+      for (let i = 0; i < 9; i++) {
+        expect((await anna.call('POST', '/api/classroom/share', { title: 't', files: files(1) })).status).toBe(201);
+      }
+
+      const limited = await anna.call('POST', '/api/classroom/share', { title: 't', files: files(1) });
+      expect(limited.status).toBe(429);
+      expect(limited.body.code).toBe('rate_limited');
+      expect(limited.body.message).toContain('viel geteilt');
+      expect(limited.headers.get('Retry-After')).toBeTruthy();
+
+      // Ben has his own budget of shares.
+      expect((await ben.call('POST', '/api/classroom/share', { title: '4', files: files(1) })).status).toBe(201);
     });
   });
 

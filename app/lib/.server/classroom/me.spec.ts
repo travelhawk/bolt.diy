@@ -3,6 +3,7 @@ import { createAdminCookie, createParticipantCookie } from './auth';
 import { getRootLoaderData } from './me';
 import { createRoom, joinAsLeader } from './rooms';
 import { roomInput, useClassroomTestEnv } from './test-helpers';
+import { getLocale } from '~/lib/i18n/t';
 
 function withCookies(...setCookies: string[]) {
   return new Request('http://localhost/', {
@@ -18,6 +19,21 @@ describe('root loader data', () => {
     vi.stubEnv('DEFAULT_LOCALE', 'en');
 
     expect(getRootLoaderData(new Request('http://localhost/'))).toEqual({ locale: 'en', classroom: null });
+  });
+
+  it('renders English when CLASSROOM_MODE=off and DEFAULT_LOCALE is not set (plain upstream)', () => {
+    vi.stubEnv('CLASSROOM_MODE', 'off');
+    vi.stubEnv('DEFAULT_LOCALE', '');
+
+    expect(getRootLoaderData(new Request('http://localhost/'))).toEqual({ locale: 'en', classroom: null });
+    expect(getLocale()).toBe('en');
+  });
+
+  it('renders German in classroom mode when DEFAULT_LOCALE is not set', () => {
+    vi.stubEnv('DEFAULT_LOCALE', '');
+
+    expect(getRootLoaderData(new Request('http://localhost/')).locale).toBe('de');
+    expect(getLocale()).toBe('de');
   });
 
   it('distinguishes anonymous, admin and participant', () => {

@@ -2,7 +2,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { randomId } from './auth';
 import { getDb } from './db';
 import { ClassroomError, errors } from './errors';
-import { logEvent } from './log';
+import { logEvent, logWarn } from './log';
 import type { SharedFiles, SharedProject, ShareSummary } from '~/lib/classroom/types';
 import { t } from '~/lib/i18n/t';
 
@@ -13,6 +13,20 @@ import { t } from '~/lib/i18n/t';
  */
 
 export const MAX_SHARE_FILES = 5000;
+
+/** Default cap on the total size of all shares of one room (SHARE_ROOM_MAX_BYTES). */
+export const DEFAULT_SHARE_ROOM_MAX_BYTES = 200 * 1024 * 1024;
+
+/**
+ * Total share size allowed per room, in bytes (paths + contents, like
+ * SHARE_MAX_BYTES). Protects the disk of the single server from share spam.
+ */
+export function getShareRoomMaxBytes(): number {
+  const raw = typeof process !== 'undefined' ? process.env?.SHARE_ROOM_MAX_BYTES?.trim() : undefined;
+  const value = raw ? Number(raw) : NaN;
+
+  return Number.isFinite(value) && value >= 1 ? value : DEFAULT_SHARE_ROOM_MAX_BYTES;
+}
 
 const MAX_PATH_LENGTH = 512;
 
@@ -33,6 +47,25 @@ export function tooLargeError(maxBytes: number): ClassroomError {
       size: formatMb(maxBytes),
     }),
   );
+}
+
+export function roomStorageFullError(maxBytes: number): ClassroomError {
+  return new ClassroomError(
+    413,
+    'room_storage_full',
+    t('The storage for shared projects in this room is full (max. {size}). Ask the leader to delete old shares.', {
+      size: formatMb(maxBytes),
+    }),
+  );
+}
+
+/** Bytes of all current shares of a room. */
+export function getRoomShareBytes(roomId: string): number {
+  const row = getDb()
+    .prepare('SELECT COALESCE(SUM(size_bytes), 0) AS total FROM shares WHERE room_id = ? AND deleted_at IS NULL')
+    .get(roomId) as { total: number | bigint } | undefined;
+
+  return Number(row?.total ?? 0);
 }
 
 function invalidFiles() {
@@ -118,10 +151,18 @@ export function createShare(input: {
   title: unknown;
   files: unknown;
   maxBytes: number;
+  roomMaxBytes?: number;
   now?: number;
 }): { id: string; sizeBytes: number } {
   const title = normalizeShareTitle(input.title);
   const { files, sizeBytes } = validateShareFiles(input.files, input.maxBytes);
+  const roomMaxBytes = input.roomMaxBytes ?? getShareRoomMaxBytes();
+
+  if (getRoomShareBytes(input.roomId) + sizeBytes > roomMaxBytes) {
+    logWarn('share_room_full', { room: input.roomId });
+    throw roomStorageFullError(roomMaxBytes);
+  }
+
   const id = randomId(16);
   const gz = gzipSync(Buffer.from(JSON.stringify(files), 'utf8'));
 

@@ -14,6 +14,7 @@ import { isProjectTool, useChatToolOutput } from './useChatToolOutput';
 import {
   mapClassroomError,
   pickRoomModel,
+  refreshAfterAbort,
   refreshAfterAiRequest,
   useClassroomChatConfig,
   useParticipant,
@@ -640,7 +641,7 @@ export const ChatImpl = memo(
       stop();
       chatStore.setKey('aborted', true);
       workbenchStore.abortAllActions();
-      refreshAfterAiRequest(); // Code-Raum: aborted requests are billed too
+      refreshAfterAbort(); // Code-Raum: aborted requests are billed too
 
       logStore.logProvider('Chat response aborted', {
         component: 'Chat',

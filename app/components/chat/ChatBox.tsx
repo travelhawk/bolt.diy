@@ -13,7 +13,11 @@ import { TerminalContextAttachments } from './TerminalContextAttachments';
 import { ToolAccessMenu } from './ToolAccessMenu';
 import { ModelSelector } from '~/components/chat/ModelSelector';
 import { SpeechRecognitionButton } from '~/components/chat/SpeechRecognition';
-import { getSendBlock, useParticipant } from '~/components/classroom/participant/classroom-chat';
+import {
+  getSendBlock,
+  useParticipant,
+  useRefreshWhileBlocked,
+} from '~/components/classroom/participant/classroom-chat';
 import { IconButton } from '~/components/ui/IconButton';
 import type { ElementInfo } from '~/components/workbench/Inspector';
 import { useT } from '~/lib/i18n';
@@ -110,6 +114,7 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
   // Code-Raum: no own API keys; AI off (send disabled) when the budget is empty or the room is closed.
   const participant = useParticipant();
   const sendBlock = getSendBlock(participant);
+  useRefreshWhileBlocked(sendBlock !== null);
 
   const connectors = (
     [

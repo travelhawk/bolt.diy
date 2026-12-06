@@ -1,8 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { getDb } from './db';
 import type { ClassroomError } from './errors';
 import { createRoom, deleteRoom, joinAsLeader } from './rooms';
-import { createShare, deleteShare, getShare, listRoomShares, validateShareFiles } from './shares';
+import {
+  createShare,
+  DEFAULT_SHARE_ROOM_MAX_BYTES,
+  deleteShare,
+  getRoomShareBytes,
+  getShare,
+  getShareRoomMaxBytes,
+  listRoomShares,
+  validateShareFiles,
+} from './shares';
 import { captureError, roomInput, useClassroomTestEnv } from './test-helpers';
 
 const FILES = {
@@ -64,6 +73,49 @@ describe('shares', () => {
     expect(second.id).not.toBe(first.id);
     expect(getShare(first.id)?.title).toBe('v1');
     expect(listRoomShares(room.id, 'http://localhost').map((share) => share.title)).toEqual(['v2', 'v1']);
+  });
+
+  it('caps the total share size per room with a German 413', () => {
+    const { room, participant } = setup();
+    const other = setup();
+
+    const share = (roomId: string, size: number) =>
+      createShare({
+        roomId,
+        participantId: null,
+        title: 'x',
+        files: { 'a.txt': { content: 'x'.repeat(size), isBinary: false } },
+        maxBytes: 10_000,
+        roomMaxBytes: 2_500,
+      });
+
+    share(room.id, 1_000);
+    share(room.id, 1_000);
+    expect(getRoomShareBytes(room.id)).toBe(2_010);
+
+    const error = captureError(() => share(room.id, 1_000)) as ClassroomError;
+    expect(error.statusCode).toBe(413);
+    expect(error.code).toBe('room_storage_full');
+    expect(error.message).toContain('voll');
+    expect(listRoomShares(room.id, 'http://localhost')).toHaveLength(2);
+
+    // Other rooms are not affected; deleting frees space.
+    expect(() => share(other.room.id, 1_000)).not.toThrow();
+
+    const [first] = listRoomShares(room.id, 'http://localhost');
+    deleteShare(first.id);
+    expect(() => share(room.id, 1_000)).not.toThrow();
+    expect(participant.id).toBeTruthy();
+  });
+
+  it('reads SHARE_ROOM_MAX_BYTES with a 200 MB default', () => {
+    vi.stubEnv('SHARE_ROOM_MAX_BYTES', '');
+    expect(getShareRoomMaxBytes()).toBe(DEFAULT_SHARE_ROOM_MAX_BYTES);
+    expect(DEFAULT_SHARE_ROOM_MAX_BYTES).toBe(200 * 1024 * 1024);
+    vi.stubEnv('SHARE_ROOM_MAX_BYTES', '5000');
+    expect(getShareRoomMaxBytes()).toBe(5000);
+    vi.stubEnv('SHARE_ROOM_MAX_BYTES', 'viel');
+    expect(getShareRoomMaxBytes()).toBe(DEFAULT_SHARE_ROOM_MAX_BYTES);
   });
 
   it('rejects projects over the size limit with a German 413 (FR-11)', () => {

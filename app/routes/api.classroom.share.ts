@@ -2,6 +2,7 @@ import { requireParticipant } from '~/lib/.server/classroom/auth';
 import { getClassroomConfig } from '~/lib/.server/classroom/config';
 import { errors, jsonOk } from '~/lib/.server/classroom/errors';
 import { classroomRoute, getOrigin, readJsonObject } from '~/lib/.server/classroom/http';
+import { consumeShare } from '~/lib/.server/classroom/ratelimit';
 import { getRoomStatus } from '~/lib/.server/classroom/rooms';
 import { createShare, shareUrl, tooLargeError } from '~/lib/.server/classroom/shares';
 
@@ -13,6 +14,9 @@ export const action = classroomRoute(
     if (getRoomStatus(room) === 'closed') {
       throw errors.roomClosed();
     }
+
+    // Per-participant limit before reading the (up to ~20 MB) body; the room size cap is in createShare.
+    consumeShare(participant.id);
 
     const { shareMaxBytes } = getClassroomConfig();
 

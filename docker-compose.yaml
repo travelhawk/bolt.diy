@@ -64,6 +64,9 @@ services:
         required: false
     environment:
       - NODE_ENV=development
+      # Code-Raum: dev runs in workerd without node:sqlite -> plain bolt.diy.
+      # Test classroom mode with build:node + start:node (the app-prod service).
+      - CLASSROOM_MODE=off
       - VITE_HMR_PROTOCOL=ws
       - VITE_HMR_HOST=localhost
       - VITE_HMR_PORT=5173

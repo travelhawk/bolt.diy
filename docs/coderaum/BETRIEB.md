@@ -211,6 +211,7 @@ Alle Einstellungen kommen aus `.env`. Nach einer Änderung: `docker compose up -
 | `MONTHLY_BUDGET_USD` | `50` | Globales Budget pro Kalendermonat (UTC) in $ |
 | `RETENTION_DAYS` | `30` | Tage nach dem Schließen, bis ein Raum gelöscht wird |
 | `SHARE_MAX_BYTES` | `10485760` | Max. Größe eines geteilten Projekts (10 MB) |
+| `SHARE_ROOM_MAX_BYTES` | `209715200` | Max. Gesamtgröße aller geteilten Projekte eines Raums (200 MB) |
 | `FALLBACK_PRICE_INPUT_PER_MTOK` | `15` | Preis-Schätzung Eingabe in $ pro 1 Mio. Tokens |
 | `FALLBACK_PRICE_OUTPUT_PER_MTOK` | `75` | Preis-Schätzung Ausgabe in $ pro 1 Mio. Tokens |
 | `CLASSROOM_MODE` | `on` | `off` = normales bolt.diy ohne Zugangsschutz |
@@ -237,6 +238,7 @@ Die Variablen für andere KI-Anbieter aus bolt.diy (z. B. `OPENAI_API_KEY`) gelt
 - **Prompts und Code-Ausschnitte gehen an das KI-Gateway und den Modellanbieter.** Dort gelten deren Bedingungen (Speicherung, Training, Serverstandort). Prüfe diese vor dem Einsatz und informiere die Teilnehmenden.
 - Bitte die Teilnehmenden, keine persönlichen Daten in Prompts oder Projekte zu schreiben. Geteilte Links sind öffentlich.
 - Caddy schreibt standardmäßig keine Zugriffslogs. Die App-Logs enthalten keine Prompts.
+- **Grenzen gegen Missbrauch:** Gezählt werden nur Fehlversuche. Beitreten: 50 pro Adresse und Raum in 5 Min. (IPv6 pro /64, reicht für eine Klasse hinter einem Schul-Router). Wer darüber liegt, wird für diese Zeit gesperrt, auch mit richtigem Passwort. Admin-Login: 5 pro Adresse in 15 Min., gleiche Regel. Die Grenzen pro Raum (200) und global (30) bremsen nur weitere Fehlversuche. Ein richtiges Passwort von einer anderen Adresse kommt immer rein. Für den Admin-Zugang ein langes, zufälliges `ADMIN_PASSWORD` nutzen. Teilen: 10 pro Person in 10 Min. und `SHARE_ROOM_MAX_BYTES` pro Raum. MCP, Server-Infos und Updates sind im Kursbetrieb abgeschaltet; alle anderen `/api`-Aufrufe brauchen eine Raum- oder Admin-Sitzung.
 - Diese Anleitung ist keine Rechtsberatung. Rechtliche Konformität (z. B. DSGVO, Auftragsverarbeitung, Datenschutzhinweise für Teilnehmende) sagt Code-Raum nicht zu. Sie ist für deinen Einsatz gesondert zu prüfen.
 
 ## Kosten

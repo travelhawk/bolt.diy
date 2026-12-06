@@ -3,9 +3,15 @@ import { logWarn } from './log';
 import { t } from '~/lib/i18n/t';
 
 /*
- * In-memory sliding-window limits (NFR-01). Only failed attempts are counted
- * for login and join; a restart resets them, which is acceptable for a
- * single small server.
+ * In-memory sliding-window limits (NFR-01). A restart resets them, which is
+ * acceptable for a single small server.
+ *
+ * Login and join: the secret is checked first. Only failed attempts are
+ * counted, and only failed attempts get 429 when over the limit. A correct
+ * password always works, so failures of other people (a whole class behind
+ * one school NAT, or an outsider who knows the room link) cannot lock anyone
+ * out. Guessing stays slow because room passwords are checked with scrypt and
+ * the admin password is long and random (BETRIEB.md).
  */
 
 export class SlidingWindowLimiter {
@@ -70,13 +76,21 @@ export class SlidingWindowLimiter {
 const MIN = 60 * 1000;
 
 export const limiters = {
+  /** Failed admin logins per client (IPv6 by /64) and for the whole server. */
   adminLoginPerIp: new SlidingWindowLimiter(5, 15 * MIN),
   adminLoginGlobal: new SlidingWindowLimiter(30, 15 * MIN),
-  joinPerIpRoom: new SlidingWindowLimiter(10, 5 * MIN),
-  joinPerRoom: new SlidingWindowLimiter(60, 5 * MIN),
+
+  /** Failed joins per client and room: well above one class (40 people) behind one NAT. */
+  joinPerIpRoom: new SlidingWindowLimiter(50, 5 * MIN),
+
+  /** Failed joins per room from all clients. */
+  joinPerRoom: new SlidingWindowLimiter(200, 5 * MIN),
 
   /** AI requests per participant (used by the AI gate). */
   aiPerParticipant: new SlidingWindowLimiter(30, MIN),
+
+  /** Shares created per participant. */
+  sharePerParticipant: new SlidingWindowLimiter(10, 10 * MIN),
 };
 
 export function resetRateLimits() {
@@ -97,15 +111,124 @@ export function rateLimitedError(waitMs: number): ClassroomError {
   );
 }
 
-function ipKey(ip: string | undefined) {
-  return ip || 'unknown';
+/** Expand an IPv6 address to its 8 hextets, or undefined when it is not one. */
+function ipv6Hextets(address: string): string[] | undefined {
+  if (!address.includes(':')) {
+    return undefined;
+  }
+
+  let value = address
+    .replace(/^\[|\]$/g, '')
+    .split('%')[0]
+    .toLowerCase();
+
+  // Embedded IPv4 tail (e.g. ::ffff:192.0.2.1) -> two hextets.
+  const v4 = value.match(/(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+
+  if (v4) {
+    const [a, b, c, d] = v4.slice(1).map(Number);
+    value = `${value.slice(0, -v4[0].length)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+
+  const halves = value.split('::');
+
+  if (halves.length > 2) {
+    return undefined;
+  }
+
+  const head = halves[0] ? halves[0].split(':') : [];
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+  const missing = 8 - head.length - tail.length;
+
+  if (missing < 0 || (halves.length === 1 && missing !== 0)) {
+    return undefined;
+  }
+
+  const hextets = [...head, ...Array(missing).fill('0'), ...tail];
+
+  if (!hextets.every((part) => /^[0-9a-f]{1,4}$/.test(part))) {
+    return undefined;
+  }
+
+  return hextets.map((part) => part.replace(/^0+(?=.)/, ''));
 }
 
-/** Throw 429 when admin login is currently blocked for this IP or globally. */
-export function assertAdminLoginAllowed(ip: string | undefined, now = Date.now()) {
-  const wait = Math.max(
-    limiters.adminLoginPerIp.retryAfter(ipKey(ip), now),
-    limiters.adminLoginGlobal.retryAfter('all', now),
+/**
+ * Limiter key for a client address. IPv6 clients are grouped by /64 (one
+ * home or school network usually gets a whole /64), IPv4 by address.
+ */
+export function clientKey(ip: string | undefined): string {
+  if (!ip) {
+    return 'unknown';
+  }
+
+  const hextets = ipv6Hextets(ip);
+
+  if (!hextets) {
+    return ip;
+  }
+
+  // IPv4-mapped IPv6 (::ffff:a.b.c.d): use the IPv4 address.
+  if (hextets.slice(0, 5).every((part) => part === '0') && hextets[5] === 'ffff') {
+    const [high, low] = [parseInt(hextets[6], 16), parseInt(hextets[7], 16)];
+    return [high >> 8, high & 255, low >> 8, low & 255].join('.');
+  }
+
+  return `${hextets.slice(0, 4).join(':')}::/64`;
+}
+
+/**
+ * Count one failed attempt against all `checks` and return the wait in ms
+ * when the client is already over a limit (0 = still within). Over the limit,
+ * nothing more is stored, so a flood cannot grow memory or extend the block.
+ */
+function recordFailure(checks: Array<[SlidingWindowLimiter, string]>, now: number): number {
+  const wait = Math.max(0, ...checks.map(([limiter, key]) => limiter.retryAfter(key, now)));
+
+  if (wait === 0) {
+    for (const [limiter, key] of checks) {
+      limiter.hit(key, now);
+    }
+  }
+
+  return wait;
+}
+
+/**
+ * Per-client pre-check, run BEFORE the password is evaluated. A client that is
+ * over its own failure limit gets 429 without a password check, so it cannot
+ * keep guessing (and cannot burn CPU on scrypt). The bucket only holds this
+ * client's own failures, so other people are never locked out by it.
+ */
+function assertClientUnderLimit(limiter: SlidingWindowLimiter, key: string, event: string, now: number, room?: string) {
+  const wait = limiter.retryAfter(key, now);
+
+  if (wait > 0) {
+    logWarn(event, room ? { room } : undefined);
+    throw rateLimitedError(wait);
+  }
+}
+
+export function assertAdminLoginClientAllowed(ip: string | undefined, now = Date.now()) {
+  assertClientUnderLimit(limiters.adminLoginPerIp, clientKey(ip), 'admin_login_blocked', now);
+}
+
+export function assertJoinClientAllowed(ip: string | undefined, roomId: string, now = Date.now()) {
+  assertClientUnderLimit(limiters.joinPerIpRoom, `${clientKey(ip)}|${roomId}`, 'join_blocked', now, roomId);
+}
+
+/**
+ * Record a failed admin login (wrong password). Throws 429 when this client
+ * or the server is over the failure limit; otherwise returns and the caller
+ * answers 401. Never call it for a correct password.
+ */
+export function recordAdminLoginFailure(ip: string | undefined, now = Date.now()) {
+  const wait = recordFailure(
+    [
+      [limiters.adminLoginPerIp, clientKey(ip)],
+      [limiters.adminLoginGlobal, 'all'],
+    ],
+    now,
   );
 
   if (wait > 0) {
@@ -114,16 +237,17 @@ export function assertAdminLoginAllowed(ip: string | undefined, now = Date.now()
   }
 }
 
-export function recordAdminLoginFailure(ip: string | undefined, now = Date.now()) {
-  limiters.adminLoginPerIp.hit(ipKey(ip), now);
-  limiters.adminLoginGlobal.hit('all', now);
-}
-
-/** Throw 429 when joining this room is currently blocked for this IP or the room. */
-export function assertJoinAllowed(ip: string | undefined, roomId: string, now = Date.now()) {
-  const wait = Math.max(
-    limiters.joinPerIpRoom.retryAfter(`${ipKey(ip)}|${roomId}`, now),
-    limiters.joinPerRoom.retryAfter(roomId, now),
+/**
+ * Record a failed join (wrong password). Throws 429 when this client or the
+ * room is over the failure limit; otherwise returns and the caller answers 401.
+ */
+export function recordJoinFailure(ip: string | undefined, roomId: string, now = Date.now()) {
+  const wait = recordFailure(
+    [
+      [limiters.joinPerIpRoom, `${clientKey(ip)}|${roomId}`],
+      [limiters.joinPerRoom, roomId],
+    ],
+    now,
   );
 
   if (wait > 0) {
@@ -132,7 +256,19 @@ export function assertJoinAllowed(ip: string | undefined, roomId: string, now = 
   }
 }
 
-export function recordJoinFailure(ip: string | undefined, roomId: string, now = Date.now()) {
-  limiters.joinPerIpRoom.hit(`${ipKey(ip)}|${roomId}`, now);
-  limiters.joinPerRoom.hit(roomId, now);
+/** Count one share for this participant; throws 429 (German) when over the limit. */
+export function consumeShare(participantId: string, now = Date.now()) {
+  const wait = limiters.sharePerParticipant.consume(participantId, now);
+
+  if (wait > 0) {
+    const minutes = Math.max(1, Math.ceil(wait / MIN));
+
+    logWarn('share_rate_limited');
+    throw new ClassroomError(
+      429,
+      'rate_limited',
+      t('You have shared a lot in a short time. Please wait {minutes} min and try again.', { minutes }),
+      { headers: { 'Retry-After': String(Math.ceil(wait / 1000)) } },
+    );
+  }
 }

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ClassroomError } from './errors';
 import {
-  assertAdminLoginAllowed,
-  assertJoinAllowed,
+  clientKey,
+  consumeShare,
   recordAdminLoginFailure,
   recordJoinFailure,
   resetRateLimits,
@@ -33,52 +33,119 @@ describe('SlidingWindowLimiter', () => {
   });
 });
 
-describe('login and join limits', () => {
+describe('clientKey', () => {
+  it('groups IPv6 by /64 and keeps IPv4 as is', () => {
+    expect(clientKey('203.0.113.7')).toBe('203.0.113.7');
+    expect(clientKey('2001:db8:1:2:aaaa::1')).toBe('2001:db8:1:2::/64');
+    expect(clientKey('2001:db8:1:2:ffff:ffff:ffff:ffff')).toBe('2001:db8:1:2::/64');
+    expect(clientKey('2001:0db8:0001:0002::5')).toBe('2001:db8:1:2::/64');
+    expect(clientKey('[2001:db8::1%eth0]')).toBe('2001:db8:0:0::/64');
+    expect(clientKey('::ffff:198.51.100.4')).toBe('198.51.100.4');
+    expect(clientKey(undefined)).toBe('unknown');
+  });
+});
+
+describe('login and join limits (failures only)', () => {
   afterEach(() => {
     resetRateLimits();
     vi.restoreAllMocks();
   });
 
-  it('blocks admin login after 5 failures per IP and 30 globally', () => {
+  function failAdmin(ip: string, now: number) {
+    return captureError(() => recordAdminLoginFailure(ip, now)) as ClassroomError | undefined;
+  }
+
+  it('answers 429 to admin failures after 5 per client and 30 in total', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     const now = 1_000_000;
 
     for (let i = 0; i < 5; i++) {
-      assertAdminLoginAllowed('1.1.1.1', now);
-      recordAdminLoginFailure('1.1.1.1', now);
+      expect(() => recordAdminLoginFailure('1.1.1.1', now)).not.toThrow();
     }
 
-    const error = captureError(() => assertAdminLoginAllowed('1.1.1.1', now)) as ClassroomError;
+    const error = failAdmin('1.1.1.1', now)!;
     expect(error.statusCode).toBe(429);
     expect(error.code).toBe('rate_limited');
     expect(error.message).toBe('Zu viele Fehlversuche. Bitte warte 15 Min. und versuch es dann noch einmal.');
     expect(error.headers?.['Retry-After']).toBe('900');
-    expect(() => assertAdminLoginAllowed('2.2.2.2', now)).not.toThrow();
+    expect(() => recordAdminLoginFailure('2.2.2.2', now)).not.toThrow();
 
-    for (let i = 0; i < 25; i++) {
+    for (let i = 0; i < 24; i++) {
       recordAdminLoginFailure(`10.0.0.${i}`, now);
     }
 
-    expect(() => assertAdminLoginAllowed('3.3.3.3', now)).toThrow();
-    expect(() => assertAdminLoginAllowed('3.3.3.3', now + 15 * 60 * 1000 + 1)).not.toThrow();
+    expect(failAdmin('3.3.3.3', now)?.statusCode).toBe(429);
+    expect(() => recordAdminLoginFailure('3.3.3.3', now + 15 * 60 * 1000 + 1)).not.toThrow();
   });
 
-  it('blocks join after 10 failures per IP and room, and 60 per room', () => {
+  it('counts one IPv6 /64 as one client', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    for (let i = 1; i <= 5; i++) {
+      recordAdminLoginFailure(`2001:db8:1:2::${i}`, 0);
+    }
+
+    expect(failAdmin('2001:db8:1:2::99', 0)?.statusCode).toBe(429);
+    expect(() => recordAdminLoginFailure('2001:db8:1:3::1', 0)).not.toThrow();
+  });
+
+  it('lets a school NAT make 50 failed joins before 429, per room', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    for (let i = 0; i < 50; i++) {
+      expect(() => recordJoinFailure('1.1.1.1', 'room-a', 0)).not.toThrow();
+    }
+
+    expect(captureError(() => recordJoinFailure('1.1.1.1', 'room-a', 0))).toMatchObject({ statusCode: 429 });
+    expect(() => recordJoinFailure('1.1.1.1', 'room-b', 0)).not.toThrow();
+    expect(() => recordJoinFailure('2.2.2.2', 'room-a', 0)).not.toThrow();
+  });
+
+  it('throttles failures per room at 200 from all clients', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    for (let i = 0; i < 200; i++) {
+      recordJoinFailure(`10.0.${i}.1`, 'room-a', 0);
+    }
+
+    expect(captureError(() => recordJoinFailure('9.9.9.9', 'room-a', 0))).toMatchObject({ statusCode: 429 });
+  });
+
+  it('does not extend a block or grow memory while over the limit', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    for (let i = 0; i < 5; i++) {
+      recordAdminLoginFailure('1.1.1.1', 0);
+    }
+
+    for (let i = 0; i < 1000; i++) {
+      captureError(() => recordAdminLoginFailure('1.1.1.1', 60_000));
+    }
+
+    expect(() => recordAdminLoginFailure('1.1.1.1', 15 * 60 * 1000 + 1)).not.toThrow();
+  });
+});
+
+describe('share limit', () => {
+  afterEach(() => {
+    resetRateLimits();
+    vi.restoreAllMocks();
+  });
+
+  it('allows 10 shares per participant in 10 minutes, then 429 in German', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     for (let i = 0; i < 10; i++) {
-      recordJoinFailure('1.1.1.1', 'room-a');
+      expect(() => consumeShare('anna', 0)).not.toThrow();
     }
 
-    expect(() => assertJoinAllowed('1.1.1.1', 'room-a')).toThrow();
-    expect(() => assertJoinAllowed('1.1.1.1', 'room-b')).not.toThrow();
-    expect(() => assertJoinAllowed('2.2.2.2', 'room-a')).not.toThrow();
-
-    for (let i = 0; i < 50; i++) {
-      recordJoinFailure(`10.0.${i}.1`, 'room-a');
-    }
-
-    expect(() => assertJoinAllowed('9.9.9.9', 'room-a')).toThrow();
+    const error = captureError(() => consumeShare('anna', 0)) as ClassroomError;
+    expect(error.statusCode).toBe(429);
+    expect(error.message).toBe(
+      'Du hast in kurzer Zeit viel geteilt. Bitte warte 10 Min. und versuch es dann noch einmal.',
+    );
+    expect(() => consumeShare('ben', 0)).not.toThrow();
+    expect(() => consumeShare('anna', 10 * 60 * 1000 + 1)).not.toThrow();
   });
 });

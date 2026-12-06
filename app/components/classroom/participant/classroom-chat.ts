@@ -1,5 +1,5 @@
 import { useStore } from '@nanostores/react';
-import { useContext, useMemo } from 'react';
+import { useContext, useEffect, useMemo } from 'react';
 import { UNSAFE_DataRouterDataContext as DataRouterDataContext } from 'react-router';
 import type { TabType } from '~/components/@settings/core/types';
 import { classroomStore, isParticipantStore, refreshClassroom } from '~/lib/classroom/store';
@@ -183,6 +183,41 @@ export function getSendBlock(session: ParticipantSession | null): SendBlock | nu
   return null;
 }
 
+/** While sending is blocked, reload the session this often (admin may raise the budget or reopen the room). */
+export const SEND_BLOCK_POLL_MS = 20_000;
+
+/**
+ * Keep the session fresh while `blocked`: poll every 20 s and on window
+ * focus or when the tab becomes visible. Stops when unblocked or unmounted.
+ */
+export function useRefreshWhileBlocked(blocked: boolean): void {
+  useEffect(() => {
+    if (!blocked || typeof window === 'undefined') {
+      return undefined;
+    }
+
+    const refresh = () => {
+      void refreshClassroom();
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        refresh();
+      }
+    };
+
+    const timer = window.setInterval(refresh, SEND_BLOCK_POLL_MS);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [blocked]);
+}
+
 /* ---------- errors ---------- */
 
 export const CLASSROOM_ERROR_TYPES = new Set<NonNullable<LlmErrorAlertType['errorType']>>([
@@ -266,4 +301,13 @@ export function refreshAfterAiRequest(): void {
   if (isParticipantStore.get()) {
     void refreshClassroom();
   }
+}
+
+/** Delay of the second refresh after Stop: the server records the aborted charge shortly after. */
+export const ABORT_REFRESH_DELAY_MS = 2_000;
+
+/** Refresh now and once more after a short delay, so the budget bar shows the aborted charge. */
+export function refreshAfterAbort(): void {
+  refreshAfterAiRequest();
+  setTimeout(refreshAfterAiRequest, ABORT_REFRESH_DELAY_MS);
 }

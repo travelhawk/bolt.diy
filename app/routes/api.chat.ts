@@ -12,6 +12,7 @@ import {
   parseBody,
 } from '~/lib/.server/api/schemas';
 import { bindAiContext, withClassroomAi } from '~/lib/.server/classroom/ai';
+import { isClassroomMode } from '~/lib/.server/classroom/config';
 import { createAgentLoopTools } from '~/lib/.server/llm/agent-loop';
 import { createAgentStreamRecovery } from '~/lib/.server/llm/agent-stream';
 import { MAX_RESPONSE_SEGMENTS, MAX_TOKENS, type FileMap } from '~/lib/.server/llm/constants';
@@ -97,6 +98,9 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
 
   try {
     const mcpService = MCPService.getInstance();
+
+    // Code-Raum: no MCP tools on a classroom server (shared, server-side tool set).
+    const mcpEnabled = !isClassroomMode(context?.cloudflare?.env);
     const totalMessageContent = messages.reduce((acc, message) => acc + getMessageText(message), '');
     logger.debug(`Total message length: ${totalMessageContent.split(' ').length}, words`);
 
@@ -139,7 +143,7 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
         );
 
         const processedMessages =
-          chatMode === 'build'
+          chatMode === 'build' && mcpEnabled
             ? await mcpService.processToolInvocations(messages, writer, {
                 browserUseCloudEnabled: connectorEnabled?.browserUseCloud === true,
                 disabledTools,
@@ -235,7 +239,7 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
         }
 
         const mcpTools =
-          chatMode === 'build'
+          chatMode === 'build' && mcpEnabled
             ? mcpService.getToolsWithoutExecute({
                 disabledServers: connectorEnabled?.browserUseCloud === true ? [] : ['browser-use-cloud'],
                 disabledTools,
@@ -336,7 +340,9 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
             }
 
             toolCalls.forEach((toolCall) => {
-              mcpService.processToolCall(toolCall, writer);
+              if (mcpEnabled) {
+                mcpService.processToolCall(toolCall, writer);
+              }
 
               const toolName = toolCall.toolName;
 

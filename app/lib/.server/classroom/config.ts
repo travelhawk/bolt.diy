@@ -1,4 +1,5 @@
-import { normalizeLocale, type Locale } from '~/lib/i18n/t';
+import { logWarn } from './log';
+import { resolveDefaultLocale, type Locale } from '~/lib/i18n/t';
 
 /*
  * Code-Raum configuration. Everything comes from environment variables
@@ -96,6 +97,86 @@ function publicUrl(env: EnvSource): string | undefined {
   }
 }
 
+/*
+ * Dev fallback (decision): classroom mode needs `node:sqlite`. `pnpm run dev`
+ * renders in workerd, which has no sqlite, so there classroom mode cannot work.
+ * When sqlite is missing AND we run a dev build (Vite `import.meta.env.DEV` or
+ * NODE_ENV=development), classroom mode turns off with one warning: dev is
+ * plain upstream mode. A production build never turns it off on its own: a
+ * missing sqlite there must fail loudly (DB errors) instead of silently
+ * serving an unprotected editor. A missing `process.getBuiltinModule` alone is
+ * not used as a signal, because old Node versions in production lack it too.
+ */
+
+export interface RuntimeProbe {
+  sqlite: boolean;
+  dev: boolean;
+}
+
+let runtimeProbe: RuntimeProbe | undefined;
+let devFallbackWarned = false;
+
+function detectSqlite(): boolean {
+  try {
+    const getBuiltin =
+      typeof process !== 'undefined'
+        ? (process as unknown as { getBuiltinModule?: (id: string) => unknown }).getBuiltinModule
+        : undefined;
+
+    if (typeof getBuiltin !== 'function') {
+      return false;
+    }
+
+    const mod = getBuiltin('node:sqlite') as { DatabaseSync?: unknown } | undefined;
+
+    return Boolean(mod?.DatabaseSync);
+  } catch {
+    return false;
+  }
+}
+
+function detectDev(): boolean {
+  const viteDev = (import.meta as { env?: { DEV?: boolean } }).env?.DEV === true;
+  const nodeEnv = typeof process !== 'undefined' ? process.env?.NODE_ENV : undefined;
+
+  return viteDev || nodeEnv === 'development';
+}
+
+function getRuntimeProbe(): RuntimeProbe {
+  if (!runtimeProbe) {
+    runtimeProbe = { sqlite: detectSqlite(), dev: detectDev() };
+  }
+
+  return runtimeProbe;
+}
+
+/** Test hook: force the runtime probe (`undefined` re-detects) and reset the one-time warning. */
+export function setRuntimeProbeForTests(probe?: RuntimeProbe) {
+  runtimeProbe = probe;
+  devFallbackWarned = false;
+}
+
+function classroomEnabled(env: EnvSource): boolean {
+  if (!flag('CLASSROOM_MODE', true, env)) {
+    return false;
+  }
+
+  const probe = getRuntimeProbe();
+
+  if (!probe.sqlite && probe.dev) {
+    if (!devFallbackWarned) {
+      devFallbackWarned = true;
+      logWarn('classroom_mode_dev_fallback', {
+        reason: 'node:sqlite unavailable in dev runtime (workerd); classroom mode is off. Use build:node + start:node.',
+      });
+    }
+
+    return false;
+  }
+
+  return true;
+}
+
 /**
  * Read the configuration. Cheap; called per request so env changes in tests
  * (vi.stubEnv) take effect immediately.
@@ -103,8 +184,10 @@ function publicUrl(env: EnvSource): string | undefined {
  * @param env optional fallback env (e.g. `context.cloudflare.env`)
  */
 export function getClassroomConfig(env?: EnvSource): ClassroomConfig {
+  const enabled = classroomEnabled(env);
+
   return {
-    enabled: flag('CLASSROOM_MODE', true, env),
+    enabled,
     adminPassword: pick('ADMIN_PASSWORD', env),
     sessionSecret: pick('SESSION_SECRET', env),
     dataDir: pick('DATA_DIR', env) ?? './data',
@@ -119,13 +202,13 @@ export function getClassroomConfig(env?: EnvSource): ClassroomConfig {
     shareMaxBytes: number('SHARE_MAX_BYTES', 10 * 1024 * 1024, env, { min: 1 }),
     publicUrl: publicUrl(env),
     trustProxy: flag('TRUST_PROXY', true, env),
-    defaultLocale: normalizeLocale(pick('DEFAULT_LOCALE', env), 'de'),
+    defaultLocale: resolveDefaultLocale(pick('DEFAULT_LOCALE', env), enabled),
     fallbackPriceInputPerMTok: number('FALLBACK_PRICE_INPUT_PER_MTOK', 15, env),
     fallbackPriceOutputPerMTok: number('FALLBACK_PRICE_OUTPUT_PER_MTOK', 75, env),
   };
 }
 
-/** True unless CLASSROOM_MODE is explicitly off. */
+/** True unless CLASSROOM_MODE is explicitly off (or the dev fallback above applies). */
 export function isClassroomMode(env?: EnvSource): boolean {
-  return flag('CLASSROOM_MODE', true, env);
+  return classroomEnabled(env);
 }

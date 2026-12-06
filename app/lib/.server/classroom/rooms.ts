@@ -4,7 +4,7 @@ import { getClassroomConfig } from './config';
 import { getDb, transaction } from './db';
 import { ClassroomError, errors } from './errors';
 import { logEvent, logWarn } from './log';
-import { assertJoinAllowed, recordJoinFailure } from './ratelimit';
+import { assertJoinClientAllowed, recordJoinFailure } from './ratelimit';
 import type { AdminRoom, RoomModel, RoomStatus } from '~/lib/classroom/types';
 import { t } from '~/lib/i18n/t';
 
@@ -690,17 +690,22 @@ export function joinRoom(
     throw errors.roomNotFound(true);
   }
 
-  assertJoinAllowed(input.ip, room.id, now);
-
   if (getRoomStatus(room, now) === 'closed') {
     throw errors.roomClosed();
   }
 
   const password = typeof input.password === 'string' ? input.password.trim() : '';
 
+  /*
+   * A client over its own failure limit is stopped before the password check.
+   * Shared limits (per room) only turn further failures into 429, so outsiders
+   * cannot lock the class out: a correct password from another client works.
+   */
+  assertJoinClientAllowed(input.ip, room.id, now);
+
   if (!password || password.length > 200 || !verifySecret(password, room.password_hash)) {
-    recordJoinFailure(input.ip, room.id, now);
     logWarn('join_failed', { room: room.id, reason: 'wrong_password' });
+    recordJoinFailure(input.ip, room.id, now);
     throw new ClassroomError(401, 'wrong_password', t('Wrong password. Please check it and try again.'), {
       field: 'password',
     });

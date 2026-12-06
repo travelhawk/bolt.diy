@@ -26,10 +26,25 @@ export function normalizeLocale(value: unknown, fallback: Locale = 'de'): Locale
   return short === 'en' || short === 'de' ? short : fallback;
 }
 
-function readDefaultLocale(): Locale {
+/**
+ * Default locale: DEFAULT_LOCALE when set, else German in classroom mode and
+ * English when classroom mode is off (plain upstream bolt.diy).
+ */
+export function resolveDefaultLocale(explicit: unknown, classroomMode: boolean): Locale {
+  const fallback: Locale = classroomMode ? 'de' : 'en';
+
+  return normalizeLocale(explicit, fallback);
+}
+
+const OFF_VALUES = ['0', 'off', 'false', 'no'];
+
+export function readDefaultLocale(): Locale {
   try {
     const env = typeof process !== 'undefined' ? process.env : undefined;
-    return normalizeLocale(env?.DEFAULT_LOCALE, 'de');
+    const mode = env?.CLASSROOM_MODE?.trim().toLowerCase();
+    const classroomMode = !(mode && OFF_VALUES.includes(mode));
+
+    return resolveDefaultLocale(env?.DEFAULT_LOCALE, classroomMode);
   } catch {
     return 'de';
   }

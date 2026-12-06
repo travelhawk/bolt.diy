@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import McpServerList from '~/components/@settings/tabs/mcp/McpServerList';
+import { useClassroomMode } from '~/components/classroom/participant/classroom-chat';
 import { Dialog, DialogRoot, DialogClose, DialogTitle, DialogButton } from '~/components/ui/Dialog';
 import { useT } from '~/lib/i18n';
 import { useMCPStore } from '~/lib/stores/mcp';
@@ -10,7 +11,12 @@ interface McpToolsProps {
   onOpenChange: (open: boolean) => void;
 }
 
-export function McpTools({ open, onOpenChange }: McpToolsProps) {
+export function McpTools(props: McpToolsProps) {
+  // Code-Raum: no MCP on a classroom server.
+  return useClassroomMode() ? null : <McpToolsDialog {...props} />;
+}
+
+function McpToolsDialog({ open, onOpenChange }: McpToolsProps) {
   const t = useT();
   const isInitialized = useMCPStore((state) => state.isInitialized);
   const serverTools = useMCPStore((state) => state.serverTools);

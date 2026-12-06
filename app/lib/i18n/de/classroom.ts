@@ -312,4 +312,12 @@ export const deClassroom: Record<string, string> = {
     '„{title}“ von {author} wird entfernt. Der Link zeigt danach „nicht gefunden“.',
   Link: 'Link',
   'This room is closed.': 'Dieser Raum ist geschlossen.',
+
+  // Classroom: abuse limits (shares, git proxy)
+  'You have shared a lot in a short time. Please wait {minutes} min and try again.':
+    'Du hast in kurzer Zeit viel geteilt. Bitte warte {minutes} Min. und versuch es dann noch einmal.',
+  'The storage for shared projects in this room is full (max. {size}). Ask the leader to delete old shares.':
+    'Der Speicher für geteilte Projekte in diesem Raum ist voll (max. {size}). Bitte die Leitung, alte geteilte Projekte zu löschen.',
+  'Only GitHub and GitLab repositories can be loaded here.':
+    'Hier lassen sich nur Repositorys von GitHub und GitLab laden.',
 };

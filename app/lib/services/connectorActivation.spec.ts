@@ -42,12 +42,18 @@ import { supabaseServerCredentialAvailable } from '~/lib/stores/supabase';
 
 beforeEach(() => {
   vi.clearAllMocks();
+
+  // A local .env.local may set this token; the tests must not depend on it.
+  vi.stubEnv('VITE_SUPABASE_ACCESS_TOKEN', '');
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ error: 'Invalid token' }, { status: 401 })));
   mocks.mcp.settings = { mcpConfig: { mcpServers: {} } };
   mocks.mcp.serverTools = {};
   supabaseServerCredentialAvailable.set(undefined);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 describe('connector activation', () => {
   it('rejects missing credentials for every connector', async () => {

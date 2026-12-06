@@ -1,8 +1,17 @@
 import { create } from 'zustand';
+import { classroomStore } from '~/lib/classroom/store';
 import type { MCPConfig, MCPServerTools } from '~/lib/services/mcpService';
 
 const MCP_SETTINGS_KEY = 'mcp_settings';
 const isBrowser = typeof window !== 'undefined';
+
+/**
+ * Code-Raum: MCP runs on the server and is shared by everyone, so it is off in
+ * classroom mode. The classroom store is non-null whenever classroom mode is on.
+ */
+export function isMcpDisabled(): boolean {
+  return classroomStore.get() !== null;
+}
 
 export type ConnectorId = 'github' | 'gitlab' | 'vercel' | 'netlify' | 'supabase' | 'browserUseCloud';
 
@@ -61,6 +70,12 @@ export const useMCPStore = create<Store & Actions>((set, get) => ({
       return;
     }
 
+    /*
+     * The root layout fills the classroom store in an effect, which runs after
+     * the effects of its children. Wait one tick so it is set before we decide.
+     */
+    await Promise.resolve();
+
     if (isBrowser) {
       const savedConfig = localStorage.getItem(MCP_SETTINGS_KEY);
 
@@ -75,7 +90,7 @@ export const useMCPStore = create<Store & Actions>((set, get) => ({
             toolEnabled: { ...defaultSettings.toolEnabled, ...savedSettings.toolEnabled },
           };
 
-          const serverTools = await updateServerConfig(settings.mcpConfig);
+          const serverTools = isMcpDisabled() ? {} : await updateServerConfig(settings.mcpConfig);
           set(() => ({ settings, serverTools }));
         } catch (error) {
           console.error('Error parsing saved mcp config:', error);
@@ -98,7 +113,7 @@ export const useMCPStore = create<Store & Actions>((set, get) => ({
     try {
       set(() => ({ isUpdatingConfig: true }));
 
-      const serverTools = await updateServerConfig(newSettings.mcpConfig);
+      const serverTools = isMcpDisabled() ? {} : await updateServerConfig(newSettings.mcpConfig);
 
       if (isBrowser) {
         localStorage.setItem(MCP_SETTINGS_KEY, JSON.stringify(newSettings));
@@ -145,6 +160,11 @@ export const useMCPStore = create<Store & Actions>((set, get) => ({
     set({ settings });
   },
   checkServersAvailabilities: async () => {
+    if (isMcpDisabled()) {
+      set(() => ({ serverTools: {} }));
+      return;
+    }
+
     const response = await fetch('/api/mcp-check', {
       method: 'GET',
     });
@@ -165,6 +185,11 @@ async function updateServerConfig(config: MCPConfig) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(config),
   });
+
+  // Code-Raum: the server has no MCP in classroom mode.
+  if (response.status === 404) {
+    return {};
+  }
 
   if (!response.ok) {
     throw new Error(`Server responded with ${response.status}: ${response.statusText}`);

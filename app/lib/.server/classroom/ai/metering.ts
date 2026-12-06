@@ -265,7 +265,14 @@ export function createMeteringMiddleware(target: MeterTarget): LanguageModelMidd
       try {
         result = await doStream();
       } catch (error) {
-        markFailure(target, error);
+        if (isAbortLike(error) || params.abortSignal?.aborted) {
+          // Aborted before the stream started: the prompt may already be billed.
+          await record(target, { status: 'aborted', inputChars: promptChars(params), outputChars: 0 });
+        } else {
+          // Failed before any output: nothing is charged (FR-08).
+          markFailure(target, error);
+        }
+
         throw error;
       }
 

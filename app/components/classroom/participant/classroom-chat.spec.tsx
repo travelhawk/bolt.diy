@@ -1,8 +1,18 @@
-import { render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { mapClassroomError, pickRoomModel, toClassroomModelList, toClassroomProvider } from './classroom-chat';
-import { participantSession } from './test-fixtures';
+import { render, renderHook, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  ABORT_REFRESH_DELAY_MS,
+  mapClassroomError,
+  pickRoomModel,
+  refreshAfterAbort,
+  SEND_BLOCK_POLL_MS,
+  toClassroomModelList,
+  toClassroomProvider,
+  useRefreshWhileBlocked,
+} from './classroom-chat';
+import { budget, participantSession } from './test-fixtures';
 import LlmErrorAlert from '~/components/chat/LLMApiAlert';
+import { classroomStore } from '~/lib/classroom/store';
 import { localeStore } from '~/lib/i18n';
 
 beforeEach(() => localeStore.set('de'));
@@ -103,5 +113,79 @@ describe('room models', () => {
     expect(pickRoomModel(session, 'google/gemini-flash')).toBe('google/gemini-flash');
     expect(pickRoomModel(session, 'claude-3-5-sonnet-latest')).toBe('anthropic/claude-sonnet-4.5');
     expect(pickRoomModel(session, undefined)).toBe('anthropic/claude-sonnet-4.5');
+  });
+});
+
+describe('session refresh while sending is blocked', () => {
+  let fetchMock: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => participantSession({}, budget({ remaining: 0, blockedBy: 'person' })),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    classroomStore.set(null);
+  });
+
+  it('polls every 20 s and on focus or visibility while blocked, and stops when unblocked', async () => {
+    const { rerender, unmount } = renderHook(({ blocked }) => useRefreshWhileBlocked(blocked), {
+      initialProps: { blocked: true },
+    });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(SEND_BLOCK_POLL_MS);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith('/api/classroom/me', expect.anything());
+
+    window.dispatchEvent(new Event('focus'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    rerender({ blocked: false });
+    await vi.advanceTimersByTimeAsync(SEND_BLOCK_POLL_MS * 3);
+    window.dispatchEvent(new Event('focus'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    rerender({ blocked: true });
+    unmount();
+    await vi.advanceTimersByTimeAsync(SEND_BLOCK_POLL_MS * 3);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not poll when sending is allowed', async () => {
+    renderHook(() => useRefreshWhileBlocked(false));
+    await vi.advanceTimersByTimeAsync(SEND_BLOCK_POLL_MS * 2);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('refreshes right after Stop and once more shortly after', async () => {
+    classroomStore.set(participantSession());
+
+    refreshAfterAbort();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(ABORT_REFRESH_DELAY_MS);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('does nothing after Stop outside participant mode', async () => {
+    refreshAfterAbort();
+    await vi.advanceTimersByTimeAsync(ABORT_REFRESH_DELAY_MS);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

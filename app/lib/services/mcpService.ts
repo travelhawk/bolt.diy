@@ -3,6 +3,7 @@ import { Experimental_StdioMCPTransport } from '@ai-sdk/mcp/mcp-stdio';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { convertToModelMessages, type ToolSet, type UIMessage, type UIMessageStreamWriter } from 'ai';
 import { z } from 'zod';
+import { isClassroomMode } from '~/lib/.server/classroom/config';
 import {
   getToolCallId,
   getToolInput,
@@ -22,6 +23,9 @@ import {
 import { createScopedLogger } from '~/utils/logger';
 
 const logger = createScopedLogger('mcp-service');
+
+/** Code-Raum: MCP is off on a classroom server (no server processes, no shared tool set). */
+export const MCP_DISABLED_MESSAGE = 'MCP is disabled in classroom mode.';
 
 export const stdioServerConfigSchema = z
   .object({
@@ -164,7 +168,13 @@ export class MCPService {
   }
 
   async updateConfig(config: MCPConfig) {
-    logger.debug('updating config', JSON.stringify(config));
+    if (isClassroomMode()) {
+      await this._closeClients();
+      this._config = { mcpServers: {} };
+      throw new Error(MCP_DISABLED_MESSAGE);
+    }
+
+    logger.debug('updating config', JSON.stringify(Object.keys(config?.mcpServers ?? {})));
     this._config = config;
     await this._createClients();
 
@@ -225,6 +235,10 @@ export class MCPService {
   }
 
   private async _createMCPClient(serverName: string, serverConfig: MCPServerConfig): Promise<MCPClient> {
+    if (isClassroomMode()) {
+      throw new Error(MCP_DISABLED_MESSAGE);
+    }
+
     const validatedConfig = this._validateServerConfig(serverName, serverConfig);
 
     if (validatedConfig.type === 'stdio') {
@@ -389,6 +403,10 @@ export class MCPService {
   }
 
   getToolsWithoutExecute(options: { disabledServers?: string[]; disabledTools?: string[] } = {}): ToolSet {
+    if (isClassroomMode()) {
+      return {};
+    }
+
     const disabledServers = new Set(options.disabledServers || []);
     const disabledTools = new Set(options.disabledTools || []);
 
@@ -409,6 +427,10 @@ export class MCPService {
     dataStream: UIMessageStreamWriter,
     options: { browserUseCloudEnabled?: boolean; disabledTools?: string[] } = {},
   ): Promise<UIMessage[]> {
+    if (isClassroomMode()) {
+      return messages;
+    }
+
     const lastMessage = messages[messages.length - 1];
     const parts = lastMessage?.parts;
 

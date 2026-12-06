@@ -1,5 +1,5 @@
 import { getClassroomConfig } from './config';
-import { getDb, transaction } from './db';
+import { getDb, transaction, type Db } from './db';
 import { ClassroomError } from './errors';
 import { logWarn } from './log';
 import type { BudgetBlocker, BudgetLine, BudgetStatus, UsageSummary } from '~/lib/classroom/types';
@@ -38,19 +38,39 @@ function safeNumber(value: unknown): number {
   return Number.isFinite(number) && number > 0 ? number : 0;
 }
 
-/** Insert one usage row and add its cost to the monthly aggregate (one transaction). */
+function existingId(db: Db, table: 'rooms' | 'participants', id: string | null): string | null {
+  if (!id) {
+    return null;
+  }
+
+  return db.prepare(`SELECT 1 AS found FROM ${table} WHERE id = ?`).get(id) ? id : null;
+}
+
+/**
+ * Add the cost to the monthly aggregate, then insert one usage row.
+ *
+ * The monthly sum is written first in its own statement, so it counts even
+ * when the room or participant was deleted while the request ran (DESIGN §2).
+ * The usage row then keeps NULL for ids that no longer exist instead of
+ * failing on the foreign key.
+ */
 export function recordUsage(record: UsageRecord): void {
   const db = getDb();
   const createdAt = record.createdAt ?? Date.now();
   const cost = safeNumber(record.costUsd);
+
+  db.prepare(
+    `INSERT INTO monthly_spend (month, cost_usd) VALUES (?, ?)
+     ON CONFLICT(month) DO UPDATE SET cost_usd = cost_usd + excluded.cost_usd`,
+  ).run(monthKey(createdAt), cost);
 
   transaction(db, () => {
     db.prepare(
       `INSERT INTO usage (room_id, participant_id, model, kind, input_tokens, output_tokens, cost_usd, cost_source, status, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
-      record.roomId,
-      record.participantId,
+      existingId(db, 'rooms', record.roomId),
+      existingId(db, 'participants', record.participantId),
       record.model.slice(0, 200),
       record.kind,
       Math.round(safeNumber(record.inputTokens)),
@@ -60,11 +80,6 @@ export function recordUsage(record: UsageRecord): void {
       record.status,
       createdAt,
     );
-
-    db.prepare(
-      `INSERT INTO monthly_spend (month, cost_usd) VALUES (?, ?)
-       ON CONFLICT(month) DO UPDATE SET cost_usd = cost_usd + excluded.cost_usd`,
-    ).run(monthKey(createdAt), cost);
   });
 }
 

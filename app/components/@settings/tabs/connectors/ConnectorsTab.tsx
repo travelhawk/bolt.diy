@@ -7,6 +7,7 @@ import GitLabTab from '~/components/@settings/tabs/gitlab/GitLabTab';
 import NetlifyTab from '~/components/@settings/tabs/netlify/NetlifyTab';
 import SupabaseTab from '~/components/@settings/tabs/supabase/SupabaseTab';
 import VercelTab from '~/components/@settings/tabs/vercel/VercelTab';
+import { useClassroomMode } from '~/components/classroom/participant/classroom-chat';
 import { Dialog, DialogDescription, DialogRoot, DialogTitle, DialogButton } from '~/components/ui/Dialog';
 import { Switch } from '~/components/ui/Switch';
 import { t, useT } from '~/lib/i18n';
@@ -145,6 +146,13 @@ export default function ConnectorsTab() {
   const initialize = useMCPStore((state) => state.initialize);
   const setConnectorEnabled = useMCPStore((state) => state.setConnectorEnabled);
 
+  // Code-Raum: Browser Use Cloud is an MCP server; MCP is off on a classroom server.
+  const classroomMode = useClassroomMode();
+
+  const visibleConnectors = classroomMode
+    ? CONNECTORS.filter((connector) => connector.id !== 'browser-use-cloud')
+    : CONNECTORS;
+
   useEffect(() => {
     if (!isInitialized) {
       void initialize();
@@ -218,7 +226,7 @@ export default function ConnectorsTab() {
   };
 
   // Group connectors by category
-  const connectorsByCategory = CONNECTORS.reduce(
+  const connectorsByCategory = visibleConnectors.reduce(
     (acc, connector) => {
       if (!acc[connector.category]) {
         acc[connector.category] = [];
@@ -248,7 +256,7 @@ export default function ConnectorsTab() {
       case 'supabase':
         return <SupabaseTab />;
       case 'browser-use-cloud':
-        return <BrowserUseCloudTab />;
+        return classroomMode ? null : <BrowserUseCloudTab />;
       default:
         return null;
     }

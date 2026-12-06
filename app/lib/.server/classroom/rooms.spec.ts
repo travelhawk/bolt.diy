@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { recordUsage } from './budget';
 import { getDb } from './db';
 import type { ClassroomError } from './errors';
+import { limiters } from './ratelimit';
 import {
   closeRoom,
   createRoom,
@@ -157,6 +158,32 @@ describe('rooms', () => {
     const closed = captureError(() => joinRoom({ slug: room.slug, password, name: 'Anna' })) as ClassroomError;
     expect(closed.code).toBe('room_closed');
     expect(closed.statusCode).toBe(403);
+  });
+
+  it('stops a client over its own limit, but shared room limits never block a correct password', () => {
+    const { room, password } = createRoom(roomInput());
+
+    for (let i = 0; i < 200; i++) {
+      limiters.joinPerRoom.hit(room.id);
+    }
+
+    for (let i = 0; i < 50; i++) {
+      limiters.joinPerIpRoom.hit(`203.0.113.9|${room.id}`);
+    }
+
+    const wrong = captureError(() =>
+      joinRoom({ slug: room.slug, password: 'falsch', name: 'Eve', ip: '203.0.113.9' }),
+    ) as ClassroomError;
+    expect(wrong.statusCode).toBe(429);
+
+    // The guessing client is stopped before the password check, even with the right password.
+    const blocked = captureError(() =>
+      joinRoom({ slug: room.slug, password, name: 'Eve', ip: '203.0.113.9' }),
+    ) as ClassroomError;
+    expect(blocked.statusCode).toBe(429);
+
+    // The room bucket is full, but another client with the right password gets in.
+    expect(joinRoom({ slug: room.slug, password, name: 'Ben', ip: '198.51.100.1' }).participant.name).toBe('Ben');
   });
 
   it('accepts names up to 40 characters including emoji', () => {
