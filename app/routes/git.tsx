@@ -5,9 +5,18 @@ import { BaseChat } from '~/components/chat/BaseChat';
 import { GitUrlImport } from '~/components/git/GitUrlImport.client';
 import { Header } from '~/components/header/Header';
 import BackgroundRays from '~/components/ui/BackgroundRays';
+import type { RootLoaderData } from '~/lib/.server/classroom/me';
 import { requireEditorSession } from '~/lib/.server/classroom/participant-pages';
+import { APP_NAME } from '~/lib/classroom/brand';
 
-export const meta: MetaFunction = () => {
+export const meta: MetaFunction = ({ matches }) => {
+  // cmd.diy: own product name in classroom mode.
+  const root = matches.find((match) => match?.id === 'root')?.loaderData as RootLoaderData | undefined;
+
+  if (root?.classroom) {
+    return [{ title: APP_NAME }];
+  }
+
   return [{ title: 'Bolt' }, { name: 'description', content: 'Talk with Bolt, an AI assistant from StackBlitz' }];
 };
 
