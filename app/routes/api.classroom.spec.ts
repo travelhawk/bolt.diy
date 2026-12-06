@@ -580,11 +580,15 @@ describe('classroom API', () => {
       expect(publicView.body).toMatchObject({
         id: created.body.id,
         title: 'Meine Seite',
-        authorName: 'Anna',
+        authorName: '',
         roomSlug: room.slug,
         files,
       });
       expect(publicView.body.roomId).toBeUndefined();
+
+      // The name is only shown to the leader and to members of the same room (NFR-02).
+      expect((await anna.call('GET', `/api/classroom/share/${created.body.id}`)).body.authorName).toBe('Anna');
+      expect((await admin.call('GET', `/api/classroom/share/${created.body.id}`)).body.authorName).toBe('Anna');
 
       const gallery = await admin.call('GET', `/api/classroom/admin/rooms/${room.id}/shares`);
       expect(gallery.body.shares).toHaveLength(1);

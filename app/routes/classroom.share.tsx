@@ -17,7 +17,6 @@ import { t as translate, useT } from '~/lib/i18n';
 interface ShareMeta {
   id: string;
   title: string;
-  authorName: string;
   createdAt: number;
   roomSlug: string;
 }
@@ -36,7 +35,6 @@ export async function loader({ params, context }: LoaderFunctionArgs) {
   const meta: ShareMeta = {
     id: share.id,
     title: share.title,
-    authorName: share.authorName,
     createdAt: share.createdAt,
     roomSlug: share.roomSlug,
   };

@@ -38,12 +38,12 @@ describe('/s/:id loader', () => {
     expect(result.data.share).toEqual({
       id,
       title: 'Wetter-App',
-      authorName: 'Leitung',
       createdAt: expect.any(Number),
       roomSlug: room.slug,
     });
     expect(result.data.share).not.toHaveProperty('files');
     expect(result.data.share).not.toHaveProperty('roomId');
+    expect(result.data.share).not.toHaveProperty('authorName');
   });
 
   it('answers 404 for unknown ids', async () => {
