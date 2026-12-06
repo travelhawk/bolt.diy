@@ -1,0 +1,12 @@
+# Local backup with a tunnel (e.g. Tailscale Funnel), see docs/coderaum/LOKAL.md.
+# The tunnel provides HTTPS, so Caddy is not started. The app listens on
+# 127.0.0.1:5173 only (never on the LAN: it trusts X-Forwarded-For).
+#
+#   docker compose -f docker-compose.yaml -f deploy/local/compose.tunnel.yaml up -d --build
+services:
+  app-prod:
+    ports:
+      - '127.0.0.1:5173:5173'
+
+  caddy:
+    profiles: ['disabled']

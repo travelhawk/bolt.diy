@@ -12,8 +12,22 @@ bolt.diy was originally started by [Cole Medin](https://www.youtube.com/@ColeMed
 
 ---
 
+## Code-Raum (classroom edition)
+
+This fork adds "Code-Raum", a self-hosted German classroom edition for non-commercial workshops: rooms with QR-code join, server-side AI via Vercel AI Gateway or OpenRouter, budgets, sharing and a gallery. It runs with Docker and Caddy (automatic HTTPS), without Cloudflare.
+
+- Operation guide (German): [docs/coderaum/BETRIEB.md](docs/coderaum/BETRIEB.md)
+- Local backup setup (German): [docs/coderaum/LOKAL.md](docs/coderaum/LOKAL.md)
+- Quick start: `cp .env.example .env`, set `DOMAIN`, `ADMIN_PASSWORD` and `AI_GATEWAY_API_KEY`, then `docker compose up -d --build`.
+- `CLASSROOM_MODE=off` restores plain bolt.diy behaviour.
+
+Code-Raum is based on bolt.diy and keeps its MIT license (see [Licensing](#licensing)).
+
+---
+
 ## Table of Contents
 
+- [Code-Raum (classroom edition)](#code-raum-classroom-edition)
 - [Quick Start](#quick-start)
 - [Running with Docker](#running-with-docker)
 - [Desktop App (Electron)](#desktop-app-electron)
@@ -61,16 +75,15 @@ Open [http://localhost:5173](http://localhost:5173) in your browser.
    cp .env.local .env
    ```
 
-   Compose requires both files. It reads `.env` for variable substitution and passes both files to the container. After changing `.env.local`, copy it to `.env` again so substituted values stay in sync. Do not commit either file.
+   Compose reads `.env` for variable substitution and passes `.env` and `.env.local` (both optional) to the container. Do not commit either file.
 
 2. **Build and Run**:
    ```bash
    # Development mode with hot-reload:
    docker compose --profile development up
 
-   # Production build:
-   pnpm run dockerbuild:prod
-   docker compose --profile production up
+   # Production (app + Caddy with automatic HTTPS, see docs/coderaum/BETRIEB.md):
+   docker compose up -d --build
    ```
 
 ### Self-host without Cloudflare

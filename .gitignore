@@ -53,6 +53,7 @@ docs/instructions/Roadmap.md
 *.md
 !docs/mcp-tool-migration.md
 !PRODUCT-SPEC.md
+!docs/coderaum/*.md
 .qodo
 
 test-results/

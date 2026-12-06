@@ -67,5 +67,11 @@ export default defineConfig({
     timeout: 120000,
     stdout: 'pipe',
     stderr: 'pipe',
+
+    /*
+     * Code-Raum: the upstream e2e tests expect plain bolt.diy, so classroom mode is off.
+     * CLOUDFLARE_INCLUDE_PROCESS_ENV passes the variable into the dev worker.
+     */
+    env: { CLASSROOM_MODE: 'off', CLOUDFLARE_INCLUDE_PROCESS_ENV: 'true' },
   },
 });

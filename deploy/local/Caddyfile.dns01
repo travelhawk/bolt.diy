@@ -1,0 +1,21 @@
+# Code-Raum local backup: like deploy/caddy/Caddyfile, but the certificate comes
+# via DNS-01 challenge. The "dns" line works for modules that take one API token
+# (e.g. hetzner, desec, digitalocean). Other modules: see their README.
+
+{$DOMAIN:localhost} {
+	tls {
+		dns {$DNS_PROVIDER} {$DNS_API_TOKEN}
+	}
+
+	request_body {
+		max_size 64MB
+	}
+
+	@notApi not path /api/*
+	encode @notApi zstd gzip
+
+	reverse_proxy app-prod:5173 {
+		header_up X-Real-IP {remote_host}
+		flush_interval -1
+	}
+}

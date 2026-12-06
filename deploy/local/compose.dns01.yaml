@@ -1,0 +1,23 @@
+# Local backup with an own domain and a Let's Encrypt certificate via DNS-01
+# challenge (the laptop does not need to be reachable from the internet).
+# See docs/coderaum/LOKAL.md.
+#
+#   docker compose -f docker-compose.yaml -f deploy/local/compose.dns01.yaml up -d --build
+#
+# .env needs: DOMAIN, DNS_PROVIDER, DNS_API_TOKEN (and DNS_MODULE if not hetzner).
+services:
+  caddy:
+    image: coderaum-caddy-dns:local
+    build:
+      context: deploy/local
+      dockerfile: caddy-dns.Dockerfile
+      args:
+        DNS_MODULE: ${DNS_MODULE:-github.com/caddy-dns/hetzner}
+    environment:
+      - DOMAIN=${DOMAIN:-localhost}
+      - DNS_PROVIDER=${DNS_PROVIDER:-hetzner}
+      - DNS_API_TOKEN=${DNS_API_TOKEN:-}
+    volumes: !override
+      - ./deploy/local/Caddyfile.dns01:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config

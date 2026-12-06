@@ -13,7 +13,7 @@ type Workflow = {
   permissions?: Record<string, string>;
   jobs: Record<string, { steps?: Step[]; permissions?: Record<string, string> }>;
 };
-type ComposeService = { build?: { target?: string }; env_file?: string[] };
+type ComposeService = { build?: { target?: string }; env_file?: Array<string | { path: string }> };
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const workflowDirectory = new URL('../.github/workflows/', import.meta.url);
@@ -143,7 +143,9 @@ describe('build and release configuration', () => {
     const localBuilds = Object.values(compose.services).filter(({ build }) => build);
     expect(localBuilds.length).toBeGreaterThan(0);
 
-    for (const { env_file: files } of localBuilds) {
+    for (const { env_file: entries } of localBuilds) {
+      // Compose allows plain paths or { path, required } objects.
+      const files = entries?.map((entry) => (typeof entry === 'string' ? entry : entry.path));
       expect(files).toContain('.env');
       expect(files).toContain('.env.local');
       expect(files!.indexOf('.env.local')).toBeGreaterThan(files!.indexOf('.env'));
