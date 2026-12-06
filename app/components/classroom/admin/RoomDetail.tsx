@@ -219,7 +219,7 @@ function RoomSummary({ room }: { room: AdminRoom }) {
     },
     {
       label: tr('Spend'),
-      value: `${tr('{spent} of {limit}', { spent: formatUsd(room.spentUsd), limit: formatUsd(room.budgetTotalUsd) })} (${percent} %)`,
+      value: `${tr('{spent} of {limit}', { spent: formatUsd(room.spentUsd), limit: formatUsd(room.budgetTotalUsd) })} (${percent}\u00a0%)`,
     },
     { label: tr('Per person'), value: formatUsd(room.budgetPersonUsd) },
     { label: tr('People'), value: String(room.participantCount) },

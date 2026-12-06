@@ -125,7 +125,7 @@ export function ShareDialog({ open, onOpenChange, defaultTitle, collectFiles, sh
                   <Button
                     type="submit"
                     disabled={state.step === 'sending'}
-                    className="bg-accent-500 text-white hover:bg-accent-600 gap-2"
+                    className="bg-accent-700 text-white hover:bg-accent-800 gap-2"
                   >
                     {state.step === 'sending' && <span className="i-svg-spinners:90-ring-with-bg" aria-hidden="true" />}
                     {state.step === 'sending' ? t('Sharing…') : t('Share publicly')}

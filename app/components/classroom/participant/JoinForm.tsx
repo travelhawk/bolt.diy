@@ -155,7 +155,7 @@ export function JoinForm({ slug, onJoined = () => window.location.assign('/') }:
         disabled={busy}
         className={classNames(
           'flex h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium',
-          'bg-accent-500 text-white hover:bg-accent-600 transition-colors',
+          'bg-accent-700 text-white hover:bg-accent-800 transition-colors',
           'disabled:opacity-70 disabled:cursor-wait',
         )}
       >
