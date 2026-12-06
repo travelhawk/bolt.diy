@@ -2,7 +2,7 @@ import { generateText, streamText, wrapLanguageModel } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AiContext } from './context';
-import { createMeteringMiddleware, type MeterTarget } from './metering';
+import { createMeteringMiddleware, estimateOutputTokens, flushPendingUsage, type MeterTarget } from './metering';
 import { failingModel, MODEL_A, setupRoom, streamingModel, textParts, usage } from './test-helpers';
 import { getDb } from '~/lib/.server/classroom/db';
 import { useClassroomTestEnv } from '~/lib/.server/classroom/test-helpers';
@@ -301,5 +301,23 @@ describe('metering middleware', () => {
     expect(rows()).toEqual([
       expect.objectContaining({ cost_usd: 0.002, cost_source: 'gateway', input_tokens: 400, output_tokens: 40 }),
     ]);
+  });
+});
+
+describe('abort estimate and shutdown flush', () => {
+  it('charges hidden reasoning time for aborted calls, capped by the output limit', () => {
+    const base = { status: 'aborted' as const, inputChars: 0, outputChars: 0 };
+
+    expect(estimateOutputTokens({ ...base, elapsedMs: 500 })).toBe(0);
+    expect(estimateOutputTokens({ ...base, elapsedMs: 31_000 })).toBe(3000);
+    expect(estimateOutputTokens({ ...base, elapsedMs: 600_000 })).toBe(16_000);
+    expect(estimateOutputTokens({ ...base, elapsedMs: 600_000, maxOutputTokens: 4000 })).toBe(4000);
+    expect(estimateOutputTokens({ ...base, outputChars: 40_000, elapsedMs: 2000 })).toBe(10_000);
+    expect(estimateOutputTokens({ ...base, status: 'ok', outputChars: 400, elapsedMs: 60_000 })).toBe(100);
+  });
+
+  it('resolves the shutdown flush right away when nothing is pending', async () => {
+    await expect(flushPendingUsage(10)).resolves.toBeUndefined();
+    expect((globalThis as { __codeRaumFlushUsage?: unknown }).__codeRaumFlushUsage).toBe(flushPendingUsage);
   });
 });

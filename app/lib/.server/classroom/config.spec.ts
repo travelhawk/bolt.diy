@@ -32,7 +32,9 @@ describe('classroom config', () => {
     vi.stubEnv('MONTHLY_BUDGET_USD', '10 USD');
     expect(getClassroomConfig().monthlyBudgetUsd).toBe(0);
     expect(getClassroomConfig().monthlyBudgetUsd).toBe(0);
-    expect(warn.mock.calls.filter(([line]) => String(line).includes('config_invalid_number'))).toHaveLength(1);
+    expect(warn.mock.calls.filter(([line]: unknown[]) => String(line).includes('config_invalid_number'))).toHaveLength(
+      1,
+    );
 
     vi.stubEnv('MONTHLY_BUDGET_USD', '');
     expect(getClassroomConfig().monthlyBudgetUsd).toBe(50);

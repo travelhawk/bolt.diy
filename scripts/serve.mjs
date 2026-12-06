@@ -209,7 +209,23 @@ function shutdown(signal) {
   shuttingDown = true;
   console.log(`${signal} received, shutting down`);
 
-  const finish = () => {
+  let finishing = false;
+
+  // Closing connections aborts running AI streams. Give metering time to record them, then close the DB.
+  const finish = async () => {
+    if (finishing) {
+      return;
+    }
+
+    finishing = true;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    try {
+      await globalThis.__codeRaumFlushUsage?.(3000);
+    } catch {
+      // ignore
+    }
+
     try {
       globalThis.__codeRaumCloseDb?.();
     } catch {

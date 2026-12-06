@@ -130,19 +130,69 @@ export function promptChars(params: { prompt?: unknown; tools?: unknown }): numb
 
 const tokensFromChars = (chars: number) => Math.ceil(chars / 4);
 
-async function record(
-  target: MeterTarget,
-  entry: {
-    status: UsageStatus;
-    usage?: Usage;
-    metadata?: Metadata;
-    inputChars: number;
-    outputChars: number;
-  },
-) {
+/*
+ * Without usage data, an aborted call is charged by elapsed time as well:
+ * reasoning models produce hidden (but billed) tokens before any visible text.
+ * 100 tokens/s is on the high side for the small models a class uses.
+ */
+const ABORT_TOKENS_PER_SECOND = 100;
+const ABORT_MAX_OUTPUT_TOKENS = 16_000;
+
+interface RecordEntry {
+  status: UsageStatus;
+  usage?: Usage;
+  metadata?: Metadata;
+  inputChars: number;
+  outputChars: number;
+
+  /** For aborted calls: time since the request started and its output cap. */
+  elapsedMs?: number;
+  maxOutputTokens?: number;
+}
+
+export function estimateOutputTokens(entry: RecordEntry): number {
+  const fromChars = tokensFromChars(entry.outputChars);
+
+  if (entry.status !== 'aborted' || entry.elapsedMs === undefined) {
+    return fromChars;
+  }
+
+  const cap = Math.min(finite(entry.maxOutputTokens) ?? ABORT_MAX_OUTPUT_TOKENS, ABORT_MAX_OUTPUT_TOKENS);
+
+  // The first second is network and prompt processing, not output.
+  const fromTime = Math.floor((Math.max(0, entry.elapsedMs - 1000) / 1000) * ABORT_TOKENS_PER_SECOND);
+
+  return Math.max(fromChars, Math.min(fromTime, cap));
+}
+
+/* Usage records still being written; the server awaits them on shutdown. */
+const pendingRecords = new Set<Promise<void>>();
+
+export function flushPendingUsage(timeoutMs = 3000): Promise<void> {
+  if (pendingRecords.size === 0) {
+    return Promise.resolve();
+  }
+
+  return Promise.race([
+    Promise.allSettled([...pendingRecords]).then(() => undefined),
+    new Promise<void>((resolve) => setTimeout(resolve, timeoutMs).unref?.()),
+  ]);
+}
+
+(globalThis as { __codeRaumFlushUsage?: (timeoutMs?: number) => Promise<void> }).__codeRaumFlushUsage =
+  flushPendingUsage;
+
+function record(target: MeterTarget, entry: RecordEntry): Promise<void> {
+  const pending = recordNow(target, entry).finally(() => pendingRecords.delete(pending));
+  pendingRecords.add(pending);
+
+  return pending;
+}
+
+async function recordNow(target: MeterTarget, entry: RecordEntry) {
   try {
     const inputTokens = finite(entry.usage?.inputTokens?.total) ?? tokensFromChars(entry.inputChars);
-    const outputTokens = finite(entry.usage?.outputTokens?.total) ?? tokensFromChars(entry.outputChars);
+    const outputTokens = finite(entry.usage?.outputTokens?.total) ?? estimateOutputTokens(entry);
 
     let costUsd: number;
     let costSource: CostSource;
@@ -240,12 +290,20 @@ export function createMeteringMiddleware(target: MeterTarget): LanguageModelMidd
     wrapGenerate: async ({ doGenerate, params }) => {
       let result: Awaited<ReturnType<typeof doGenerate>>;
 
+      const startedAt = Date.now();
+
       try {
         result = await doGenerate();
       } catch (error) {
         if (isAbortLike(error) || params.abortSignal?.aborted) {
           // The backend may already have processed the prompt: charge an estimate.
-          await record(target, { status: 'aborted', inputChars: promptChars(params), outputChars: 0 });
+          await record(target, {
+            status: 'aborted',
+            inputChars: promptChars(params),
+            outputChars: 0,
+            elapsedMs: Date.now() - startedAt,
+            maxOutputTokens: params.maxOutputTokens,
+          });
         } else {
           // Failed before any output: nothing is charged (FR-08).
           markFailure(target, error);
@@ -269,12 +327,20 @@ export function createMeteringMiddleware(target: MeterTarget): LanguageModelMidd
     wrapStream: async ({ doStream, params }) => {
       let result: Awaited<ReturnType<typeof doStream>>;
 
+      const startedAt = Date.now();
+
       try {
         result = await doStream();
       } catch (error) {
         if (isAbortLike(error) || params.abortSignal?.aborted) {
           // Aborted before the stream started: the prompt may already be billed.
-          await record(target, { status: 'aborted', inputChars: promptChars(params), outputChars: 0 });
+          await record(target, {
+            status: 'aborted',
+            inputChars: promptChars(params),
+            outputChars: 0,
+            elapsedMs: Date.now() - startedAt,
+            maxOutputTokens: params.maxOutputTokens,
+          });
         } else {
           // Failed before any output: nothing is charged (FR-08).
           markFailure(target, error);
@@ -295,7 +361,15 @@ export function createMeteringMiddleware(target: MeterTarget): LanguageModelMidd
         }
 
         settled = true;
-        await record(target, { status, usage, metadata, inputChars: promptChars(params), outputChars });
+        await record(target, {
+          status,
+          usage,
+          metadata,
+          inputChars: promptChars(params),
+          outputChars,
+          elapsedMs: Date.now() - startedAt,
+          maxOutputTokens: params.maxOutputTokens,
+        });
       };
 
       const stream = new ReadableStream<StreamPart>({
