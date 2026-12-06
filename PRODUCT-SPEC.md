@@ -1,10 +1,10 @@
-# Code-Raum (bolt.diy Kurs-Edition) — Product Specification
+# cmd.diy (bolt.diy Kurs-Edition) — Product Specification
 
 - Version: 1.0
 - Datum: 2026-12-06
 - Status: **Approved for implementation**
 - Basis: Fork `travelhawk/bolt.diy`, Branch `feat/self-host-no-cloudflare`. Ein eigenes Repo folgt später.
-- Arbeitsname "Code-Raum". Der endgültige Name ist offen und blockiert nichts.
+- Name: "cmd.diy" (festgelegt am 06.12.2026, vorher Arbeitsname "Code-Raum").
 
 ## Produktziel und Nutzer
 

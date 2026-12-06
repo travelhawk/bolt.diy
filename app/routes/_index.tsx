@@ -7,12 +7,13 @@ import { FirstRunOnboarding } from '~/components/onboarding/FirstRunOnboarding';
 import BackgroundRays from '~/components/ui/BackgroundRays';
 import type { RootLoaderData } from '~/lib/.server/classroom/me';
 import { requireEditorSession } from '~/lib/.server/classroom/participant-pages';
+import { APP_NAME } from '~/lib/classroom/brand';
 import { t } from '~/lib/i18n/t';
 
 export const meta: MetaFunction = ({ matches }) => {
-  // Code-Raum: product name and language follow the root loader (classroom mode, DEFAULT_LOCALE).
+  // cmd.diy: product name and language follow the root loader (classroom mode, DEFAULT_LOCALE).
   const root = matches.find((match) => match?.id === 'root')?.loaderData as RootLoaderData | undefined;
-  const product = root?.classroom ? 'Code-Raum' : 'Bolt';
+  const product = root?.classroom ? APP_NAME : 'Bolt';
   const locale = root?.locale;
 
   return [

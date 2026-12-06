@@ -129,6 +129,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <Meta />
         <Links />
+        {/* cmd.diy: own tab icon in classroom mode; the later icon link wins. */}
+        {rootData.classroom && <link rel="icon" href="/cmd-favicon.svg" type="image/svg+xml" />}
         <script dangerouslySetInnerHTML={{ __html: inlineThemeCode }} />
       </head>
       <body className="w-full h-full">

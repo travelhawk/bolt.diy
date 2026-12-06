@@ -12,9 +12,9 @@ bolt.diy was originally started by [Cole Medin](https://www.youtube.com/@ColeMed
 
 ---
 
-## Code-Raum (classroom edition)
+## cmd.diy (classroom edition)
 
-This fork adds "Code-Raum", a self-hosted German classroom edition for non-commercial workshops: rooms with QR-code join, server-side AI via Vercel AI Gateway or OpenRouter, budgets, sharing and a gallery. It runs with Docker and Caddy (automatic HTTPS), without Cloudflare.
+This fork adds "cmd.diy", a self-hosted German classroom edition for non-commercial workshops: rooms with QR-code join, server-side AI via Vercel AI Gateway or OpenRouter, budgets, sharing and a gallery. It runs with Docker and Caddy (automatic HTTPS), without Cloudflare.
 
 - Operation guide (German): [docs/coderaum/BETRIEB.md](docs/coderaum/BETRIEB.md)
 - Local backup setup (German): [docs/coderaum/LOKAL.md](docs/coderaum/LOKAL.md)
@@ -22,13 +22,13 @@ This fork adds "Code-Raum", a self-hosted German classroom edition for non-comme
 - `CLASSROOM_MODE=off` restores plain bolt.diy behaviour (English UI unless `DEFAULT_LOCALE` is set).
 - Development: `pnpm run dev` renders in workerd, which has no `node:sqlite`, so it always runs as plain bolt.diy (classroom mode turns off with a console warning). To test classroom mode, use `pnpm run build:node && pnpm run start:node`.
 
-Code-Raum is based on bolt.diy and keeps its MIT license (see [Licensing](#licensing)).
+cmd.diy is based on bolt.diy and keeps its MIT license (see [Licensing](#licensing)).
 
 ---
 
 ## Table of Contents
 
-- [Code-Raum (classroom edition)](#code-raum-classroom-edition)
+- [cmd.diy (classroom edition)](#cmddiy-classroom-edition)
 - [Quick Start](#quick-start)
 - [Running with Docker](#running-with-docker)
 - [Desktop App (Electron)](#desktop-app-electron)
@@ -63,7 +63,7 @@ pnpm run dev
 
 Open [http://localhost:5173](http://localhost:5173) in your browser.
 
-> **Code-Raum:** the dev server runs plain bolt.diy (classroom mode off). Test classroom mode with `pnpm run build:node && pnpm run start:node`.
+> **cmd.diy:** the dev server runs plain bolt.diy (classroom mode off). Test classroom mode with `pnpm run build:node && pnpm run start:node`.
 
 > **Pre-built Desktop Binaries**: Prefer a standalone app? Download binaries for Windows, macOS, and Linux from our [Latest Releases](https://github.com/stackblitz-labs/bolt.diy/releases/latest).
 

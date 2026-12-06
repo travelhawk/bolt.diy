@@ -49,6 +49,7 @@ const DOM_TESTS = [
   'app/components/chat/useSelectorMenu.spec.tsx',
   'app/components/classroom/share/ShareDialog.spec.tsx',
   'app/components/classroom/share/SharedProjectView.spec.tsx',
+  'app/components/classroom/BrandLogo.spec.tsx',
   'app/components/classroom/admin/Gallery.spec.tsx',
   'app/components/classroom/admin/RoomForm.spec.tsx',
   'app/components/deploy/shared/useDeployment.spec.ts',

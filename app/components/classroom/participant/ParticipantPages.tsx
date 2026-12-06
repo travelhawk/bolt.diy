@@ -3,6 +3,8 @@ import { BrowserSupportHint } from './BrowserSupportHint';
 import { JoinForm } from './JoinForm';
 import type { ParticipantSession } from './classroom-chat';
 import type { JoinPageData } from './join';
+import { BrandLogo } from '~/components/classroom/BrandLogo';
+import { APP_NAME } from '~/lib/classroom/brand';
 import { useT } from '~/lib/i18n';
 
 /** Centered card layout shared by /r/:slug and /start. Works at 390 px. */
@@ -11,8 +13,7 @@ export function ParticipantPageShell({ children }: { children: ReactNode }) {
     <main className="min-h-full w-full overflow-y-auto bg-bolt-elements-background-depth-1 px-4 py-10 sm:py-16">
       <div className="mx-auto flex w-full max-w-sm flex-col gap-6">
         <div className="flex justify-center">
-          <img src="/logo-light-styled.png" alt="logo" className="w-[110px] inline-block dark:hidden" />
-          <img src="/logo-dark-styled.png" alt="logo" className="w-[110px] hidden dark:inline-block" />
+          <BrandLogo className="text-[34px]" />
         </div>
         <div className="rounded-lg border border-bolt-elements-borderColor bg-bolt-elements-background-depth-2 p-5 sm:p-6 shadow-sm text-bolt-elements-textPrimary">
           {children}
@@ -107,7 +108,7 @@ export function StartPage() {
     <ParticipantPageShell>
       <div className="flex flex-col items-center gap-3 text-center">
         <span className="i-ph:qr-code text-4xl text-bolt-elements-textTertiary" />
-        <h1 className="text-lg font-semibold">{t('Welcome to Code-Raum')}</h1>
+        <h1 className="text-lg font-semibold">{t('Welcome to {app}', { app: APP_NAME })}</h1>
         <p className="text-sm text-bolt-elements-textSecondary">
           {t('Please join with the link or QR code of your room.')}
         </p>

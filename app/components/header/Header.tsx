@@ -2,7 +2,9 @@ import { useStore } from '@nanostores/react';
 import { lazy, Suspense } from 'react';
 import { ClientOnly } from 'remix-utils/client-only';
 import { transcriptModule } from '~/components/chat/load-transcript';
+import { BrandLogo } from '~/components/classroom/BrandLogo';
 import { ClassroomHeaderBar } from '~/components/classroom/participant/ClassroomHeaderBar';
+import { useClassroomMode } from '~/components/classroom/participant/classroom-chat';
 import { ChatDescription } from '~/lib/persistence/ChatDescription.client';
 import { chatStore } from '~/lib/stores/chat';
 import { classNames } from '~/utils/classNames';
@@ -14,6 +16,7 @@ const HeaderActionButtons = lazy(() =>
 export function Header() {
   const chat = useStore(chatStore);
   const { component: Transcript, failed: transcriptFailed } = useStore(transcriptModule);
+  const classroomMode = useClassroomMode();
 
   return (
     <header
@@ -26,8 +29,14 @@ export function Header() {
         <div className="i-ph:sidebar-simple-duotone text-xl" />
         <a href="/" className="text-2xl font-semibold text-accent flex items-center">
           {/* <span className="i-bolt:logo-text?mask w-[46px] inline-block" /> */}
-          <img src="/logo-light-styled.png" alt="logo" className="w-[90px] inline-block dark:hidden" />
-          <img src="/logo-dark-styled.png" alt="logo" className="w-[90px] inline-block hidden dark:block" />
+          {classroomMode ? (
+            <BrandLogo className="text-[26px]" />
+          ) : (
+            <>
+              <img src="/logo-light-styled.png" alt="logo" className="w-[90px] inline-block dark:hidden" />
+              <img src="/logo-dark-styled.png" alt="logo" className="w-[90px] inline-block hidden dark:block" />
+            </>
+          )}
         </a>
       </div>
       {chat.started && ( // Display ChatDescription and HeaderActionButtons only when the chat has started.

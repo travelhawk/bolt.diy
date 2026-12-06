@@ -4,6 +4,7 @@ import { adminRequest, errorMessage } from './api';
 import { Button } from '~/components/ui/Button';
 import { Input } from '~/components/ui/Input';
 import { Label } from '~/components/ui/Label';
+import { APP_NAME } from '~/lib/classroom/brand';
 import { useT } from '~/lib/i18n';
 import { classNames } from '~/utils/classNames';
 
@@ -39,7 +40,7 @@ export function AdminLogin({ enabled, onSuccess }: { enabled: boolean; onSuccess
       <div className={classNames(cardClass, 'w-full max-w-sm p-6')}>
         <div className="mb-6 flex items-center gap-2">
           <span className="i-ph:chalkboard-teacher text-2xl text-bolt-elements-textSecondary" aria-hidden="true" />
-          <h1 className="text-xl font-semibold">{tr('Code-Raum admin')}</h1>
+          <h1 className="text-xl font-semibold">{tr('{app} admin', { app: APP_NAME })}</h1>
         </div>
         {enabled ? (
           <form onSubmit={submit} noValidate className="flex flex-col gap-4">

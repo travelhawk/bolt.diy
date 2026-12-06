@@ -91,11 +91,12 @@ export const deClassroom: Record<string, string> = {
   'Please reload the page in a moment.': 'Bitte lade die Seite gleich noch einmal.',
   'You are already in this room as {name}.': 'Du bist schon in diesem Raum als {name}.',
   'Continue to the editor': 'Weiter zum Editor',
-  'Code-Raum works best in current Chrome or Edge. In this browser the preview may not work.':
-    'Code-Raum läuft am besten in aktuellem Chrome oder Edge. In diesem Browser klappt die Vorschau vielleicht nicht.',
+  '{app} works best in current Chrome or Edge. In this browser the preview may not work.':
+    '{app} läuft am besten in aktuellem Chrome oder Edge. In diesem Browser klappt die Vorschau vielleicht nicht.',
   'This browser cannot run the live preview. Please use current Chrome or Edge on a laptop or tablet.':
     'Dieser Browser kann die Vorschau nicht ausführen. Bitte nutz aktuelles Chrome oder Edge auf Laptop oder Tablet.',
-  'Welcome to Code-Raum': 'Willkommen bei Code-Raum',
+  'Welcome to {app}': 'Willkommen bei {app}',
+  'Start a blank app | {product}': 'Leere App starten | {product}',
   'Please join with the link or QR code of your room.': 'Bitte tritt über den Link oder QR-Code deines Raums bei.',
   'Leader login': 'Login für die Leitung',
 
@@ -199,12 +200,12 @@ export const deClassroom: Record<string, string> = {
     'Die Vorschau läuft in diesem Browser nicht. Nutze ein aktuelles Chrome oder Edge.',
 
   // Classroom: admin UI
-  'Code-Raum admin': 'Code-Raum Admin',
-  'Admin sign-in · Code-Raum': 'Admin-Anmeldung · Code-Raum',
-  'Rooms · Code-Raum admin': 'Räume · Code-Raum Admin',
-  'New room · Code-Raum admin': 'Neuer Raum · Code-Raum Admin',
-  'Room · Code-Raum admin': 'Raum · Code-Raum Admin',
-  'Projector view · Code-Raum': 'Beamer-Ansicht · Code-Raum',
+  '{app} admin': '{app} Admin',
+  'Admin sign-in · {app}': 'Admin-Anmeldung · {app}',
+  'Rooms · {app} admin': 'Räume · {app} Admin',
+  'New room · {app} admin': 'Neuer Raum · {app} Admin',
+  'Room · {app} admin': 'Raum · {app} Admin',
+  'Projector view · {app}': 'Beamer-Ansicht · {app}',
   'Admin password': 'Admin-Passwort',
   'Please enter the admin password.': 'Bitte gib das Admin-Passwort ein.',
   'Sign in': 'Anmelden',

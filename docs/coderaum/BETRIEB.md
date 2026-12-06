@@ -1,6 +1,6 @@
-# Code-Raum betreiben
+# cmd.diy betreiben
 
-Diese Anleitung zeigt, wie du Code-Raum auf einem eigenen Server betreibst: mit Docker und automatischem HTTPS. Cloudflare brauchst du dafür nicht.
+Diese Anleitung zeigt, wie du cmd.diy auf einem eigenen Server betreibst: mit Docker und automatischem HTTPS. Cloudflare brauchst du dafür nicht.
 
 Für den Betrieb im eigenen Netz ohne Server gibt es [LOKAL.md](./LOKAL.md).
 
@@ -130,7 +130,7 @@ Kurz prüfen: `docker compose ps` und `/api/health`.
 
 ### Upstream bolt.diy einspielen
 
-Code-Raum ist ein Fork von [bolt.diy](https://github.com/stackblitz-labs/bolt.diy). Neue Funktionen liegen in eigenen Modulen (`app/lib/.server/classroom`, `app/lib/classroom`, `app/components/classroom`, `docs/coderaum`). So bleibt ein Merge meist einfach.
+cmd.diy ist ein Fork von [bolt.diy](https://github.com/stackblitz-labs/bolt.diy). Neue Funktionen liegen in eigenen Modulen (`app/lib/.server/classroom`, `app/lib/classroom`, `app/components/classroom`, `docs/coderaum`). So bleibt ein Merge meist einfach.
 
 ```sh
 git remote add upstream https://github.com/stackblitz-labs/bolt.diy.git   # nur einmal
@@ -138,7 +138,7 @@ git fetch upstream
 git switch -c update-upstream
 git merge upstream/main
 # Konflikte lösen. Wichtig: scripts/serve.mjs, Dockerfile und docker-compose.yaml
-# aus Code-Raum behalten (Betrieb ohne Cloudflare).
+# aus cmd.diy behalten (Betrieb ohne Cloudflare).
 pnpm install
 pnpm run typecheck
 pnpm test
@@ -197,7 +197,7 @@ docker compose logs -f app-prod      # App
 docker compose logs -f caddy         # HTTPS, Zertifikate
 ```
 
-Ereignisse von Code-Raum beginnen mit `[classroom]`, z. B. `admin_login`, `room_created`, `participant_joined`. Dazu kommen Gateway-Fehler, Budget-Sperren und fehlgeschlagene Logins.
+Ereignisse von cmd.diy beginnen mit `[classroom]`, z. B. `admin_login`, `room_created`, `participant_joined`. Dazu kommen Gateway-Fehler, Budget-Sperren und fehlgeschlagene Logins.
 
 Die Logs enthalten keine Prompts, keine Schlüssel, keine Passwörter und keine Cookies.
 
@@ -256,20 +256,20 @@ Die Variablen für andere KI-Anbieter aus bolt.diy (z. B. `OPENAI_API_KEY`) gelt
 - Bitte die Teilnehmenden, keine persönlichen Daten in Prompts oder Projekte zu schreiben. Geteilte Links sind öffentlich.
 - Caddy schreibt standardmäßig keine Zugriffslogs. Die App-Logs enthalten keine Prompts.
 - **Grenzen gegen Missbrauch:** Gezählt werden nur Fehlversuche. Beitreten: 50 pro Adresse und Raum in 5 Min. (IPv6 pro /64, reicht für eine Klasse hinter einem Schul-Router). Wer darüber liegt, wird für diese Zeit gesperrt, auch mit richtigem Passwort. Admin-Login: 5 pro Adresse in 15 Min., gleiche Regel. Die Grenzen pro Raum (200) und global (30) bremsen nur weitere Fehlversuche. Ein richtiges Passwort von einer anderen Adresse kommt immer rein. Für den Admin-Zugang ein langes, zufälliges `ADMIN_PASSWORD` nutzen. Teilen: 10 pro Person in 10 Min. und `SHARE_ROOM_MAX_BYTES` pro Raum. MCP, Server-Infos und Updates sind im Kursbetrieb abgeschaltet; alle anderen `/api`-Aufrufe brauchen eine Raum- oder Admin-Sitzung.
-- Diese Anleitung ist keine Rechtsberatung. Rechtliche Konformität (z. B. DSGVO, Auftragsverarbeitung, Datenschutzhinweise für Teilnehmende) sagt Code-Raum nicht zu. Sie ist für deinen Einsatz gesondert zu prüfen.
+- Diese Anleitung ist keine Rechtsberatung. Rechtliche Konformität (z. B. DSGVO, Auftragsverarbeitung, Datenschutzhinweise für Teilnehmende) sagt cmd.diy nicht zu. Sie ist für deinen Einsatz gesondert zu prüfen.
 
 ## Kosten
 
 - **Server:** ein kleiner VPS (2 vCPU, 2 bis 4 GB RAM).
-- **KI:** Gezählt wird der Preis, den das Gateway pro Anfrage meldet. Fehlt er, rechnet Code-Raum mit einer bewusst hohen Schätzung.
+- **KI:** Gezählt wird der Preis, den das Gateway pro Anfrage meldet. Fehlt er, rechnet cmd.diy mit einer bewusst hohen Schätzung.
 - Drei Grenzen: Budget pro Person, pro Raum und global pro Monat (`MONTHLY_BUDGET_USD`). Eine laufende Anfrage darf zu Ende laufen. Das Limit kann also um die Kosten der gerade laufenden Anfragen überschritten werden.
 - Setze zusätzlich beim Gateway selbst ein Limit oder lade nur begrenztes Guthaben auf. Das schützt auch bei einem Fehler in der Software.
 - Deploys der Teilnehmenden zu Netlify, Vercel oder GitHub laufen über deren eigene Konten. Diese Kosten trägt die Plattform nicht.
 
 ## Lizenz
 
-- Code-Raum basiert auf [bolt.diy](https://github.com/stackblitz-labs/bolt.diy) und steht unter der MIT-Lizenz (`LICENSE`). Der Lizenzhinweis muss erhalten bleiben.
-- Die Vorschau im Browser nutzt die **WebContainer-API von StackBlitz**. Sie ist für nicht-kommerzielle Nutzung frei. Code-Raum ist nur für nicht-kommerzielle Termine gedacht: kostenlose Workshops, interne Experimente, Code Nights. Für bezahlte Schulungen oder Kundenprojekte vorher die Lizenz mit StackBlitz klären: <https://webcontainers.io/enterprise>.
+- cmd.diy basiert auf [bolt.diy](https://github.com/stackblitz-labs/bolt.diy) und steht unter der MIT-Lizenz (`LICENSE`). Der Lizenzhinweis muss erhalten bleiben.
+- Die Vorschau im Browser nutzt die **WebContainer-API von StackBlitz**. Sie ist für nicht-kommerzielle Nutzung frei. cmd.diy ist nur für nicht-kommerzielle Termine gedacht: kostenlose Workshops, interne Experimente, Code Nights. Für bezahlte Schulungen oder Kundenprojekte vorher die Lizenz mit StackBlitz klären: <https://webcontainers.io/enterprise>.
 
 ## Fehlerbehebung
 

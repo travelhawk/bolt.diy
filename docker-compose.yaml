@@ -1,4 +1,4 @@
-# Code-Raum production setup: app + Caddy (automatic HTTPS).
+# cmd.diy production setup: app + Caddy (automatic HTTPS).
 #
 #   cp .env.example .env   # set DOMAIN, ADMIN_PASSWORD, AI_GATEWAY_API_KEY, ...
 #   docker compose up -d
@@ -67,7 +67,7 @@ services:
         required: false
     environment:
       - NODE_ENV=development
-      # Code-Raum: dev runs in workerd without node:sqlite -> plain bolt.diy.
+      # cmd.diy: dev runs in workerd without node:sqlite -> plain bolt.diy.
       # Test classroom mode with build:node + start:node (the app-prod service).
       - CLASSROOM_MODE=off
       - VITE_HMR_PROTOCOL=ws

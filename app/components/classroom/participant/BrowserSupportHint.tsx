@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { detectBrowserSupport, type BrowserSupport } from './browser-support';
+import { APP_NAME } from '~/lib/classroom/brand';
 import { useT } from '~/lib/i18n';
 
 /** Hint for browsers where the live preview may not work (NFR-08). Joining stays possible. */
@@ -23,7 +24,9 @@ export function BrowserSupportHint({ detect = () => detectBrowserSupport(window)
       <span className="i-ph:info shrink-0 mt-0.5 text-sm" />
       <span>
         {support.isolated
-          ? t('Code-Raum works best in current Chrome or Edge. In this browser the preview may not work.')
+          ? t('{app} works best in current Chrome or Edge. In this browser the preview may not work.', {
+              app: APP_NAME,
+            })
           : t('This browser cannot run the live preview. Please use current Chrome or Edge on a laptop or tablet.')}
       </span>
     </div>

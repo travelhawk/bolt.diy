@@ -3,12 +3,13 @@ import { JoinPage, ParticipantPageShell } from '~/components/classroom/participa
 import { useParticipant } from '~/components/classroom/participant/classroom-chat';
 import type { JoinPageData } from '~/components/classroom/participant/join';
 import { getJoinPageData } from '~/lib/.server/classroom/participant-pages';
+import { APP_NAME } from '~/lib/classroom/brand';
 import { useT } from '~/lib/i18n';
 
 export const meta: MetaFunction<typeof loader> = ({ loaderData: data }) => {
   const name = data?.room.state === 'open' || data?.room.state === 'closed' ? data.room.name : '';
 
-  return [{ title: name ? `${name} | Code-Raum` : 'Code-Raum' }, { name: 'robots', content: 'noindex' }];
+  return [{ title: name ? `${name} | ${APP_NAME}` : APP_NAME }, { name: 'robots', content: 'noindex' }];
 };
 
 /** /r/:slug: room name and state for the join form (FR-07). */

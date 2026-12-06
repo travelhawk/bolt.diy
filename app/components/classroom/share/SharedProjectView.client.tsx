@@ -6,6 +6,7 @@ import { remixSharedProject } from './remix';
 import { fetchSharedProject } from './share-api';
 import { useSharedProjectRuntime, type RuntimeState } from './useSharedProjectRuntime';
 import { downloadShareZip } from './zip';
+import { BrandLogo } from '~/components/classroom/BrandLogo';
 import { Button } from '~/components/ui/Button';
 import { EditorPanel } from '~/components/workbench/EditorPanel';
 import { Preview } from '~/components/workbench/Preview';
@@ -173,8 +174,7 @@ function SharedHeader({ project }: { project: SharedProject }) {
   return (
     <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 min-h-[var(--header-height)] border-b border-bolt-elements-borderColor bg-bolt-elements-background-depth-1">
       <a href="/" className="shrink-0" aria-label={t('Home')}>
-        <img src="/logo-light-styled.png" alt="" className="w-[72px] inline-block dark:hidden" />
-        <img src="/logo-dark-styled.png" alt="" className="w-[72px] hidden dark:inline-block" />
+        <BrandLogo className="text-[21px]" />
       </a>
       <div className="min-w-0 flex-1 basis-40">
         <h1 className="text-base font-semibold truncate">{project.title}</h1>

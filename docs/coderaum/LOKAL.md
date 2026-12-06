@@ -1,6 +1,6 @@
-# Code-Raum lokal betreiben (Backup)
+# cmd.diy lokal betreiben (Backup)
 
-Der normale Weg ist ein eigener Server, siehe [BETRIEB.md](./BETRIEB.md). Diese Anleitung ist das Backup: Code-Raum läuft auf einem Laptop mit Docker, z. B. wenn der Server ausfällt.
+Der normale Weg ist ein eigener Server, siehe [BETRIEB.md](./BETRIEB.md). Diese Anleitung ist das Backup: cmd.diy läuft auf einem Laptop mit Docker, z. B. wenn der Server ausfällt.
 
 Ein Funktionieren in jedem WLAN ist nicht garantiert. Teste den Aufbau vor dem Termin vor Ort.
 
