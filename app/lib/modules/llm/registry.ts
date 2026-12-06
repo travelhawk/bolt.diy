@@ -1,6 +1,7 @@
 import AmazonBedrockProvider from './providers/amazon-bedrock';
 import AnthropicProvider from './providers/anthropic';
 import CerebrasProvider from './providers/cerebras';
+import CodeRaumProvider from './providers/coderaum';
 import CohereProvider from './providers/cohere';
 import DeepseekProvider from './providers/deepseek';
 import FireworksProvider from './providers/fireworks';
@@ -44,4 +45,5 @@ export {
   AmazonBedrockProvider,
   GithubProvider,
   ZaiProvider,
+  CodeRaumProvider, // Code-Raum: installed server-side only (not in PROVIDER_LIST)
 };

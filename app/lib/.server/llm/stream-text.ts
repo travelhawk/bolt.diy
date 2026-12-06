@@ -5,6 +5,7 @@ import { prepareModelMessages } from './model-messages';
 import { withDevelopmentCommentaryWorkstyle } from './prompt-workstyle';
 import { createFilesContext, extractPropertiesFromMessage } from './utils';
 import { toSafeStreamErrorMessage } from '~/lib/.server/api/errors';
+import { getClassroomLanguageInstruction } from '~/lib/.server/classroom/ai';
 import { PromptLibrary } from '~/lib/common/prompt-library';
 import { discussPrompt } from '~/lib/common/prompts/discuss-prompt';
 import { getSystemPrompt } from '~/lib/common/prompts/prompts';
@@ -362,7 +363,13 @@ export async function streamText(props: {
 
   const streamParams = {
     model: onToolCallRetry ? withAgentToolCallRecovery(boundedModel, onToolCallRetry) : boundedModel,
-    system: [chatMode === 'build' ? systemPrompt : discussPrompt(), additionalSystemInstructions]
+
+    // Code-Raum: German answers by default in classroom mode (FR-15); undefined otherwise.
+    system: [
+      chatMode === 'build' ? systemPrompt : discussPrompt(),
+      additionalSystemInstructions,
+      getClassroomLanguageInstruction(),
+    ]
       .filter((instruction): instruction is string => typeof instruction === 'string' && instruction.length > 0)
       .join('\n\n'),
     ...tokenParams,

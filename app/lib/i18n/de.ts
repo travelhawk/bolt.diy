@@ -23,6 +23,16 @@ export const de: Record<string, string> = {
     'Das Budget des Raums ist aufgebraucht. Sag der Leitung Bescheid.',
   'The monthly budget is used up. Please tell the leader.':
     'Das Monatsbudget ist aufgebraucht. Sag der Leitung Bescheid.',
+
+  // Classroom: AI path
+  'The AI is not reachable right now. Please try again in a moment.':
+    'Die KI ist gerade nicht erreichbar. Bitte versuch es gleich noch einmal.',
+  'This model is not enabled in your room. Please choose another model.':
+    'Dieses Modell ist in deinem Raum nicht freigegeben. Bitte wähl ein anderes Modell.',
+  'The chat is too long for this model. Please start a new chat.':
+    'Der Chat ist zu lang für dieses Modell. Bitte starte einen neuen Chat.',
+  'Too many requests. Please wait {seconds} s and try again.':
+    'Zu viele Anfragen. Bitte warte {seconds} Sek. und versuch es dann noch einmal.',
   'The project is too large to share (max. {size}). Remove large files and try again.':
     'Das Projekt ist zu groß zum Teilen (max. {size}). Entferne große Dateien und versuch es noch einmal.',
   'Shared project not found.': 'Geteiltes Projekt nicht gefunden.',

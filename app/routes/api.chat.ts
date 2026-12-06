@@ -11,6 +11,7 @@ import {
   chatRequestSchema,
   parseBody,
 } from '~/lib/.server/api/schemas';
+import { bindAiContext, withClassroomAi } from '~/lib/.server/classroom/ai';
 import { createAgentLoopTools } from '~/lib/.server/llm/agent-loop';
 import { createAgentStreamRecovery } from '~/lib/.server/llm/agent-stream';
 import { MAX_RESPONSE_SEGMENTS, MAX_TOKENS, type FileMap } from '~/lib/.server/llm/constants';
@@ -37,7 +38,8 @@ import { createScopedLogger } from '~/utils/logger';
 
 const logger = createScopedLogger('api.chat');
 
-export const action = withSecurity(chatAction, {
+// Code-Raum: classroom gate, room model and metering (no-op when CLASSROOM_MODE=off).
+export const action = withSecurity(withClassroomAi('chat', chatAction), {
   allowedMethods: ['POST'],
 });
 
@@ -376,7 +378,7 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
               }
             });
           },
-          onEnd: async ({ text: content, finishReason, usage }) => {
+          onEnd: bindAiContext(async ({ text: content, finishReason, usage }) => {
             logger.debug('usage', JSON.stringify(usage));
 
             if (usage) {
@@ -452,7 +454,7 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
             );
 
             return;
-          },
+          }),
         };
 
         writeProgress('response', 'in-progress', 'Generating Response');

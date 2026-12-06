@@ -10,6 +10,7 @@ import {
 } from '~/lib/.server/api/errors';
 import { readJsonBody } from '~/lib/.server/api/read-body';
 import { REQUEST_LIMITS, asProviderInfo, llmCallRequestSchema, parseBody } from '~/lib/.server/api/schemas';
+import { withClassroomAi } from '~/lib/.server/classroom/ai';
 import { MAX_TOKENS, PROVIDER_COMPLETION_LIMITS, isReasoningModel } from '~/lib/.server/llm/constants';
 import { toLlmCallResponse } from '~/lib/.server/llm/llmcall-response';
 import { streamText } from '~/lib/.server/llm/stream-text';
@@ -21,7 +22,8 @@ import { withSecurity } from '~/lib/security';
 import type { IProviderSetting } from '~/types/model';
 import { createScopedLogger } from '~/utils/logger';
 
-export const action = withSecurity(llmCallAction, {
+// Code-Raum: classroom gate, room model and metering (no-op when CLASSROOM_MODE=off).
+export const action = withSecurity(withClassroomAi('llmcall', llmCallAction), {
   allowedMethods: ['POST'],
 });
 
@@ -107,6 +109,7 @@ async function llmCallAction({ context, request }: ActionFunctionArgs) {
       const result = await streamText({
         options: {
           system,
+          abortSignal: request.signal,
         },
         messages: [
           /*
@@ -208,6 +211,7 @@ async function llmCallAction({ context, request }: ActionFunctionArgs) {
         }),
         ...tokenParams,
         toolChoice: 'none' as const,
+        abortSignal: request.signal,
       };
 
       // For reasoning models, set temperature to 1 (required by OpenAI API)

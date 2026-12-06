@@ -13,6 +13,12 @@
 
 import { expect, afterEach, vi } from 'vitest';
 
+/*
+ * Code-Raum: upstream tests expect plain bolt.diy. Classroom tests opt in with
+ * vi.stubEnv('CLASSROOM_MODE', 'on') (see app/lib/.server/classroom/test-helpers.ts).
+ */
+process.env.CLASSROOM_MODE ??= 'off';
+
 afterEach(() => {
   vi.clearAllMocks();
 });
