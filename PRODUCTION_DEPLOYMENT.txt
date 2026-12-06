@@ -1,6 +1,21 @@
 Self-Hosted Production Deployment (No Cloudflare Required)
 ===========================================================
 
+Code-Raum (classroom edition): the current, maintained guides are
+
+- docs/coderaum/BETRIEB.md  (German: server with Docker + Caddy, automatic
+  HTTPS, .env, backup/restore of the data volume, updates, logs, privacy)
+- docs/coderaum/LOKAL.md    (German: local backup on a laptop)
+
+Short version:
+
+    cp .env.example .env      # DOMAIN, ADMIN_PASSWORD, AI_GATEWAY_API_KEY
+    docker compose up -d --build
+
+docker-compose.yaml starts `app-prod` (no published port) and `caddy`
+(ports 80/443, Let's Encrypt). Data lives in the Docker volume `coderaum-data`.
+The notes below are the generic bolt.diy self-hosting notes.
+
 This guide covers running bolt.diy on your own infrastructure behind your own
 reverse proxy with zero Cloudflare involvement.
 
@@ -62,16 +77,16 @@ optional, so a fresh checkout works with just .env.local.
     # If the build fails with OOM (exit 137), increase Docker memory and/or set:
     # docker build --build-arg NODE_BUILD_MEMORY=4096 -t bolt-ai:production -t bolt-ai:latest --target bolt-ai-production .
 
-    # Start the production service (compose profile "production")
-    docker compose --profile production up -d
+    # Start app + Caddy (no compose profile needed)
+    docker compose up -d
 
     # View logs
     docker compose logs -f app-prod
 
 Health endpoint (served by the Node server):
 
-    curl -fsS http://127.0.0.1:5173/api/health
-    # {"status":"healthy","timestamp":"..."}
+    curl -fsS https://<your-domain>/api/health
+    # {"status":"healthy","db":"ok","timestamp":"..."}
 
 5. Reverse Proxy
 
@@ -83,6 +98,7 @@ Ready-to-use files in this repository:
 
 - Nginx: deploy/reverse-proxy/nginx/bolt.conf
 - Caddy: deploy/reverse-proxy/caddy/Caddyfile
+- Caddy for docker-compose (used by default): deploy/caddy/Caddyfile
 
 Nginx example (see bolt.conf for the full file):
 
@@ -108,7 +124,7 @@ Caddy example (see Caddyfile for the full file):
 
 6. Production Hardening Checklist
 
-- Use docker compose --profile production up -d, not the development profile
+- Use docker compose up -d (app-prod + caddy), not the development profile
 - Keep only required API keys in .env.local
 - Put the container behind a TLS reverse proxy
 - Enable an automatic restart policy in your orchestrator/systemd
@@ -131,9 +147,7 @@ Caddy example (see Caddyfile for the full file):
 8. Update Procedure
 
     git pull
-    pnpm install --frozen-lockfile
-    pnpm run dockerbuild:prod
-    docker compose --profile production up -d --force-recreate
+    docker compose up -d --build
 
 9. Troubleshooting
 

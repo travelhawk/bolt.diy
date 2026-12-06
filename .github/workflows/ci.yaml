@@ -24,6 +24,9 @@ jobs:
       - name: Setup and Build
         uses: ./.github/actions/setup-and-build
 
+      - name: Build self-hosted Node server (Code-Raum)
+        run: pnpm run build:node
+
       - name: Run type check
         run: pnpm run typecheck
 
@@ -88,7 +91,8 @@ jobs:
           container_id=$(docker run -d -p 127.0.0.1:5173:5173 bolt-ai:ci)
           trap 'docker logs "$container_id"; docker rm -f "$container_id"' EXIT
           for attempt in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:5173/ -o /dev/null; then
+            # /api/health is only healthy when the SQLite data dir is writable
+            if curl -fsS http://127.0.0.1:5173/api/health -o /dev/null               && curl -fsS http://127.0.0.1:5173/ -o /dev/null; then
               exit 0
             fi
             if [ "$(docker inspect -f '{{.State.Running}}' "$container_id")" != "true" ]; then

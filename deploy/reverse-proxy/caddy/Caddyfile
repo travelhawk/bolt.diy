@@ -1,6 +1,9 @@
 # Replace bolt.example.com with your real domain.
 bolt.example.com {
-  reverse_proxy 127.0.0.1:5173
+  reverse_proxy 127.0.0.1:5173 {
+    # Stream LLM responses immediately
+    flush_interval -1
+  }
 
   request_body {
     max_size 25MB
