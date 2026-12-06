@@ -54,4 +54,74 @@ export const de: Record<string, string> = {
   'The project has no files to share.': 'Das Projekt hat keine Dateien zum Teilen.',
   'Untitled project': 'Projekt ohne Titel',
   '{name} (copy)': '{name} (Kopie)',
+
+  // Classroom: participant pages (join, start)
+  'Join room': 'Raum beitreten',
+  Password: 'Passwort',
+  'Your name': 'Dein Name',
+  'e.g. kiwi-7-mond': 'z. B. kiwi-7-mond',
+  'Use the same name next time to keep your budget.':
+    'Nimm beim nächsten Mal denselben Namen, dann bleibt dein Budget.',
+  Join: 'Beitreten',
+  'Joining…': 'Trete bei …',
+  'Opening editor…': 'Editor wird geöffnet …',
+  'Please enter the room password.': 'Bitte gib das Passwort des Raums ein.',
+  'Too many failed attempts. Please wait a few minutes and try again.':
+    'Zu viele Fehlversuche. Bitte warte ein paar Minuten und versuch es dann noch einmal.',
+  'No connection to the server. Please check your internet connection and try again.':
+    'Keine Verbindung zum Server. Bitte prüf deine Internetverbindung und versuch es noch einmal.',
+  'Room not found': 'Raum nicht gefunden',
+  'Please check the link or scan the QR code again.': 'Bitte prüf den Link oder scanne den QR-Code noch einmal.',
+  'Something went wrong': 'Etwas ist schiefgelaufen',
+  'Please reload the page in a moment.': 'Bitte lade die Seite gleich noch einmal.',
+  'You are already in this room as {name}.': 'Du bist schon in diesem Raum als {name}.',
+  'Continue to the editor': 'Weiter zum Editor',
+  'Code-Raum works best in current Chrome or Edge. In this browser the preview may not work.':
+    'Code-Raum läuft am besten in aktuellem Chrome oder Edge. In diesem Browser klappt die Vorschau vielleicht nicht.',
+  'This browser cannot run the live preview. Please use current Chrome or Edge on a laptop or tablet.':
+    'Dieser Browser kann die Vorschau nicht ausführen. Bitte nutz aktuelles Chrome oder Edge auf Laptop oder Tablet.',
+  'Welcome to Code-Raum': 'Willkommen bei Code-Raum',
+  'Please join with the link or QR code of your room.': 'Bitte tritt über den Link oder QR-Code deines Raums bei.',
+  'Leader login': 'Login für die Leitung',
+
+  // Classroom: editor (header, budget, chat)
+  'Remaining budget': 'Restbudget',
+  '{remaining} of {limit} left': '{remaining} von {limit} übrig',
+  'Your budget is almost used up.': 'Dein Budget ist fast aufgebraucht.',
+  'You can keep editing your project.': 'Dein Projekt kannst du weiter bearbeiten.',
+  'Room closed': 'Raum geschlossen',
+  Leave: 'Verlassen',
+  'Leave room': 'Raum verlassen',
+  'Could not leave the room. Please try again.': 'Verlassen hat nicht geklappt. Bitte versuch es noch einmal.',
+  'This room is closed. The AI is off, but you can keep editing and download your project.':
+    'Der Raum ist geschlossen. Die KI ist aus, aber du kannst dein Projekt weiter bearbeiten und herunterladen.',
+  'Budget used up': 'Budget aufgebraucht',
+  'Session ended': 'Sitzung beendet',
+  'Please join the room again with the link or QR code. Your projects stay in this browser.':
+    'Bitte tritt dem Raum über den Link oder QR-Code neu bei. Deine Projekte bleiben in diesem Browser.',
+  'Join again': 'Neu beitreten',
+  'Too many requests': 'Zu viele Anfragen',
+  'Too many requests. Please wait a moment and try again.':
+    'Zu viele Anfragen. Bitte warte kurz und versuch es dann noch einmal.',
+  'Model not available': 'Modell nicht verfügbar',
+  'This model is not available in your room. Please choose another model.':
+    'Dieses Modell ist in deinem Raum nicht freigegeben. Bitte wähl ein anderes Modell.',
+  'AI not available': 'KI nicht erreichbar',
+  'The AI is not reachable right now. Please try again in a moment.':
+    'Die KI ist gerade nicht erreichbar. Bitte versuch es gleich noch einmal.',
+  'Request failed': 'Anfrage fehlgeschlagen',
+  'Could not improve the prompt. Please try again.':
+    'Der Prompt konnte nicht verbessert werden. Bitte versuch es noch einmal.',
+  'An error occurred while processing your request.': 'Bei deiner Anfrage ist ein Fehler aufgetreten.',
+  'Authentication failed with {provider}. Please check your API key.':
+    'Anmeldung bei {provider} fehlgeschlagen. Bitte prüf deinen API-Key.',
+  'Rate limit exceeded for {provider}. Please wait before retrying.':
+    'Zu viele Anfragen an {provider}. Bitte warte kurz und versuch es dann noch einmal.',
+  'Quota exceeded for {provider}. Please check your account limits.':
+    'Kontingent bei {provider} aufgebraucht. Bitte prüf die Limits deines Kontos.',
+  'Error details:': 'Fehlerdetails:',
+  Dismiss: 'Schließen',
+  'Build web apps with AI': 'Baue Web-Apps mit KI',
+  'Start a new app or import an existing project and ask Bolt for help.':
+    'Starte eine neue App oder importiere ein Projekt und lass dir von der KI helfen.',
 };

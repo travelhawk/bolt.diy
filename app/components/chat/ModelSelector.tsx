@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSelectorMenu } from './useSelectorMenu';
+import { getRoomModelDescription, useParticipant } from '~/components/classroom/participant/classroom-chat';
 import type { ModelInfo } from '~/lib/modules/llm/types';
 import { LOCAL_PROVIDERS } from '~/lib/stores/settings';
 import type { ProviderInfo } from '~/types/model';
@@ -125,6 +126,9 @@ export const ModelSelector = ({
   const [showFreeModelsOnly, setShowFreeModelsOnly] = useState(false);
   const modelMenu = useSelectorMenu(showFreeModelsOnly);
   const providerMenu = useSelectorMenu();
+
+  // Code-Raum: participants only pick one of the room's models (no provider, no free filter).
+  const participant = useParticipant();
 
   type ConnectionStatus = 'unknown' | 'connected' | 'disconnected';
 
@@ -262,6 +266,7 @@ export const ModelSelector = ({
       {/* Provider Combobox */}
       <div
         className="relative flex w-full"
+        style={participant ? { display: 'none' } : undefined}
         onKeyDown={(event) => providerMenu.handleKeyDown(event, filteredProviders, selectProvider)}
         ref={providerMenu.menuRef}
       >
@@ -469,7 +474,14 @@ export const ModelSelector = ({
           tabIndex={0}
         >
           <div className="flex items-center justify-between">
-            <div className="truncate">{modelList.find((m) => m.name === model)?.label || 'Select model'}</div>
+            <div className="truncate">
+              {modelList.find((m) => m.name === model)?.label || 'Select model'}
+              {participant && model && (
+                <span className="ml-2 text-xs text-bolt-elements-textTertiary">
+                  {getRoomModelDescription(participant, model)}
+                </span>
+              )}
+            </div>
             <div
               className={classNames(
                 'i-ph:caret-down w-4 h-4 text-bolt-elements-textSecondary opacity-75',
@@ -487,7 +499,7 @@ export const ModelSelector = ({
           >
             <div className="px-2 pb-2 space-y-2">
               {/* Free Models Filter Toggle - Only show for OpenRouter */}
-              {provider?.name === 'OpenRouter' && (
+              {provider?.name === 'OpenRouter' && !participant && (
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -646,7 +658,9 @@ export const ModelSelector = ({
                         </div>
                         <div className="flex items-center gap-2 mt-0.5">
                           <span className="text-xs text-bolt-elements-textTertiary">
-                            {formatContextSize(modelOption.maxTokenAllowed)} tokens
+                            {participant
+                              ? getRoomModelDescription(participant, modelOption.name)
+                              : `${formatContextSize(modelOption.maxTokenAllowed)} tokens`}
                           </span>
                           {modelMenu.debouncedQuery && (modelOption as any).searchScore > 70 && (
                             <span className="text-xs text-green-500 font-medium">

@@ -13,6 +13,7 @@ import { TerminalContextAttachments } from './TerminalContextAttachments';
 import { ToolAccessMenu } from './ToolAccessMenu';
 import { ModelSelector } from '~/components/chat/ModelSelector';
 import { SpeechRecognitionButton } from '~/components/chat/SpeechRecognition';
+import { getSendBlock, useParticipant } from '~/components/classroom/participant/classroom-chat';
 import { IconButton } from '~/components/ui/IconButton';
 import type { ElementInfo } from '~/components/workbench/Inspector';
 import { isGitHubConnected } from '~/lib/stores/githubConnection';
@@ -104,6 +105,10 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
   const netlifyConnected = !!useStore(netlifyConnection).user;
   const browserUseCloudAvailable = serverTools['browser-use-cloud']?.status === 'available';
 
+  // Code-Raum: no own API keys; AI off (send disabled) when the budget is empty or the room is closed.
+  const participant = useParticipant();
+  const sendBlock = getSendBlock(participant);
+
   const connectors = (
     [
       { id: 'github', name: 'GitHub', icon: <div className="i-ph:github-logo text-lg" />, available: githubConnected },
@@ -140,6 +145,10 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
     ] as { id: ConnectorId; name: string; icon: React.ReactNode; available: boolean }[]
   )
     .filter((connector) => connector.available)
+    .filter(
+      (connector) =>
+        !participant || (connector.id !== 'browserUseCloud' && (connector.id !== 'supabase' || supabaseConnected)),
+    )
     .map(({ available: _available, ...connector }) => ({
       ...connector,
       enabled: mcpSettings.connectorEnabled[connector.id],
@@ -157,8 +166,8 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
       netlify: netlifyConnected,
 
       // Keep the saved toggle while a server-only credential is being checked.
-      supabase: supabaseConnected || supabaseServerAvailable !== false,
-      browserUseCloud: browserUseCloudAvailable,
+      supabase: supabaseConnected || (supabaseServerAvailable !== false && !participant),
+      browserUseCloud: browserUseCloudAvailable && !participant, // Code-Raum: no server credentials for participants
     };
 
     for (const [connector, available] of Object.entries(availability) as [ConnectorId, boolean][]) {
@@ -177,6 +186,7 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
     setConnectorEnabled,
     supabaseConnected,
     supabaseServerAvailable,
+    participant,
   ]);
 
   return (
@@ -232,7 +242,8 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
                 apiKeys={props.apiKeys}
                 modelLoading={props.isModelLoading}
               />
-              {(props.providerList || []).length > 0 &&
+              {!participant &&
+                (props.providerList || []).length > 0 &&
                 props.provider &&
                 !LOCAL_PROVIDERS.includes(props.provider.name) && (
                   <APIKeyManager
@@ -266,6 +277,18 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
           />
         )}
       </ClientOnly>
+      {sendBlock && (
+        <div
+          role="status"
+          data-testid="classroom-send-block"
+          className="mb-2 flex items-start gap-2 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400"
+        >
+          <span
+            className={sendBlock.reason === 'room_closed' ? 'i-ph:lock shrink-0 mt-0.5' : 'i-ph:wallet shrink-0 mt-0.5'}
+          />
+          <span>{sendBlock.message}</span>
+        </div>
+      )}
       {props.selectedElement && (
         <div className="flex mx-1.5 gap-2 items-center justify-between rounded-lg rounded-b-none border border-b-none border-bolt-elements-borderColor text-bolt-elements-textPrimary flex py-1 px-2.5 font-medium text-xs">
           <div className="flex gap-2 items-center lowercase">
@@ -340,6 +363,10 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
               return;
             }
 
+            if (sendBlock) {
+              return;
+            }
+
             props.handleSendMessage?.(event);
           }}
           value={props.input}
@@ -367,7 +394,7 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
                 attachedTerminalContexts.length > 0
               }
               isStreaming={props.isStreaming || props.enhancingPrompt}
-              disabled={!props.providerList || props.providerList.length === 0}
+              disabled={!props.providerList || props.providerList.length === 0 || (!!sendBlock && !props.isStreaming)}
               onClick={(event) => {
                 if (props.isStreaming || props.enhancingPrompt) {
                   props.handleStop?.();
@@ -398,7 +425,7 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
                   webSearchEnabled={mcpSettings.webSearchEnabled}
                   onWebSearchEnabledChange={setWebSearchEnabled}
                   enhancingPrompt={props.enhancingPrompt}
-                  isEnhanceDisabled={props.input.length === 0 || props.enhancingPrompt}
+                  isEnhanceDisabled={props.input.length === 0 || props.enhancingPrompt || !!sendBlock}
                 />
               )}
             </ClientOnly>

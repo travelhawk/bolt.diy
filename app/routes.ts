@@ -52,6 +52,10 @@ export default [
   { file: 'routes/api.vercel-user.ts', path: '/api/vercel-user' },
   { file: 'routes/api.web-search.ts', path: '/api/web-search' },
 
+  // Code-Raum (classroom) participant pages
+  { file: 'routes/classroom.join.tsx', path: '/r/:slug' },
+  { file: 'routes/classroom.start.tsx', path: '/start' },
+
   // Code-Raum (classroom) APIs
   { file: 'routes/api.classroom.join.ts', path: '/api/classroom/join' },
   { file: 'routes/api.classroom.leave.ts', path: '/api/classroom/leave' },

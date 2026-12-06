@@ -91,6 +91,9 @@ interface ControlPanelProps {
   onClose: () => void;
   initialTab?: TabType;
   onOpenDocs: () => void;
+
+  /** Code-Raum: limit the panel to these tabs (participants: connections only). */
+  allowedTabs?: readonly TabType[];
 }
 
 // Beta status for experimental features
@@ -115,7 +118,8 @@ export function ControlPanel({ open, initialTab, ...props }: ControlPanelProps) 
   return open ? <OpenControlPanel key={initialTab} initialTab={initialTab} {...props} /> : null;
 }
 
-function OpenControlPanel({ onClose, initialTab, onOpenDocs }: Omit<ControlPanelProps, 'open'>) {
+function OpenControlPanel({ onClose, initialTab, onOpenDocs, allowedTabs }: Omit<ControlPanelProps, 'open'>) {
+  const isAllowed = (tabId: TabType) => !allowedTabs || allowedTabs.includes(tabId);
   const [activeTab, setActiveTab] = useState(initialTab);
   const [hasVisitedCloudProviders, setHasVisitedCloudProviders] = useState(initialTab === 'cloud-providers');
 
@@ -145,10 +149,14 @@ function OpenControlPanel({ onClose, initialTab, onOpenDocs }: Omit<ControlPanel
     return userTabs
       .filter(
         (tab) =>
-          tab?.id && tab.visible && tab.window === 'user' && (tab.id !== 'notifications' || notificationsEnabled),
+          tab?.id &&
+          tab.visible &&
+          tab.window === 'user' &&
+          (tab.id !== 'notifications' || notificationsEnabled) &&
+          (!allowedTabs || allowedTabs.includes(tab.id)),
       )
       .sort((a, b) => a.order - b.order);
-  }, [userTabs, notificationsEnabled]);
+  }, [userTabs, notificationsEnabled, allowedTabs]);
 
   const getTabUpdateStatus = (tabId: TabType): boolean => {
     switch (tabId) {
@@ -191,6 +199,10 @@ function OpenControlPanel({ onClose, initialTab, onOpenDocs }: Omit<ControlPanel
   };
 
   const handleTabClick = (tabId: TabType) => {
+    if (!isAllowed(tabId)) {
+      return;
+    }
+
     setActiveTab(tabId);
 
     if (tabId === 'cloud-providers') {
@@ -235,13 +247,13 @@ function OpenControlPanel({ onClose, initialTab, onOpenDocs }: Omit<ControlPanel
                   <span className="i-ph:arrow-left w-4 h-4" /> Close settings
                 </button>
                 <nav className="min-h-0 flex-1 overflow-y-auto modern-scrollbar px-3 py-4">
-                  {NAV_GROUPS.map((group) => (
+                  {NAV_GROUPS.filter((group) => group.tabs.some(isAllowed)).map((group) => (
                     <div key={group.label} className="mb-5">
                       <p className="mb-2 px-2 text-[11px] font-medium uppercase tracking-wide text-bolt-elements-textTertiary">
                         {group.label}
                       </p>
                       {group.tabs.map((tabId) => {
-                        if (tabId === 'notifications' && !notificationsEnabled) {
+                        if ((tabId === 'notifications' && !notificationsEnabled) || !isAllowed(tabId)) {
                           return null;
                         }
 
