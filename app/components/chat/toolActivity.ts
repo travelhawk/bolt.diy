@@ -54,7 +54,7 @@ export function getToolDisplayError(part: unknown): string | undefined {
   if (output && typeof output === 'object') {
     // agent_complete: the joined `error` is model-facing English; show each problem translated.
     if ('problems' in output && Array.isArray(output.problems) && output.problems.length > 0) {
-      return output.problems.map((problem) => translateCompletionProblem(String(problem))).join(' ');
+      return output.problems.map((problem) => translateToolMessage(String(problem))).join(' ');
     }
 
     if ('reason' in output && typeof output.reason === 'string') {
@@ -62,7 +62,7 @@ export function getToolDisplayError(part: unknown): string | undefined {
     }
 
     if ('error' in output && typeof output.error === 'string') {
-      return t(output.error);
+      return translateToolMessage(output.error);
     }
 
     if ('exitCode' in output && typeof output.exitCode === 'number') {
@@ -71,13 +71,32 @@ export function getToolDisplayError(part: unknown): string | undefined {
   }
 
   if (part && typeof part === 'object' && 'errorText' in part && typeof part.errorText === 'string') {
-    return t(part.errorText);
+    return translateToolMessage(part.errorText);
   }
 
   return typeof output === 'string' ? t(output) : t('Tool execution failed.');
 }
 
-function translateCompletionProblem(problem: string): string {
+/** Model-facing English messages with variable parts; plain dictionary lookup misses them. */
+function translateToolMessage(problem: string): string {
+  const exited = /^Command exited with code (-?\d+)\.$/.exec(problem);
+
+  if (exited) {
+    return t('Command exited with code {code}.', { code: exited[1] });
+  }
+
+  const missing =
+    /^Command not found: (.+) \(exit code 127\)\. If it is a project dependency, finish installing dependencies and retry (.+)\.$/.exec(
+      problem,
+    );
+
+  if (missing) {
+    return t(
+      'Command not found: {name} (exit code 127). If it is a project dependency, finish installing dependencies and retry {command}.',
+      { name: missing[1], command: missing[2] },
+    );
+  }
+
   const planned = /^Report planned criterion (.+) by its exact ID\.$/.exec(problem);
 
   if (planned) {

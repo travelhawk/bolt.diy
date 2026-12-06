@@ -224,6 +224,8 @@ export const deChat: Record<string, string> = {
   'View plan and completion criteria': 'Plan und Ziele ansehen',
   'Completion criteria': 'Ziele',
   'Command exited with code {code}.': 'Befehl mit Code {code} beendet.',
+  'Command not found: {name} (exit code 127). If it is a project dependency, finish installing dependencies and retry {command}.':
+    'Befehl nicht gefunden: {name} (Code 127). Wenn es eine Projekt-Abhängigkeit ist, Abhängigkeiten fertig installieren und {command} erneut starten.',
   'Tool execution failed.': 'Werkzeug ist fehlgeschlagen.',
   'Tool execution was rejected.': 'Werkzeug wurde abgelehnt.',
   'Plugin tool execution was rejected.': 'Plugin-Werkzeug wurde abgelehnt.',

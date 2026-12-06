@@ -64,6 +64,35 @@ describe('tool activity status', () => {
       setLocale('en');
     }
   });
+
+  it('translates command errors with variable parts for the German UI', () => {
+    const exited = {
+      type: 'tool-project_run_command',
+      state: 'output-available',
+      output: { isError: true, exitCode: 2, error: 'Command exited with code 2.' },
+    };
+    const missing = {
+      type: 'tool-project_run_command',
+      state: 'output-available',
+      output: {
+        isError: true,
+        exitCode: 127,
+        error:
+          'Command not found: vite (exit code 127). If it is a project dependency, finish installing dependencies and retry npm run dev.',
+      },
+    };
+
+    setLocale('de');
+
+    try {
+      expect(getToolDisplayError(exited)).toBe('Befehl mit Code 2 beendet.');
+      expect(getToolDisplayError(missing)).toBe(
+        'Befehl nicht gefunden: vite (Code 127). Wenn es eine Projekt-Abhängigkeit ist, Abhängigkeiten fertig installieren und npm run dev erneut starten.',
+      );
+    } finally {
+      setLocale('en');
+    }
+  });
 });
 
 describe('tool result continuation', () => {
