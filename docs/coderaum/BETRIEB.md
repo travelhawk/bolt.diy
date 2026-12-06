@@ -171,7 +171,10 @@ Automatisch jede Nacht um 3 Uhr (mit `crontab -e`, Pfad anpassen):
 
 ```cron
 0 3 * * * cd /home/USER/coderaum && docker compose stop app-prod && docker run --rm -v coderaum-data:/data:ro -v /home/USER/coderaum-backup:/backup alpine:3 tar czf /backup/coderaum-$(date +\%F).tar.gz -C /data . ; docker compose start app-prod
+30 3 * * * find /home/USER/coderaum-backup -name 'coderaum-*.tar.gz' -mtime +30 -delete
 ```
+
+Backups enthalten Namen, Verbrauch und geteilte Projekte. Die zweite Zeile löscht Backups nach 30 Tagen. Gelöschte Daten liegen so höchstens 30 weitere Tage im Backup. Wähle eine kürzere Frist, wenn das zu lang ist. Bewahre Kopien an anderen Orten nicht länger auf.
 
 ### Restore
 
@@ -221,7 +224,7 @@ Alle Einstellungen kommen aus `.env`. Nach einer Änderung: `docker compose up -
 | `OPEN_ROUTER_API_KEY` | – | Schlüssel für OpenRouter |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | Andere OpenRouter-Adresse |
 | `OLLAMA_API_BASE_URL` | – | Ollama, z. B. `http://host.docker.internal:11434` |
-| `MONTHLY_BUDGET_USD` | `50` | Globales Budget pro Kalendermonat (UTC) in $ |
+| `MONTHLY_BUDGET_USD` | `50` | Globales Budget pro Kalendermonat (UTC) in $. `10.50` oder `10,50`. Ein ungültiger Wert sperrt die KI und steht im Log (`config_invalid_number`). |
 | `RETENTION_DAYS` | `30` | Tage nach dem Schließen, bis ein Raum gelöscht wird |
 | `SHARE_MAX_BYTES` | `10485760` | Max. Größe eines geteilten Projekts (10 MB) |
 | `SHARE_ROOM_MAX_BYTES` | `209715200` | Max. Gesamtgröße aller geteilten Projekte eines Raums (200 MB) |
@@ -241,6 +244,7 @@ Die Variablen für andere KI-Anbieter aus bolt.diy (z. B. `OPENAI_API_KEY`) gelt
 - Die App ist nur über Caddy erreichbar. Port 5173 ist nicht nach außen offen. Das ist wichtig: Die App vertraut den Headern ihres Proxys (`TRUST_PROXY=1`). Wäre sie direkt erreichbar, ließen sich die Sperren gegen Durchprobieren umgehen.
 - Gib Port 5173 nie in `docker-compose.yaml` frei, solange `TRUST_PROXY=1` gilt.
 - Firewall: nur 22, 80 und 443 öffnen, z. B. mit `ufw allow 22,80,443/tcp && ufw allow 443/udp && ufw enable`.
+- Die Web-Suche des Agents lädt Seiten über den Server. Im Kursbetrieb prüft die App, dass jede Adresse öffentlich ist. Interne Dienste wie Docker-Container oder der Host sind so nicht erreichbar.
 - Die App läuft im Container als normaler Benutzer (`node`), nicht als root.
 - Die Sperren für Login und Beitritt liegen im Speicher. Nach einem Neustart beginnen sie neu.
 

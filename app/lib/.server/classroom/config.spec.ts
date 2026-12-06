@@ -24,6 +24,20 @@ describe('classroom config', () => {
     expect(getClassroomConfig()).toMatchObject({ enabled: false, defaultLocale: 'en' });
   });
 
+  it('reads a German decimal comma and blocks spending on an invalid monthly budget', () => {
+    vi.stubEnv('CLASSROOM_MODE', 'on');
+    vi.stubEnv('MONTHLY_BUDGET_USD', '10,50');
+    expect(getClassroomConfig().monthlyBudgetUsd).toBe(10.5);
+
+    vi.stubEnv('MONTHLY_BUDGET_USD', '10 USD');
+    expect(getClassroomConfig().monthlyBudgetUsd).toBe(0);
+    expect(getClassroomConfig().monthlyBudgetUsd).toBe(0);
+    expect(warn.mock.calls.filter(([line]) => String(line).includes('config_invalid_number'))).toHaveLength(1);
+
+    vi.stubEnv('MONTHLY_BUDGET_USD', '');
+    expect(getClassroomConfig().monthlyBudgetUsd).toBe(50);
+  });
+
   it('uses DEFAULT_LOCALE when it is set explicitly', () => {
     vi.stubEnv('CLASSROOM_MODE', 'off');
     vi.stubEnv('DEFAULT_LOCALE', 'de');

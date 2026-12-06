@@ -47,16 +47,38 @@ function pick(name: string, fallbackEnv: EnvSource): string | undefined {
   return undefined;
 }
 
-function number(name: string, fallback: number, env: EnvSource, { min = 0 }: { min?: number } = {}): number {
+const reportedInvalid = new Set<string>();
+
+/**
+ * Parse a number from the environment. A German decimal comma is accepted
+ * ("10,50"). A value that is set but not a number logs a warning once and
+ * returns `invalid` (default: the fallback). Budgets pass `invalid: 0`, so a
+ * typo blocks spending instead of raising the limit.
+ */
+function number(
+  name: string,
+  fallback: number,
+  env: EnvSource,
+  { min = 0, invalid = fallback }: { min?: number; invalid?: number } = {},
+): number {
   const raw = pick(name, env);
 
   if (raw === undefined) {
     return fallback;
   }
 
-  const value = Number(raw);
+  const value = Number(raw.replace(',', '.'));
 
-  return Number.isFinite(value) && value >= min ? value : fallback;
+  if (Number.isFinite(value) && value >= min) {
+    return value;
+  }
+
+  if (!reportedInvalid.has(`${name}=${raw}`)) {
+    reportedInvalid.add(`${name}=${raw}`);
+    logWarn('config_invalid_number', { name, using: invalid });
+  }
+
+  return invalid;
 }
 
 function flag(name: string, fallback: boolean, env: EnvSource): boolean {
@@ -197,7 +219,7 @@ export function getClassroomConfig(env?: EnvSource): ClassroomConfig {
     openRouterApiKey: pick('OPEN_ROUTER_API_KEY', env),
     openRouterBaseUrl: (pick('OPENROUTER_BASE_URL', env) ?? 'https://openrouter.ai/api/v1').replace(/\/+$/, ''),
     ollamaBaseUrl: pick('OLLAMA_API_BASE_URL', env)?.replace(/\/+$/, ''),
-    monthlyBudgetUsd: number('MONTHLY_BUDGET_USD', 50, env),
+    monthlyBudgetUsd: number('MONTHLY_BUDGET_USD', 50, env, { invalid: 0 }),
     retentionDays: number('RETENTION_DAYS', 30, env),
     shareMaxBytes: number('SHARE_MAX_BYTES', 10 * 1024 * 1024, env, { min: 1 }),
     publicUrl: publicUrl(env),

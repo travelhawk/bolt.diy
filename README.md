@@ -82,8 +82,8 @@ Open [http://localhost:5173](http://localhost:5173) in your browser.
 
 2. **Build and Run**:
    ```bash
-   # Development mode with hot-reload:
-   docker compose --profile development up
+   # Development mode with hot-reload (only the dev service, no Caddy):
+   docker compose --profile development up app-dev
 
    # Production (app + Caddy with automatic HTTPS, see docs/coderaum/BETRIEB.md):
    docker compose up -d --build

@@ -3,6 +3,9 @@
 #   cp .env.example .env   # set DOMAIN, ADMIN_PASSWORD, AI_GATEWAY_API_KEY, ...
 #   docker compose up -d
 #
+# Development only (hot reload, plain bolt.diy, no Caddy):
+#   docker compose --profile development up app-dev
+#
 # Guide (German): docs/coderaum/BETRIEB.md
 services:
   app-prod:
