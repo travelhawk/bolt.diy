@@ -83,7 +83,7 @@ export const Artifact = memo(({ artifactId }: ArtifactProps) => {
     running: restored ? t('Restoring Project...') : t('Creating Project...'),
   };
 
-  const dynamicTitle = artifact.type === 'bundled' ? setupTitles[setupStatus] : artifact.title;
+  const dynamicTitle = artifact.type === 'bundled' ? setupTitles[setupStatus] : t(artifact.title);
 
   const setupDescription = failed
     ? t('One or more setup actions failed.')

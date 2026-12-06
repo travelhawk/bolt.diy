@@ -5,6 +5,11 @@ const BCP47: Record<Locale, string> = {
   en: 'en-US',
 };
 
+/** BCP 47 tag for the current UI locale, for toLocale*String calls. */
+export function localeTag(locale: Locale = getLocale()): string {
+  return BCP47[locale];
+}
+
 /** Format a USD amount, e.g. `1,23 $` in German. */
 export function formatUsd(amount: number, locale: Locale = getLocale()): string {
   const value = Number.isFinite(amount) ? amount : 0;

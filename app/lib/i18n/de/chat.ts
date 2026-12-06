@@ -166,6 +166,17 @@ export const deChat: Record<string, string> = {
   'Approval needed': 'Freigabe nötig',
   'Task blocked': 'Aufgabe blockiert',
   'Completion criteria not met': 'Ziele nicht erreicht',
+  'Project Setup': 'Projekt einrichten',
+  'Analysing Request': 'Anfrage wird analysiert',
+  'Analysis Complete': 'Analyse fertig',
+  'Determining Files to Read': 'Passende Dateien werden gesucht',
+  'Code Files Selected': 'Dateien ausgewählt',
+  'Generating Response': 'Antwort wird erstellt',
+  'Response Generated': 'Antwort erstellt',
+  'The model missed a required tool call. Retrying the current step; completed work is preserved.':
+    'Dem Modell fehlte ein Werkzeug-Aufruf. Der Schritt wird wiederholt, fertige Arbeit bleibt erhalten.',
+  'Provider response stalled. Retrying the current step; completed work is preserved.':
+    'Die KI antwortet nicht mehr. Der Schritt wird wiederholt, fertige Arbeit bleibt erhalten.',
   'There is no active build task.': 'Es gibt keine aktive Bauaufgabe.',
   'Wait for pending project tool results before completing.': 'Erst auf offene Werkzeug-Ergebnisse warten.',
   'Record a plan with explicit completion criteria using agent_plan.': 'Plan mit klaren Zielen fehlt noch.',
