@@ -5,12 +5,15 @@ import { BaseChat } from '~/components/chat/BaseChat';
 import { GitUrlImport } from '~/components/git/GitUrlImport.client';
 import { Header } from '~/components/header/Header';
 import BackgroundRays from '~/components/ui/BackgroundRays';
+import { requireEditorSession } from '~/lib/.server/classroom/participant-pages';
 
 export const meta: MetaFunction = () => {
   return [{ title: 'Bolt' }, { name: 'description', content: 'Talk with Bolt, an AI assistant from StackBlitz' }];
 };
 
 export async function loader(args: LoaderFunctionArgs) {
+  requireEditorSession(args.request, args.context?.cloudflare?.env); // Code-Raum
+
   return Response.json({ url: args.params.url });
 }
 

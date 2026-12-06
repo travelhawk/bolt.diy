@@ -1,14 +1,19 @@
-import type { MetaFunction } from 'react-router';
+import type { LoaderFunctionArgs, MetaFunction } from 'react-router';
 import { ClientOnly } from 'remix-utils/client-only';
 import { BaseChat } from '~/components/chat/BaseChat';
 import { Chat } from '~/components/chat/Chat.client';
 import { Header } from '~/components/header/Header';
 import { FirstRunOnboarding } from '~/components/onboarding/FirstRunOnboarding';
 import BackgroundRays from '~/components/ui/BackgroundRays';
+import { requireEditorSession } from '~/lib/.server/classroom/participant-pages';
 
 export const meta: MetaFunction = () => {
   return [{ title: 'Bolt' }, { name: 'description', content: 'Build web apps or edit an existing project with Bolt.' }];
 };
+
+// Code-Raum: without a room session the editor redirects to /start (classroom mode only).
+export const loader = ({ request, context }: LoaderFunctionArgs) =>
+  requireEditorSession(request, context?.cloudflare?.env);
 
 /**
  * Landing page component for Bolt

@@ -11,10 +11,18 @@ import { loadTranscript } from './load-transcript';
 import { createMessageParts, filesToFileParts } from './message-attachments';
 import { shouldContinueAfterToolResults } from './toolActivity';
 import { isProjectTool, useChatToolOutput } from './useChatToolOutput';
+import {
+  mapClassroomError,
+  pickRoomModel,
+  refreshAfterAiRequest,
+  useClassroomChatConfig,
+  useParticipant,
+} from '~/components/classroom/participant/classroom-chat';
 import { Menu } from '~/components/sidebar/Menu.client';
 import type { ElementInfo } from '~/components/workbench/Inspector';
 import { API_KEYS_UPDATED_EVENT, type ApiKeysUpdatedDetail } from '~/lib/api/apiKeys';
 import { removeSecureCookie, setSecureCookie } from '~/lib/api/secure-cookies';
+import { isParticipantStore } from '~/lib/classroom/store';
 import { getChatRequestFiles } from '~/lib/common/chatRequestFiles';
 import { STARTER_BUILD_FLAG } from '~/lib/common/starterBuild';
 import { useMessageParser, usePromptEnhancer, useShortcuts } from '~/lib/hooks';
@@ -218,6 +226,17 @@ export const ChatImpl = memo(
       return (PROVIDER_LIST.find((p) => p.name === savedProvider) || DEFAULT_PROVIDER) as ProviderInfo;
     });
 
+    // Code-Raum: the room's models replace provider settings and API keys.
+    const classroomChat = useClassroomChatConfig();
+    const participant = useParticipant();
+
+    useEffect(() => {
+      if (classroomChat && participant) {
+        setProvider(classroomChat.provider);
+        setModel((current) => pickRoomModel(participant, current));
+      }
+    }, [classroomChat]);
+
     const { showChat } = useStore(chatStore);
     const [animationScope, animate] = useAnimate();
     const [apiKeys, setApiKeys] = useState<Record<string, string>>({});
@@ -404,6 +423,7 @@ export const ChatImpl = memo(
         });
 
         logger.debug('Finished streaming');
+        refreshAfterAiRequest(); // Code-Raum: update the remaining budget
       },
 
       /*
@@ -619,6 +639,7 @@ export const ChatImpl = memo(
       stop();
       chatStore.setKey('aborted', true);
       workbenchStore.abortAllActions();
+      refreshAfterAiRequest(); // Code-Raum: aborted requests are billed too
 
       logStore.logProvider('Chat response aborted', {
         component: 'Chat',
@@ -656,6 +677,15 @@ export const ChatImpl = memo(
           } catch {
             errorInfo.message = error.message;
           }
+        }
+
+        // Code-Raum: German alerts for budget, closed room, session and AI outages (no API key hints).
+        if (isParticipantStore.get()) {
+          setLlmErrorAlert(mapClassroomError(errorInfo));
+          setProgressAnnotations([]);
+          refreshAfterAiRequest();
+
+          return;
         }
 
         let errorType: LlmErrorAlertType['errorType'] = 'unknown';
@@ -985,7 +1015,7 @@ export const ChatImpl = memo(
         setModel={handleModelChange}
         provider={provider}
         setProvider={handleProviderChange}
-        providerList={smokeTestMode ? [SMOKE_TEST_PROVIDER] : activeProviders}
+        providerList={smokeTestMode ? [SMOKE_TEST_PROVIDER] : (classroomChat?.providerList ?? activeProviders)}
         handleInputChange={(e) => {
           onTextareaChange(e);
           debouncedCachePrompt(e);

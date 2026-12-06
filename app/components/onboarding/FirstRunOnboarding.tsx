@@ -1,5 +1,6 @@
 import Cookies from 'js-cookie';
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { useClassroomMode } from '~/components/classroom/participant/classroom-chat';
 import { hasChats, openDatabase } from '~/lib/persistence/db';
 
 const COMPLETED_KEY = 'bolt_onboarding_completed';
@@ -7,9 +8,14 @@ const OnboardingDialog = lazy(() => import('./OnboardingDialog'));
 
 export function FirstRunOnboarding() {
   const [open, setOpen] = useState(false);
+  const classroomMode = useClassroomMode(); // Code-Raum: no provider/API key setup for participants
 
   useEffect(() => {
     let active = true;
+
+    if (classroomMode) {
+      return undefined;
+    }
 
     const checkFirstRun = async () => {
       const searchParams = new URLSearchParams(window.location.search);
@@ -70,9 +76,9 @@ export function FirstRunOnboarding() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [classroomMode]);
 
-  if (!open) {
+  if (!open || classroomMode) {
     return null;
   }
 

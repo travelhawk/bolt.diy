@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
+import { isParticipantStore, refreshClassroom } from '~/lib/classroom/store';
+import { t } from '~/lib/i18n/t';
 import type { ProviderInfo } from '~/types/model';
 import { createScopedLogger } from '~/utils/logger';
 
@@ -55,6 +57,7 @@ export function usePromptEnhancer() {
 
       if (!response.ok || !response.body) {
         let message = `Prompt enhancement failed (HTTP ${response.status})`;
+        let code: string | undefined;
 
         try {
           const responseBody: unknown = await response.json();
@@ -66,13 +69,15 @@ export function usePromptEnhancer() {
             typeof responseBody.message === 'string'
           ) {
             message = responseBody.message;
+            code = 'code' in responseBody && typeof responseBody.code === 'string' ? responseBody.code : undefined;
           }
         } catch {
           // Keep the HTTP status message when the endpoint did not return JSON.
         }
 
-        const error = new Error(message) as Error & { statusCode?: number };
+        const error = new Error(message) as Error & { statusCode?: number; code?: string };
         error.statusCode = response.status;
+        error.code = code;
         throw error;
       }
 
@@ -131,6 +136,19 @@ export function usePromptEnhancer() {
           const statusCode = (error as { statusCode?: number })?.statusCode;
           const message = error instanceof Error ? error.message : 'Please try again.';
 
+          // Code-Raum: German texts; classroom API errors (code) already carry a German message.
+          if (isParticipantStore.get()) {
+            toast.error(
+              (error as { code?: string })?.code
+                ? message
+                : statusCode === 429
+                  ? t('Too many requests. Please wait a moment and try again.')
+                  : t('Could not improve the prompt. Please try again.'),
+            );
+
+            return;
+          }
+
           toast.error(
             statusCode === 429 || /rate limit|too many requests/i.test(message)
               ? 'Prompt enhancement rate limited. Please try again shortly.'
@@ -144,6 +162,10 @@ export function usePromptEnhancer() {
       if (activeRequest.current === request) {
         activeRequest.current = undefined;
         setEnhancingPrompt(false);
+      }
+
+      if (isParticipantStore.get()) {
+        void refreshClassroom(); // Code-Raum: update the remaining budget
       }
     }
   };

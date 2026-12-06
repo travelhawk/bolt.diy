@@ -2,6 +2,7 @@ import { useStore } from '@nanostores/react';
 import { lazy, Suspense } from 'react';
 import { ClientOnly } from 'remix-utils/client-only';
 import { transcriptModule } from '~/components/chat/load-transcript';
+import { ClassroomHeaderBar } from '~/components/classroom/participant/ClassroomHeaderBar';
 import { ChatDescription } from '~/lib/persistence/ChatDescription.client';
 import { chatStore } from '~/lib/stores/chat';
 import { classNames } from '~/utils/classNames';
@@ -45,6 +46,7 @@ export function Header() {
           )}
         </>
       )}
+      <ClassroomHeaderBar />
     </header>
   );
 }

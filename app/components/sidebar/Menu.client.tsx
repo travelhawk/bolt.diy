@@ -7,6 +7,7 @@ import { binDates } from './date-binning';
 import { ControlPanel } from '~/components/@settings/core/ControlPanel';
 import type { TabType } from '~/components/@settings/core/types';
 import { loadTranscript, transcriptModule } from '~/components/chat/load-transcript';
+import { PARTICIPANT_SETTINGS_TABS, useParticipant } from '~/components/classroom/participant/classroom-chat';
 import { Button } from '~/components/ui/Button';
 import { Dialog, DialogButton, DialogDescription, DialogRoot, DialogTitle } from '~/components/ui/Dialog';
 import { SettingsButton, HelpButton } from '~/components/ui/SettingsButton';
@@ -143,6 +144,7 @@ export const Menu = () => {
   const [isDocumentationOpen, setIsDocumentationOpen] = useState(false);
   const [settingsInitialTab, setSettingsInitialTab] = useState<TabType>();
   const profile = useStore(profileStore);
+  const participant = useParticipant(); // Code-Raum: show the participant name; settings limited to own accounts
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const closeSidebar = useCallback(() => setOpen(false), []);
@@ -446,7 +448,7 @@ export const Menu = () => {
           <div className="flex items-center gap-3">
             <HelpButton onClick={() => setIsDocumentationOpen(true)} />
             <span className="font-medium text-sm text-bolt-elements-textPrimary truncate">
-              {profile?.username || 'Guest User'}
+              {participant?.participant.name || profile?.username || 'Guest User'}
             </span>
             <div className="flex items-center justify-center w-[32px] h-[32px] overflow-hidden bg-bolt-elements-background-depth-3 text-bolt-elements-textSecondary rounded-full shrink-0">
               <img
@@ -647,6 +649,7 @@ export const Menu = () => {
         onClose={handleSettingsClose}
         initialTab={settingsInitialTab}
         onOpenDocs={() => setIsDocumentationOpen(true)}
+        allowedTabs={participant ? PARTICIPANT_SETTINGS_TABS : undefined}
       />
       {isDocumentationOpen && (
         <Suspense fallback={null}>

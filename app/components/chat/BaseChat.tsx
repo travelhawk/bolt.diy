@@ -18,6 +18,7 @@ import { loadTranscript, transcriptModule } from './load-transcript';
 import { ExamplePrompts } from '~/components/chat/ExamplePrompts';
 import { ImportFolderButton } from '~/components/chat/ImportFolderButton';
 import { ImportZipButton } from '~/components/chat/ImportZipButton';
+import { useClassroomChatConfig } from '~/components/classroom/participant/classroom-chat';
 import DeployChatAlert from '~/components/deploy/DeployAlert';
 import { Menu } from '~/components/sidebar/Menu.client';
 import type { ElementInfo } from '~/components/workbench/Inspector';
@@ -30,6 +31,7 @@ const LazyWorkbench = lazy(() =>
 );
 
 import { StickToBottom, useStickToBottomContext } from '~/lib/hooks';
+import { useT } from '~/lib/i18n';
 import type { ModelInfo } from '~/lib/modules/llm/types';
 import { expoUrlAtom } from '~/lib/stores/qrCodeStore';
 import { workbenchStore } from '~/lib/stores/workbench';
@@ -166,6 +168,12 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
     const shouldLoadWorkbench = !isSavedChat || requestedWorkbench || workbenchHasContent || !showChat;
     const [qrModalOpen, setQrModalOpen] = useState(false);
     const { component: Transcript, failed: transcriptError } = useStore(transcriptModule);
+    const t = useT();
+
+    // Code-Raum: participants get the room's models; no /api/models provider fetches.
+    const classroomChat = useClassroomChatConfig();
+    const classroomChatRef = React.useRef(classroomChat);
+    classroomChatRef.current = classroomChat;
 
     useEffect(() => {
       if (chatStarted) {
@@ -233,6 +241,13 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
 
         setIsModelLoading('all');
 
+        if (classroomChat) {
+          setModelList(classroomChat.modelList);
+          setIsModelLoading(undefined);
+
+          return;
+        }
+
         if (!providerList?.length) {
           setModelList([]);
           setIsModelLoading(undefined);
@@ -255,7 +270,7 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
             setIsModelLoading(undefined);
           });
       }
-    }, [providerList]);
+    }, [providerList, classroomChat]);
 
     const onApiKeysChange = async (providerName: string, apiKey: string) => {
       const newApiKeys = { ...apiKeys, [providerName]: apiKey };
@@ -284,6 +299,10 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
 
     useEffect(() => {
       const handleApiKeysUpdated = (event: Event) => {
+        if (classroomChatRef.current) {
+          return;
+        }
+
         const { apiKeys, providerName } = (event as CustomEvent<ApiKeysUpdatedDetail>).detail;
         setApiKeys(apiKeys);
         setIsModelLoading(providerName);
@@ -415,10 +434,10 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
             {!chatStarted && (
               <div id="intro" className="mt-[16vh] max-w-2xl mx-auto text-center px-4 lg:px-0">
                 <h1 className="text-3xl lg:text-6xl font-bold text-bolt-elements-textPrimary mb-4 animate-fade-in">
-                  Build web apps with AI
+                  {t('Build web apps with AI')}
                 </h1>
                 <p className="text-md lg:text-xl mb-8 text-bolt-elements-textSecondary animate-fade-in animation-delay-200">
-                  Start a new app or import an existing project and ask Bolt for help.
+                  {t('Start a new app or import an existing project and ask Bolt for help.')}
                 </p>
               </div>
             )}
