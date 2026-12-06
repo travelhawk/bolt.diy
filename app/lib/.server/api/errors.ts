@@ -1,4 +1,5 @@
 import { InvalidToolInputError, NoSuchToolError, ToolChoiceViolationError } from 'ai';
+import { toClassroomErrorResponse, toClassroomStreamErrorMessage } from '~/lib/.server/classroom/ai/errors';
 import {
   getProjectPatchInputHint,
   getProjectReplaceLinesInputHint,
@@ -221,6 +222,13 @@ export function toSafeStreamErrorMessage(error: unknown): string {
     `Streaming provider error (type=${getStreamErrorType(error, 'UnknownError')}, status=${statusCode ?? 'unknown'}, retryable=${retryable}, reason=${reason}, causeType=${getStreamErrorType(cause, 'none')}, causeStatus=${getStreamErrorStatus(cause) ?? 'unknown'})`,
   );
 
+  // Code-Raum: German classroom errors (budget, room closed, AI unavailable) as JSON body text.
+  const classroomMessage = toClassroomStreamErrorMessage(error);
+
+  if (classroomMessage) {
+    return classroomMessage;
+  }
+
   if ((error instanceof Error && error.name === 'TimeoutError') || /timeout|timed\s*out/.test(normalizedMessage)) {
     return 'Custom error: The AI provider stopped responding before the next step completed. Completed file changes and tool results are preserved. Retry to continue, or select a different model.';
   }
@@ -418,6 +426,13 @@ export function toApiErrorResponse(error: unknown, fallbackProvider = 'unknown')
       } satisfies ApiErrorBody,
       { status: 499, headers: { 'Content-Type': 'application/json' } },
     );
+  }
+
+  // Code-Raum: German classroom errors and backend failures (ai_unavailable).
+  const classroomResponse = toClassroomErrorResponse(error);
+
+  if (classroomResponse) {
+    return classroomResponse;
   }
 
   logger.error('Unhandled route error');

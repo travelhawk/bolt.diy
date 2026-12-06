@@ -1,8 +1,16 @@
 import type { LoaderFunction } from 'react-router';
+import { classroomKeyRouteResponse } from '~/lib/.server/classroom/ai';
 import { getApiKeysFromCookie } from '~/lib/api/cookies';
 import { LLMManager } from '~/lib/modules/llm/manager';
 
 export const loader: LoaderFunction = async ({ context, request }) => {
+  // Code-Raum: no provider keys in classroom mode.
+  const classroomResponse = classroomKeyRouteResponse('check-env-key', request, context?.cloudflare?.env);
+
+  if (classroomResponse) {
+    return classroomResponse;
+  }
+
   const url = new URL(request.url);
   const provider = url.searchParams.get('provider');
 

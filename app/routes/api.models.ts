@@ -1,3 +1,4 @@
+import { classroomModelsResponse } from '~/lib/.server/classroom/ai';
 import { getApiKeysFromCookie, getProviderSettingsFromCookie } from '~/lib/api/cookies';
 import { LLMManager } from '~/lib/modules/llm/manager';
 import type { ModelInfo } from '~/lib/modules/llm/types';
@@ -44,6 +45,13 @@ export async function loader({
     };
   };
 }): Promise<Response> {
+  // Code-Raum: only the room's models in classroom mode.
+  const classroomResponse = classroomModelsResponse(request, params, context.cloudflare?.env);
+
+  if (classroomResponse) {
+    return classroomResponse;
+  }
+
   const llmManager = LLMManager.getInstance(context.cloudflare?.env);
 
   // Get client side maintained API keys and provider settings from cookies

@@ -1,4 +1,5 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
+import { getClassroomRateLimitSubject } from '~/lib/.server/classroom/ai/ratelimit-key';
 
 // Rate limiting store (in-memory for serverless environments)
 const rateLimitStore = new Map<string, { count: number; resetTime: number }>();
@@ -27,7 +28,8 @@ export function checkRateLimit(
   endpoint: string,
   context?: unknown,
 ): { allowed: boolean; resetTime?: number; unavailable?: boolean } {
-  const clientIP = getTrustedClientIP(request, context);
+  // Code-Raum: a class shares one NAT IP, so participants are limited per session.
+  const clientIP = getClassroomRateLimitSubject(request) ?? getTrustedClientIP(request, context);
 
   if (!clientIP) {
     return { allowed: false, unavailable: true };

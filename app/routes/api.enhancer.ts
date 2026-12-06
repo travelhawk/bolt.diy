@@ -3,6 +3,7 @@ import type { ActionFunctionArgs } from 'react-router';
 import { ApiError, toApiErrorResponse, toMissingCredentialError } from '~/lib/.server/api/errors';
 import { readJsonBody } from '~/lib/.server/api/read-body';
 import { REQUEST_LIMITS, enhancerRequestSchema, parseBody } from '~/lib/.server/api/schemas';
+import { withClassroomAi } from '~/lib/.server/classroom/ai';
 import { streamText } from '~/lib/.server/llm/stream-text';
 import { getApiKeysFromCookie, getProviderSettingsFromCookie } from '~/lib/api/cookies';
 import { createMessage } from '~/lib/persistence/messageMigration';
@@ -10,8 +11,11 @@ import { stripIndents } from '~/utils/stripIndent';
 
 const RATE_LIMIT_STREAM_MARKER = '\u0000bolt-prompt-enhancer-rate-limited\u0000';
 
+// Code-Raum: classroom gate, room model and metering (no-op when CLASSROOM_MODE=off).
+const classroomEnhancerAction = withClassroomAi('enhance', enhancerAction);
+
 export async function action(args: ActionFunctionArgs) {
-  return enhancerAction(args);
+  return classroomEnhancerAction(args);
 }
 
 async function enhancerAction({ context, request }: ActionFunctionArgs) {
@@ -77,6 +81,7 @@ async function enhancerAction({ context, request }: ActionFunctionArgs) {
       apiKeys,
       providerSettings,
       options: {
+        abortSignal: request.signal,
         system:
           'You are a senior software principal architect, you should help the user analyse the user query and enrich it with the necessary context and constraints to make it more specific, actionable, and effective. You should also ensure that the prompt is self-contained and uses professional language. Your response should ONLY contain the enhanced prompt text. Do not include any explanations, metadata, or wrapper tags.',
 
