@@ -11,13 +11,14 @@ const FORBIDDEN_FIELD = /pass|secret|key|token|cookie|prompt|content|authorizati
 export type LogFields = Record<string, string | number | boolean | null | undefined>;
 
 function formatValue(value: string | number | boolean | null): string {
-  const text = String(value);
+  const raw = String(value);
+  const text = raw.length > 200 ? `${raw.slice(0, 200)}…` : raw;
 
-  if (/^[\w.:/@+-]*$/.test(text) && text.length > 0) {
+  if (/^[\w.:/@+-]+$/.test(text)) {
     return text;
   }
 
-  return JSON.stringify(text.length > 200 ? `${text.slice(0, 200)}…` : text);
+  return JSON.stringify(text);
 }
 
 export function formatLogLine(event: string, fields: LogFields = {}): string {

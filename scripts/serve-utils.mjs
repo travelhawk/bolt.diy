@@ -113,6 +113,7 @@ export function resolveAssetPath(clientDir, url) {
 
 /** Headers for a static asset: cross-origin isolation for WebContainer workers, caching for hashed files. */
 export function assetHeaders(type, pathname) {
+  /** @type {Record<string, string>} */
   const headers = {
     'content-type': type,
     'cross-origin-embedder-policy': 'credentialless',

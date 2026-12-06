@@ -202,7 +202,7 @@ export function listRoomShares(roomId: string, origin: string, publicUrl?: strin
        JOIN rooms r ON r.id = s.room_id
        LEFT JOIN participants p ON p.id = s.participant_id
        WHERE s.room_id = ? AND s.deleted_at IS NULL
-       ORDER BY s.created_at DESC`,
+       ORDER BY s.created_at DESC, s.rowid DESC`,
     )
     .all(roomId) as unknown as ShareRow[];
 

@@ -485,7 +485,7 @@ export function toAdminRoom(
 
 /** All rooms, active first, newest first. */
 export function listRooms(): RoomRow[] {
-  return getDb().prepare('SELECT * FROM rooms ORDER BY created_at DESC').all() as unknown as RoomRow[];
+  return getDb().prepare('SELECT * FROM rooms ORDER BY created_at DESC, rowid DESC').all() as unknown as RoomRow[];
 }
 
 /* ---------- writes ---------- */
