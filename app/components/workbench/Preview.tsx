@@ -15,9 +15,12 @@ import { workbenchStore } from '~/lib/stores/workbench';
 interface PreviewProps {
   selectedElement?: ElementInfo | null;
   setSelectedElement?: (element: ElementInfo | null) => void;
+
+  /** View only: hides the screenshot, inspector and new-window tools. */
+  readOnly?: boolean;
 }
 
-export const Preview = memo(({ selectedElement, setSelectedElement }: PreviewProps) => {
+export const Preview = memo(({ selectedElement, setSelectedElement, readOnly = false }: PreviewProps) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -196,11 +199,13 @@ export const Preview = memo(({ selectedElement, setSelectedElement }: PreviewPro
             onClick={() => setIsPreviewPaused((prev) => !prev)}
             title={isPreviewPaused ? 'Resume Preview' : 'Pause Preview'}
           />
-          <IconButton
-            icon="i-ph:selection"
-            onClick={() => setIsSelectionMode(!isSelectionMode)}
-            className={isSelectionMode ? 'bg-bolt-elements-background-depth-3' : ''}
-          />
+          {!readOnly && (
+            <IconButton
+              icon="i-ph:selection"
+              onClick={() => setIsSelectionMode(!isSelectionMode)}
+              className={isSelectionMode ? 'bg-bolt-elements-background-depth-3' : ''}
+            />
+          )}
         </div>
 
         <div className="flex-grow flex items-center gap-1 bg-bolt-elements-preview-addressBar-background border border-bolt-elements-borderColor text-bolt-elements-preview-addressBar-text rounded-full px-1 py-1 text-sm hover:bg-bolt-elements-preview-addressBar-backgroundHover hover:focus-within:bg-bolt-elements-preview-addressBar-backgroundActive focus-within:bg-bolt-elements-preview-addressBar-backgroundActive focus-within-border-bolt-elements-borderColorActive focus-within:text-bolt-elements-preview-addressBar-textActive">
@@ -267,21 +272,23 @@ export const Preview = memo(({ selectedElement, setSelectedElement }: PreviewPro
               />
             </>
           )}
-          <IconButton
-            icon="i-ph:cursor-click"
-            onClick={toggleInspectorMode}
-            className={
-              isInspectorMode ? 'bg-bolt-elements-background-depth-3 !text-bolt-elements-item-contentAccent' : ''
-            }
-            title={isInspectorMode ? 'Disable Element Inspector' : 'Enable Element Inspector'}
-          />
+          {!readOnly && (
+            <IconButton
+              icon="i-ph:cursor-click"
+              onClick={toggleInspectorMode}
+              className={
+                isInspectorMode ? 'bg-bolt-elements-background-depth-3 !text-bolt-elements-item-contentAccent' : ''
+              }
+              title={isInspectorMode ? 'Disable Element Inspector' : 'Enable Element Inspector'}
+            />
+          )}
           <IconButton
             icon={isFullscreen ? 'i-ph:arrows-in' : 'i-ph:arrows-out'}
             onClick={toggleFullscreen}
             title={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
           />
 
-          <div className="flex items-center relative">
+          <div className={readOnly ? 'hidden' : 'flex items-center relative'}>
             <IconButton
               icon="i-ph:list"
               onClick={() => setIsWindowSizeDropdownOpen(!isWindowSizeDropdownOpen)}

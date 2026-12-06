@@ -1,5 +1,6 @@
 import { useStore } from '@nanostores/react';
 import { useState } from 'react';
+import { ShareButton } from '~/components/classroom/share/ShareButton';
 import { DeployButton } from '~/components/deploy/DeployButton';
 import { ReportBugPanel } from '~/components/header/ReportBugPanel';
 import { workbenchStore } from '~/lib/stores/workbench';
@@ -18,6 +19,8 @@ export function HeaderActionButtons({ chatStarted: _chatStarted }: HeaderActionB
 
   return (
     <div className="flex items-center gap-1">
+      {/* Code-Raum: share button (participants only, shown whenever the workbench has files) */}
+      <ShareButton />
       {/* Deploy Button */}
       {shouldShowButtons && <DeployButton />}
 
