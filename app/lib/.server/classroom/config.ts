@@ -67,7 +67,9 @@ function number(
     return fallback;
   }
 
-  const value = Number(raw.replace(',', '.'));
+  // Plain number with an optional decimal point or comma. "1.000" or "1,000" is ambiguous and rejected.
+  const plain = /^\d+(?:[.,]\d+)?$/.test(raw) && !/^\d{1,3}[.,]\d{3}$/.test(raw);
+  const value = plain ? Number(raw.replace(',', '.')) : Number.NaN;
 
   if (Number.isFinite(value) && value >= min) {
     return value;

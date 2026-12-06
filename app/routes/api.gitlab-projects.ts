@@ -1,3 +1,4 @@
+import { egressFetch } from '~/lib/.server/classroom/egress';
 import { withSecurity } from '~/lib/security';
 import type { GitLabProjectInfo } from '~/types/GitLab';
 
@@ -27,7 +28,7 @@ async function gitlabProjectsLoader({ request }: { request: Request }) {
     // Fetch user's projects from GitLab API
     const url = `${gitlabUrl}/api/v4/projects?membership=true&per_page=100&order_by=updated_at&sort=desc`;
 
-    const response = await fetch(url, {
+    const response = await egressFetch(new URL(url), {
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: 'application/json',

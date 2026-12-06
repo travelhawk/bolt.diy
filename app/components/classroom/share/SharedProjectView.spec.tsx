@@ -78,7 +78,10 @@ describe('SharedProjectView', () => {
     expect(screen.getAllByText('added 12 packages').length).toBeGreaterThan(0);
     expect(screen.getByTestId('editor')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remix' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Beitreten, um zu remixen' })).toHaveAttribute('href', '/r/raum-1?next=%2Fs%2Fshare1234567');
+    expect(screen.getByRole('link', { name: 'Beitreten, um zu remixen' })).toHaveAttribute(
+      'href',
+      '/r/raum-1?next=%2Fs%2Fshare1234567',
+    );
   });
 
   it('offers remix only to participants of the same room and opens the copy', async () => {

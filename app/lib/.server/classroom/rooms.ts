@@ -4,7 +4,7 @@ import { getClassroomConfig } from './config';
 import { getDb, transaction } from './db';
 import { ClassroomError, errors } from './errors';
 import { logEvent, logWarn } from './log';
-import { assertJoinClientAllowed, recordJoinFailure } from './ratelimit';
+import { recordJoinRoomFailure, reserveJoinAttempt } from './ratelimit';
 import type { AdminRoom, RoomModel, RoomStatus } from '~/lib/classroom/types';
 import { t } from '~/lib/i18n/t';
 
@@ -697,19 +697,23 @@ export async function joinRoom(
   const password = typeof input.password === 'string' ? input.password.trim() : '';
 
   /*
-   * A client over its own failure limit is stopped before the password check.
-   * Shared limits (per room) only turn further failures into 429, so outsiders
-   * cannot lock the class out: a correct password from another client works.
+   * The attempt is reserved against the client's own failure bucket before the
+   * async password check, so parallel guesses cannot all slip past the limit.
+   * A correct password releases it. Shared limits (per room) only turn further
+   * failures into 429, so outsiders cannot lock the class out.
    */
-  assertJoinClientAllowed(input.ip, room.id, now);
+  const release = reserveJoinAttempt(input.ip, room.id, now);
+  const valid = !!password && password.length <= 200 && (await verifySecretAsync(password, room.password_hash));
 
-  if (!password || password.length > 200 || !(await verifySecretAsync(password, room.password_hash))) {
+  if (!valid) {
     logWarn('join_failed', { room: room.id, reason: 'wrong_password' });
-    recordJoinFailure(input.ip, room.id, now);
+    recordJoinRoomFailure(room.id, now);
     throw new ClassroomError(401, 'wrong_password', t('Wrong password. Please check it and try again.'), {
       field: 'password',
     });
   }
+
+  release();
 
   const participant = upsertParticipant(room.id, name, nameKey, now);
   logEvent('participant_joined', { room: room.id, participant: participant.id });

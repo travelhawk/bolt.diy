@@ -15,6 +15,10 @@ import { ThemeSwitch } from '~/components/ui/ThemeSwitch';
 import { useSearchFilter } from '~/lib/hooks/useSearchFilter';
 import { t, useT } from '~/lib/i18n';
 import { localeTag } from '~/lib/i18n/format';
+import { getLocale } from '~/lib/i18n/t';
+
+// German UI: de-DE (FR-15). English (plain bolt.diy): the browser default, as upstream.
+const clockLocale = () => (getLocale() === 'de' ? localeTag('de') : undefined);
 import { prefetchComponent } from '~/lib/performance/prefetch';
 import {
   db,
@@ -76,8 +80,8 @@ function CurrentDateTime() {
     <div className="flex items-center gap-2 px-4 py-2 text-sm text-gray-600 dark:text-gray-400 border-b border-gray-100 dark:border-gray-800/50">
       <div className="h-4 w-4 i-ph:clock opacity-80" />
       <div className="flex gap-2">
-        <span>{dateTime.toLocaleDateString(localeTag())}</span>
-        <span>{dateTime.toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' })}</span>
+        <span>{dateTime.toLocaleDateString(clockLocale())}</span>
+        <span>{dateTime.toLocaleTimeString(clockLocale(), { hour: '2-digit', minute: '2-digit' })}</span>
       </div>
     </div>
   );

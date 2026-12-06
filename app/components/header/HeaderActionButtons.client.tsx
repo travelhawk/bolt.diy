@@ -1,5 +1,6 @@
 import { useStore } from '@nanostores/react';
 import { useState } from 'react';
+import { useClassroomMode } from '~/components/classroom/participant/classroom-chat';
 import { ShareButton } from '~/components/classroom/share/ShareButton';
 import { DeployButton } from '~/components/deploy/DeployButton';
 import { ReportBugPanel } from '~/components/header/ReportBugPanel';
@@ -17,7 +18,11 @@ export function HeaderActionButtons({ chatStarted: _chatStarted }: HeaderActionB
   const previews = useStore(workbenchStore.previews);
   const activePreview = previews[activePreviewIndex];
 
+  const classroomMode = useClassroomMode();
   const shouldShowButtons = activePreview;
+
+  // Code-Raum: /api/bug-report is closed on a classroom server, so the button is hidden there.
+  const showReportBug = shouldShowButtons && !classroomMode;
 
   return (
     <div className="flex items-center gap-1">
@@ -27,7 +32,7 @@ export function HeaderActionButtons({ chatStarted: _chatStarted }: HeaderActionB
       {shouldShowButtons && <DeployButton />}
 
       {/* Project Actions */}
-      {shouldShowButtons && (
+      {showReportBug && (
         <div className="flex border border-bolt-elements-borderColor rounded-md overflow-hidden text-sm">
           <button
             onClick={() => setIsReportBugOpen(true)}

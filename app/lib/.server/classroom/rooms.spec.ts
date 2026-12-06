@@ -192,6 +192,43 @@ describe('rooms', () => {
     );
   });
 
+  it('counts parallel guesses before the async password check (no burst past the limit)', async () => {
+    const { room, password } = createRoom(roomInput());
+    const ip = '203.0.113.50';
+
+    const results = await Promise.allSettled(
+      Array.from({ length: 60 }, (_, i) => joinRoom({ slug: room.slug, password: `falsch-${i}`, name: 'Eve', ip })),
+    );
+    const codes = results.map((result) =>
+      result.status === 'rejected' ? (result.reason as ClassroomError).statusCode : 200,
+    );
+
+    expect(codes.filter((code) => code === 401)).toHaveLength(50);
+    expect(codes.filter((code) => code === 429)).toHaveLength(10);
+
+    // The right password from the same client is refused now, without a password check.
+    expect(
+      ((await captureErrorAsync(() => joinRoom({ slug: room.slug, password, name: 'Eve', ip }))) as ClassroomError)
+        .statusCode,
+    ).toBe(429);
+  }, 30_000);
+
+  it('does not count successful joins against the client (a class behind one NAT)', async () => {
+    const { room, password } = createRoom(roomInput());
+    const ip = '198.51.100.7';
+
+    // A class of 40 joins at the same moment, then 30 more people one after another.
+    await Promise.all(
+      Array.from({ length: 40 }, (_, i) => joinRoom({ slug: room.slug, password, name: `Person ${i}`, ip })),
+    );
+
+    for (let i = 40; i < 70; i++) {
+      expect((await joinRoom({ slug: room.slug, password, name: `Person ${i}`, ip })).participant.name).toBe(
+        `Person ${i}`,
+      );
+    }
+  }, 30_000);
+
   it('accepts names up to 40 characters including emoji', () => {
     expect(normalizeParticipantName('🦊'.repeat(40)).name).toHaveLength(80);
     expect(normalizeParticipantName(' Ana\u0000 Lena ').name).toBe('Ana Lena');

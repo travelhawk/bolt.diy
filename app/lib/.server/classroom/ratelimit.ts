@@ -59,6 +59,20 @@ export class SlidingWindowLimiter {
     }
   }
 
+  /** Remove one hit recorded at `time` (undo a reservation). */
+  undo(key: string, time: number) {
+    const list = this._hits.get(key);
+    const index = list?.lastIndexOf(time) ?? -1;
+
+    if (list && index >= 0) {
+      list.splice(index, 1);
+
+      if (list.length === 0) {
+        this._hits.delete(key);
+      }
+    }
+  }
+
   /** Count one request and report whether it is within the limit. */
   consume(key: string, now = Date.now()): number {
     const wait = this.retryAfter(key, now);
@@ -78,11 +92,11 @@ export class SlidingWindowLimiter {
 const MIN = 60 * 1000;
 
 export const limiters = {
-  /** Failed admin logins per client (IPv6 by /64) and for the whole server. */
+  /** Failed admin logins per client (IPv6 by /48) and for the whole server. */
   adminLoginPerIp: new SlidingWindowLimiter(5, 15 * MIN),
   adminLoginGlobal: new SlidingWindowLimiter(30, 15 * MIN),
 
-  /** Failed joins per client and room: well above one class (40 people) behind one NAT. */
+  /** Failed joins per client (IPv6 by /48) and room: well above one class (40 people) behind one NAT. */
   joinPerIpRoom: new SlidingWindowLimiter(50, 5 * MIN),
 
   /** Failed joins per room from all clients. */
@@ -252,6 +266,36 @@ export function recordAdminLoginFailure(ip: string | undefined, now = Date.now()
 
   if (wait > 0) {
     logWarn('admin_login_blocked');
+    throw rateLimitedError(wait);
+  }
+}
+
+/**
+ * Reserve one join attempt for this client and room BEFORE the (async)
+ * password check. The reservation counts against the client's failure bucket
+ * right away, so a burst of parallel guesses cannot all pass the pre-check
+ * while scrypt runs. Throws 429 when the client is over its limit. Call the
+ * returned `release` when the password was correct: only failures stay counted.
+ */
+export function reserveJoinAttempt(ip: string | undefined, roomId: string, now = Date.now()): () => void {
+  const key = `${guessClientKey(ip)}|${roomId}`;
+
+  assertClientUnderLimit(limiters.joinPerIpRoom, key, 'join_blocked', now, roomId);
+  limiters.joinPerIpRoom.hit(key, now);
+
+  return () => limiters.joinPerIpRoom.undo(key, now);
+}
+
+/**
+ * Count a failed join (with a reservation from reserveJoinAttempt) against the
+ * shared room bucket. Throws 429 when the room is over its failure limit;
+ * otherwise returns and the caller answers 401.
+ */
+export function recordJoinRoomFailure(roomId: string, now = Date.now()) {
+  const wait = limiters.joinPerRoom.consume(roomId, now);
+
+  if (wait > 0) {
+    logWarn('join_blocked', { room: roomId });
     throw rateLimitedError(wait);
   }
 }

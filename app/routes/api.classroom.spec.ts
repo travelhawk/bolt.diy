@@ -532,7 +532,7 @@ describe('classroom API', () => {
 
       // Other addresses with the correct password still get in.
       expect((await joinAs(new Client('203.0.113.67'), room, 'Ben', room.password)).status).toBe(200);
-    });
+    }, 30_000);
 
     it('leaves the room', async () => {
       const admin = await adminClient();

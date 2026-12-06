@@ -36,6 +36,13 @@ describe('classroom config', () => {
       1,
     );
 
+    vi.stubEnv('MONTHLY_BUDGET_USD', '1.000');
+    expect(getClassroomConfig().monthlyBudgetUsd).toBe(0);
+    vi.stubEnv('MONTHLY_BUDGET_USD', '1000');
+    expect(getClassroomConfig().monthlyBudgetUsd).toBe(1000);
+    vi.stubEnv('MONTHLY_BUDGET_USD', '7.5');
+    expect(getClassroomConfig().monthlyBudgetUsd).toBe(7.5);
+
     vi.stubEnv('MONTHLY_BUDGET_USD', '');
     expect(getClassroomConfig().monthlyBudgetUsd).toBe(50);
   });
