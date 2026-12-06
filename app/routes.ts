@@ -52,6 +52,13 @@ export default [
   { file: 'routes/api.vercel-user.ts', path: '/api/vercel-user' },
   { file: 'routes/api.web-search.ts', path: '/api/web-search' },
 
+  // Code-Raum (classroom) admin pages
+  { file: 'routes/classroom.admin.login.tsx', path: '/admin/login' },
+  { file: 'routes/classroom.admin.tsx', path: '/admin' },
+  { file: 'routes/classroom.admin.rooms.new.tsx', path: '/admin/rooms/new' },
+  { file: 'routes/classroom.admin.rooms.$id.tsx', path: '/admin/rooms/:id' },
+  { file: 'routes/classroom.admin.rooms.$id.beamer.tsx', path: '/admin/rooms/:id/beamer' },
+
   // Code-Raum (classroom) APIs
   { file: 'routes/api.classroom.join.ts', path: '/api/classroom/join' },
   { file: 'routes/api.classroom.leave.ts', path: '/api/classroom/leave' },
