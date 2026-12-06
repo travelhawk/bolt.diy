@@ -3,10 +3,10 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { LoadingOverlay } from '~/components/ui/LoadingOverlay';
 import { db } from '~/lib/persistence';
+import { filesToSnapshotFileMap } from '~/lib/persistence/chat-snapshot';
 import { createChatFromMessages, getMessagesByUrlIdRaw, setSnapshot } from '~/lib/persistence/db';
 import { createMessage } from '~/lib/persistence/messageMigration';
-import type { FileMap } from '~/lib/stores/files';
-import { STARTER_TEMPLATES, WORK_DIR } from '~/utils/constants';
+import { STARTER_TEMPLATES } from '~/utils/constants';
 import { getTemplates } from '~/utils/selectStarterTemplate';
 
 export function StarterTemplateImport() {
@@ -77,19 +77,7 @@ export function StarterTemplateImport() {
          * the WebContainer, even if the parser's initial file events race its
          * lifecycle.
          */
-        const snapshotFiles: FileMap = {};
-
-        for (const file of result.files) {
-          const filePath = `${WORK_DIR}/${file.path}`;
-          const pathParts = filePath.split('/');
-
-          for (let index = 2; index < pathParts.length - 1; index++) {
-            const folderPath = pathParts.slice(0, index + 1).join('/');
-            snapshotFiles[folderPath] = { type: 'folder' };
-          }
-
-          snapshotFiles[filePath] = { type: 'file', content: file.content, isBinary: false };
-        }
+        const snapshotFiles = filesToSnapshotFileMap(result.files);
 
         await setSnapshot(db, chat.id, {
           chatIndex: assistantMessage.id!,

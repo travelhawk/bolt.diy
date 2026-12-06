@@ -117,8 +117,6 @@ export const de: Record<string, string> = {
   'This model is not available in your room. Please choose another model.':
     'Dieses Modell ist in deinem Raum nicht freigegeben. Bitte wähl ein anderes Modell.',
   'AI not available': 'KI nicht erreichbar',
-  'The AI is not reachable right now. Please try again in a moment.':
-    'Die KI ist gerade nicht erreichbar. Bitte versuch es gleich noch einmal.',
   'Request failed': 'Anfrage fehlgeschlagen',
   'Could not improve the prompt. Please try again.':
     'Der Prompt konnte nicht verbessert werden. Bitte versuch es noch einmal.',
@@ -134,4 +132,63 @@ export const de: Record<string, string> = {
   'Build web apps with AI': 'Baue Web-Apps mit KI',
   'Start a new app or import an existing project and ask Bolt for help.':
     'Starte eine neue App oder importiere ein Projekt und lass dir von der KI helfen.',
+  // Classroom: share, remix and shared view
+  Share: 'Teilen',
+  'Share project': 'Projekt teilen',
+  'Share publicly': 'Öffentlich teilen',
+  'Sharing…': 'Wird geteilt…',
+  'Visible to anyone with the link.': 'Wird öffentlich per Link sichtbar.',
+  'Code and preview become public. Do not share passwords or personal data.':
+    'Code und Vorschau sind dann öffentlich. Teile keine Passwörter oder persönlichen Daten.',
+  'Your link is ready. Later changes need a new share.':
+    'Dein Link ist fertig. Für spätere Änderungen teilst du einfach neu.',
+  'Wait until the AI is done, then share.': 'Warte, bis die KI fertig ist, dann teile.',
+  'The project is too large to share. Remove large files and try again.':
+    'Das Projekt ist zu groß zum Teilen. Entferne große Dateien und versuch es noch einmal.',
+  'Please join the room again to share.': 'Bitte tritt dem Raum neu bei, um zu teilen.',
+  'Sharing did not work. Please try again.': 'Teilen hat nicht geklappt. Bitte versuch es noch einmal.',
+  'No connection to the server. Check your internet and try again.':
+    'Keine Verbindung zum Server. Prüf dein Internet und versuch es noch einmal.',
+  Title: 'Titel',
+  Cancel: 'Abbrechen',
+  Copy: 'Kopieren',
+  Copied: 'Kopiert',
+  Open: 'Öffnen',
+  Done: 'Fertig',
+  Close: 'Schließen',
+  'Try again': 'Erneut versuchen',
+  'Loading project…': 'Projekt wird geladen…',
+  'The project could not be loaded.': 'Das Projekt konnte nicht geladen werden.',
+  'The project could not be loaded. Please reload the page.':
+    'Das Projekt konnte nicht geladen werden. Bitte lade die Seite neu.',
+  'The link is wrong or the project was deleted. Ask for a new link.':
+    'Der Link ist falsch oder das Projekt wurde gelöscht. Frag nach einem neuen Link.',
+  'To the start page': 'Zur Startseite',
+  Home: 'Startseite',
+  View: 'Ansicht',
+  Preview: 'Vorschau',
+  'by {name} · {time}': 'von {name} · {time}',
+  'Join to remix': 'Beitreten, um zu remixen',
+  'Remix of {title}': 'Remix von {title}',
+  'Remix of "{title}"': 'Remix von „{title}“',
+  'Copied the project "{title}" by {author}. You can now change it.':
+    'Projekt „{title}“ von {author} übernommen. Du kannst es jetzt ändern.',
+  'Copied the project "{title}". You can now change it.': 'Projekt „{title}“ übernommen. Du kannst es jetzt ändern.',
+  'The copy was created but could not be opened. Please try again.':
+    'Die Kopie wurde erstellt, ließ sich aber nicht öffnen. Bitte versuch es noch einmal.',
+  'Remix did not work. Please try again.': 'Remix hat nicht geklappt. Bitte versuch es noch einmal.',
+  'Your browser does not allow saving projects. Turn off private mode and try again.':
+    'Dein Browser erlaubt kein Speichern von Projekten. Schalte den privaten Modus aus und versuch es noch einmal.',
+  'The ZIP file could not be created. Please try again.':
+    'Die ZIP-Datei konnte nicht erstellt werden. Bitte versuch es noch einmal.',
+  'Starting the preview…': 'Vorschau wird gestartet…',
+  'Installing packages…': 'Pakete werden installiert…',
+  'This can take a minute.': 'Das kann eine Minute dauern.',
+  'Starting the app…': 'App wird gestartet…',
+  'This project has no start command. Look at the code.':
+    'Dieses Projekt hat keinen Startbefehl. Schau dir den Code an.',
+  'The preview could not start. Reload the page to try again.':
+    'Die Vorschau konnte nicht starten. Lade die Seite neu, um es noch einmal zu versuchen.',
+  'The preview does not run in this browser. Use a current Chrome or Edge.':
+    'Die Vorschau läuft in diesem Browser nicht. Nutze ein aktuelles Chrome oder Edge.',
 };

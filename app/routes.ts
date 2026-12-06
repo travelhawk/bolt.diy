@@ -55,6 +55,8 @@ export default [
   // Code-Raum (classroom) participant pages
   { file: 'routes/classroom.join.tsx', path: '/r/:slug' },
   { file: 'routes/classroom.start.tsx', path: '/start' },
+  // Code-Raum (classroom) pages
+  { file: 'routes/classroom.share.tsx', path: '/s/:id' },
 
   // Code-Raum (classroom) APIs
   { file: 'routes/api.classroom.join.ts', path: '/api/classroom/join' },

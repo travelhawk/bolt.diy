@@ -165,3 +165,44 @@ export function buildSnapshotTree(entries: Array<[string, FileMap[string]]>, wor
 
   return { tree, restoredFiles };
 }
+
+export interface RelativeSnapshotFile {
+  path: string;
+  content: string;
+  isBinary?: boolean;
+}
+
+/**
+ * Turn project files with relative paths (a starter template, a shared
+ * project) into a snapshot `FileMap` under `WORK_DIR`, including the folder
+ * entries the file tree expects. Paths with `..` segments are skipped.
+ */
+export function filesToSnapshotFileMap(
+  files: RelativeSnapshotFile[] | Record<string, { content: string; isBinary?: boolean }>,
+): FileMap {
+  const list: RelativeSnapshotFile[] = Array.isArray(files)
+    ? files
+    : Object.entries(files).map(([path, file]) => ({ path, ...file }));
+
+  const fileMap: FileMap = {};
+
+  for (const file of list) {
+    const segments = file.path.split('/').filter((segment) => segment && segment !== '.');
+
+    if (segments.length === 0 || segments.includes('..')) {
+      continue;
+    }
+
+    for (let index = 1; index < segments.length; index++) {
+      fileMap[`${WORK_DIR}/${segments.slice(0, index).join('/')}`] = { type: 'folder' };
+    }
+
+    fileMap[`${WORK_DIR}/${segments.join('/')}`] = {
+      type: 'file',
+      content: file.content,
+      isBinary: file.isBinary === true,
+    };
+  }
+
+  return fileMap;
+}

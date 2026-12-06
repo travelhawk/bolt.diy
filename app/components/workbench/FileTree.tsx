@@ -1,6 +1,16 @@
 import * as ContextMenu from '@radix-ui/react-context-menu';
 import { diffLines, type Change } from 'diff';
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { toast } from 'react-toastify';
 import { buildFileList, getVisibleFileNodes, type FileNode, type FolderNode } from './file-tree-model';
 import type { FileMap } from '~/lib/stores/files';
@@ -15,6 +25,9 @@ const logger = createScopedLogger('FileTree');
 const NODE_PADDING_LEFT = 8;
 const DEFAULT_HIDDEN_FILES = [/\/node_modules\//, /\/\.next/, /\/\.astro/];
 
+/** Read-only trees skip the context menu (create, delete, upload, lock). */
+const ReadOnlyTreeContext = createContext(false);
+
 interface Props {
   files?: FileMap;
   selectedFile?: string;
@@ -27,6 +40,7 @@ interface Props {
   unsavedFiles?: Set<string>;
   fileHistory?: Record<string, FileHistory>;
   className?: string;
+  readOnly?: boolean;
 }
 
 interface InlineInputProps {
@@ -50,6 +64,7 @@ export const FileTree = memo(
     className,
     unsavedFiles,
     fileHistory = {},
+    readOnly = false,
   }: Props) => {
     renderLogger.trace('FileTree');
 
@@ -118,7 +133,7 @@ export const FileTree = memo(
       }
     };
 
-    return (
+    const tree = (
       <div className={classNames('text-sm', className, 'overflow-y-auto modern-scrollbar')}>
         {filteredFileList.map((fileOrFolder) => {
           switch (fileOrFolder.kind) {
@@ -168,6 +183,8 @@ export const FileTree = memo(
         })}
       </div>
     );
+
+    return <ReadOnlyTreeContext.Provider value={readOnly}>{tree}</ReadOnlyTreeContext.Provider>;
   },
 );
 
@@ -260,6 +277,7 @@ function FileContextMenu({
   fullPath,
   children,
 }: FolderContextMenuProps & { fullPath: string }) {
+  const readOnly = useContext(ReadOnlyTreeContext);
   const [isCreatingFile, setIsCreatingFile] = useState(false);
   const [isCreatingFolder, setIsCreatingFolder] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -457,6 +475,10 @@ function FileContextMenu({
       logger.error(error);
     }
   };
+
+  if (readOnly) {
+    return <>{children}</>;
+  }
 
   return (
     <>

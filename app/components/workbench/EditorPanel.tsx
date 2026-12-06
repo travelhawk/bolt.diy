@@ -36,6 +36,9 @@ interface EditorPanelProps {
   onFileSelect?: (value?: string) => void;
   onFileSave?: OnEditorSave;
   onFileReset?: () => void;
+
+  /** View only: no editing, no locks tab, no file context menu. */
+  readOnly?: boolean;
 }
 
 const editorSettings: EditorSettings = { tabSize: 2 };
@@ -53,6 +56,7 @@ export const EditorPanel = memo(
     onEditorScroll,
     onFileSave,
     onFileReset,
+    readOnly = false,
   }: EditorPanelProps) => {
     renderLogger.trace('EditorPanel');
 
@@ -99,14 +103,16 @@ export const EditorPanel = memo(
                     >
                       Search
                     </Tabs.Trigger>
-                    <Tabs.Trigger
-                      value="locks"
-                      className={classNames(
-                        'h-full bg-transparent hover:bg-bolt-elements-background-depth-3 py-0.5 px-2 rounded-lg text-sm font-medium text-bolt-elements-textTertiary hover:text-bolt-elements-textPrimary data-[state=active]:text-bolt-elements-textPrimary',
-                      )}
-                    >
-                      Locks
-                    </Tabs.Trigger>
+                    {!readOnly && (
+                      <Tabs.Trigger
+                        value="locks"
+                        className={classNames(
+                          'h-full bg-transparent hover:bg-bolt-elements-background-depth-3 py-0.5 px-2 rounded-lg text-sm font-medium text-bolt-elements-textTertiary hover:text-bolt-elements-textPrimary data-[state=active]:text-bolt-elements-textPrimary',
+                        )}
+                      >
+                        Locks
+                      </Tabs.Trigger>
+                    )}
                   </Tabs.List>
                 </div>
               </PanelHeader>
@@ -121,6 +127,7 @@ export const EditorPanel = memo(
                   rootFolder={WORK_DIR}
                   selectedFile={selectedFile}
                   onFileSelect={onFileSelect}
+                  readOnly={readOnly}
                 />
               </Tabs.Content>
 
@@ -128,9 +135,11 @@ export const EditorPanel = memo(
                 <Search />
               </Tabs.Content>
 
-              <Tabs.Content value="locks" className="flex-grow overflow-auto focus-visible:outline-none">
-                <LockManager />
-              </Tabs.Content>
+              {!readOnly && (
+                <Tabs.Content value="locks" className="flex-grow overflow-auto focus-visible:outline-none">
+                  <LockManager />
+                </Tabs.Content>
+              )}
             </Tabs.Root>
           </div>
         </Panel>
@@ -141,7 +150,7 @@ export const EditorPanel = memo(
             {activeFileSegments?.length && (
               <div className="flex items-center flex-1 text-sm">
                 <FileBreadcrumb pathSegments={activeFileSegments} files={files} onFileSelect={onFileSelect} />
-                {activeFileUnsaved && (
+                {activeFileUnsaved && !readOnly && (
                   <div className="flex gap-1 ml-auto -mr-1.5">
                     <PanelHeaderButton onClick={onFileSave}>
                       <div className="i-ph:floppy-disk-duotone" />
@@ -159,7 +168,7 @@ export const EditorPanel = memo(
           <div className="h-full flex-1 overflow-hidden modern-scrollbar">
             <CodeMirrorEditor
               theme={theme}
-              editable={!isStreaming && editorDocument !== undefined}
+              editable={!readOnly && !isStreaming && editorDocument !== undefined}
               settings={editorSettings}
               doc={editorDocument}
               autoFocusOnDocumentChange={!isMobile()}
