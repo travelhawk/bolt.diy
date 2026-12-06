@@ -62,3 +62,6 @@ playwright-report
 test-results
 test-results.json
 test-results-summary.txt
+
+# Code-Raum data (SQLite, secret.key)
+/data/
