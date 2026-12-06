@@ -9,6 +9,7 @@ import {
   ScrollRestoration,
   type LinksFunction,
   type LoaderFunctionArgs,
+  type ShouldRevalidateFunction,
 } from 'react-router';
 import { cssTransition, ToastContainer } from 'react-toastify';
 
@@ -58,6 +59,14 @@ export const middleware = [classroomApiGate];
 // Code-Raum: locale + classroom session for every page (logic in app/lib/.server/classroom/me.ts).
 export const loader = ({ request, context }: LoaderFunctionArgs) =>
   getRootLoaderData(request, context?.cloudflare?.env);
+
+/*
+ * Code-Raum: load root data with the document only. Client navigation (e.g.
+ * between chats) stays independent of the server, as upstream; the session is
+ * refreshed through /api/classroom/me.
+ */
+export const shouldRevalidate: ShouldRevalidateFunction = ({ formMethod, defaultShouldRevalidate }) =>
+  formMethod ? defaultShouldRevalidate : false;
 
 const inlineThemeCode = stripIndents`
   setTutorialKitTheme();

@@ -1,4 +1,4 @@
-import type { LoaderFunctionArgs, MetaFunction } from 'react-router';
+import type { LoaderFunctionArgs, MetaFunction, ShouldRevalidateFunction } from 'react-router';
 import { ClientOnly } from 'remix-utils/client-only';
 import { BaseChat } from '~/components/chat/BaseChat';
 import { Chat } from '~/components/chat/Chat.client';
@@ -27,6 +27,10 @@ export const meta: MetaFunction = ({ matches }) => {
 // Code-Raum: without a room session the editor redirects to /start (classroom mode only).
 export const loader = ({ request, context }: LoaderFunctionArgs) =>
   requireEditorSession(request, context?.cloudflare?.env);
+
+// The gate runs with the document request; switching chats needs no server round trip.
+export const shouldRevalidate: ShouldRevalidateFunction = ({ formMethod, defaultShouldRevalidate }) =>
+  formMethod ? defaultShouldRevalidate : false;
 
 /**
  * Landing page component for Bolt
