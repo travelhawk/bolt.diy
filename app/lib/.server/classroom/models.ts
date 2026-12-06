@@ -13,7 +13,18 @@ import { t } from '~/lib/i18n/t';
 
 export const MODEL_CACHE_MS = 60 * 60 * 1000;
 
+export const MODEL_LIST_TIMEOUT_MS = 15_000;
+
 let cache: { key: string; at: number; models: BackendModel[] } | undefined;
+
+/** fetch that gives up after `ms`, so a hanging backend ends in the German 503 instead of a stuck request. */
+export function fetchWithTimeout(ms: number, base: typeof fetch = fetch): typeof fetch {
+  return (input, init) => {
+    const timeout = AbortSignal.timeout(ms);
+
+    return base(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout });
+  };
+}
 
 function perMTok(value: unknown): number {
   const number = Number(value);
@@ -24,6 +35,7 @@ async function fetchGatewayModels(config: ClassroomConfig): Promise<BackendModel
   const gateway = createGateway({
     apiKey: config.aiGatewayApiKey,
     ...(config.aiGatewayBaseUrl ? { baseURL: config.aiGatewayBaseUrl } : {}),
+    fetch: fetchWithTimeout(MODEL_LIST_TIMEOUT_MS),
   });
 
   const { models } = await gateway.getAvailableModels();
@@ -41,7 +53,7 @@ async function fetchGatewayModels(config: ClassroomConfig): Promise<BackendModel
 async function fetchOpenRouterModels(config: ClassroomConfig): Promise<BackendModel[]> {
   const response = await fetch(`${config.openRouterBaseUrl}/models`, {
     headers: config.openRouterApiKey ? { Authorization: `Bearer ${config.openRouterApiKey}` } : {},
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(MODEL_LIST_TIMEOUT_MS),
   });
 
   if (!response.ok) {
@@ -70,7 +82,9 @@ async function fetchOllamaModels(config: ClassroomConfig): Promise<BackendModel[
     throw new Error('OLLAMA_API_BASE_URL is not set');
   }
 
-  const response = await fetch(`${config.ollamaBaseUrl}/api/tags`, { signal: AbortSignal.timeout(15_000) });
+  const response = await fetch(`${config.ollamaBaseUrl}/api/tags`, {
+    signal: AbortSignal.timeout(MODEL_LIST_TIMEOUT_MS),
+  });
 
   if (!response.ok) {
     throw new Error(`Ollama model list failed with status ${response.status}`);
