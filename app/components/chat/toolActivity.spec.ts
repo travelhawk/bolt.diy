@@ -42,6 +42,28 @@ describe('tool activity status', () => {
     expect(getToolDisplayState(part)).toBe('output-error');
     expect(getToolDisplayError(part)).toBe('Registry unavailable.');
   });
+
+  it('shows unmet completion criteria per problem, translated for the German UI', () => {
+    const part = {
+      type: 'tool-agent_complete',
+      state: 'output-available',
+      output: {
+        isError: true,
+        completed: false,
+        problems: ['Confirm a running preview.', 'Report planned criterion c2 by its exact ID.'],
+        error: 'Confirm a running preview. Report planned criterion c2 by its exact ID.',
+      },
+    };
+    expect(getToolDisplayError(part)).toBe('Confirm a running preview. Report planned criterion c2 by its exact ID.');
+
+    setLocale('de');
+
+    try {
+      expect(getToolDisplayError(part)).toBe('Laufende Vorschau noch bestätigen. Geplantes Ziel c2 noch melden.');
+    } finally {
+      setLocale('en');
+    }
+  });
 });
 
 describe('tool result continuation', () => {

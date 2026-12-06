@@ -52,6 +52,11 @@ export function getToolDisplayError(part: unknown): string | undefined {
   const output = getToolOutput(part);
 
   if (output && typeof output === 'object') {
+    // agent_complete: the joined `error` is model-facing English; show each problem translated.
+    if ('problems' in output && Array.isArray(output.problems) && output.problems.length > 0) {
+      return output.problems.map((problem) => translateCompletionProblem(String(problem))).join(' ');
+    }
+
     if ('reason' in output && typeof output.reason === 'string') {
       return t(output.reason);
     }
@@ -70,4 +75,20 @@ export function getToolDisplayError(part: unknown): string | undefined {
   }
 
   return typeof output === 'string' ? t(output) : t('Tool execution failed.');
+}
+
+function translateCompletionProblem(problem: string): string {
+  const planned = /^Report planned criterion (.+) by its exact ID\.$/.exec(problem);
+
+  if (planned) {
+    return t('Report planned criterion {id} by its exact ID.', { id: planned[1] });
+  }
+
+  const unknown = /^Criterion (.+) is not in the recorded plan\.$/.exec(problem);
+
+  if (unknown) {
+    return t('Criterion {id} is not in the recorded plan.', { id: unknown[1] });
+  }
+
+  return t(problem);
 }

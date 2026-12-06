@@ -111,7 +111,9 @@ Vorschläge für Budgets: 1 bis 3 $ pro Person für einen Abend, das Raumbudget 
 | `deepseek/deepseek-v4.1-flash` | läuft, günstig | 0,30 $ / 1,20 $ |
 | `google/gemini-2.5-flash-lite` | **nicht geeignet** | – |
 
-Gemini 2.5 Flash Lite lehnt die Werkzeug-Beschreibungen von bolt.diy ab ("schema … too many states"). Teilnehmende sehen dann "Modell passt nicht". Prüfe neue Modelle vor einem Termin mit einem kurzen Test-Raum. Eine erste Anfrage kostet je nach Modell etwa 0,001 bis 0,005 $.
+Gemini 2.5 Flash Lite lehnt die Werkzeug-Beschreibungen von bolt.diy ab ("schema … too many states"). Teilnehmende sehen dann "Modell passt nicht". Prüfe neue Modelle vor einem Termin mit einem kurzen Test-Raum. Eine einzelne Chat-Anfrage kostet je nach Modell etwa 0,001 bis 0,005 $.
+
+Im Modus "Agent" arbeitet die KI in vielen Schritten: Dateien lesen, ändern, Vorschau und Tests prüfen. Jeder Schritt ist eine eigene Anfrage. Im Test brauchte eine einfache Seite mit `openai/gpt-5-mini` 33 Anfragen und kostete etwa 0,14 $. Plane deshalb mindestens 1 $ pro Person ein.
 
 ## 6. Update
 
