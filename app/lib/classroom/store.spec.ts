@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { classroomStore, initClassroomFromLoader, isParticipantStore, refreshClassroom } from './store';
+import {
+  classroomStore,
+  initClassroomFromLoader,
+  isParticipantStore,
+  leaveEditorIfSessionEnded,
+  refreshClassroom,
+} from './store';
 import type { ClassroomMe } from './types';
 
 const participant: ClassroomMe = {
@@ -49,5 +55,25 @@ describe('classroom store', () => {
 
     fetchMock.mockResolvedValueOnce(new Response('', { status: 404 }));
     expect(await refreshClassroom()).toBeNull();
+  });
+});
+
+describe('session end in the editor', () => {
+  const at = (pathname: string) => ({ pathname, assign: vi.fn() });
+
+  it('goes to /start instead of falling back to the provider UI', () => {
+    const editor = at('/chat/12');
+    expect(leaveEditorIfSessionEnded(participant, { mode: 'anonymous' }, editor)).toBe(true);
+    expect(editor.assign).toHaveBeenCalledWith('/start');
+
+    expect(leaveEditorIfSessionEnded(participant, { mode: 'anonymous' }, at('/'))).toBe(true);
+  });
+
+  it('stays on non-editor pages and when the session is still a participant', () => {
+    const share = at('/s/abc');
+    expect(leaveEditorIfSessionEnded(participant, { mode: 'anonymous' }, share)).toBe(false);
+    expect(share.assign).not.toHaveBeenCalled();
+    expect(leaveEditorIfSessionEnded(participant, participant, at('/'))).toBe(false);
+    expect(leaveEditorIfSessionEnded({ mode: 'anonymous' }, { mode: 'anonymous' }, at('/'))).toBe(false);
   });
 });

@@ -260,8 +260,8 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
         fetch(`/api/models?providers=${encodeURIComponent(activeProviderNames)}`)
           .then((response) => response.json())
           .then((data) => {
-            const typedData = data as { modelList: ModelInfo[] };
-            setModelList(typedData.modelList);
+            const typedData = data as { modelList?: ModelInfo[] };
+            setModelList(Array.isArray(typedData.modelList) ? typedData.modelList : []);
           })
           .catch((error) => {
             console.error('Error fetching model list:', error);

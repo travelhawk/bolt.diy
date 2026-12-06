@@ -37,6 +37,33 @@ export function initClassroomFromLoader(data: { classroom?: ClassroomMe | null }
 
 let inflight: Promise<ClassroomMe | null> | undefined;
 
+const EDITOR_PATH = /^\/(?:$|chat\/|git(?:$|\/)|starter(?:$|\/))/;
+
+/**
+ * The participant session ended while the editor is open (room deleted or
+ * closed and purged, "Leave" in another tab). The editor must never fall back
+ * to plain bolt.diy with provider and key settings, so it goes to /start.
+ * Returns true when it navigated away.
+ */
+export function leaveEditorIfSessionEnded(
+  previous: ClassroomMe | null,
+  next: ClassroomMe,
+  location: Pick<Location, 'pathname' | 'assign'> | undefined = globalThis.window?.location,
+): boolean {
+  if (
+    !location ||
+    previous?.mode !== 'participant' ||
+    next.mode === 'participant' ||
+    !EDITOR_PATH.test(location.pathname)
+  ) {
+    return false;
+  }
+
+  location.assign('/start');
+
+  return true;
+}
+
 /** Reload the session (room, participant, budget) from the server. Keeps the old value on failure. */
 export function refreshClassroom(): Promise<ClassroomMe | null> {
   if (inflight) {
@@ -57,6 +84,11 @@ export function refreshClassroom(): Promise<ClassroomMe | null> {
       }
 
       const data = (await response.json()) as ClassroomMe;
+
+      if (leaveEditorIfSessionEnded(classroomStore.get(), data)) {
+        return classroomStore.get();
+      }
+
       classroomStore.set(data);
 
       return data;
