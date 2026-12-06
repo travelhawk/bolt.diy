@@ -93,6 +93,18 @@ describe('metering middleware', () => {
     expect(getModelPricing).not.toHaveBeenCalled();
   });
 
+  it('estimates from token prices when the gateway reports 0 for a call that used tokens', async () => {
+    getModelPricing.mockResolvedValue({ inputPerMTok: 0.3, outputPerMTok: 1.2 });
+
+    const meter = target();
+    await runStream(
+      streamingModel(textParts('Hallo', { usage: usage(10_000, 1_000), providerMetadata: { gateway: { cost: '0' } } })),
+      meter,
+    );
+
+    expect(rows()).toEqual([expect.objectContaining({ cost_source: 'estimate', cost_usd: expect.closeTo(0.0042, 8) })]);
+  });
+
   it('records the cost reported by OpenRouter usage accounting', async () => {
     const meter = target({ provider: 'openrouter' });
     await runStream(

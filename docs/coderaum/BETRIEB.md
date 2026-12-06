@@ -102,6 +102,17 @@ Tipp: Teste vor dem Termin einmal selbst mit "Raum öffnen als Leitung" und eine
 
 Vorschläge für Budgets: 1 bis 3 $ pro Person für einen Abend, das Raumbudget als Personenbudget mal Personenzahl. Die tatsächlichen Kosten hängen stark vom Modell ab.
 
+**Getestete Modelle (Vercel AI Gateway, Dezember 2026):**
+
+| Modell | Eignung | Kosten pro 1 Mio. Tokens (Ein/Aus) |
+|---|---|---|
+| `openai/gpt-5-mini` | gut, Standardvorschlag | 0,25 $ / 2 $ |
+| `google/gemini-3-flash` | gut, schnell | 0,50 $ / 3 $ |
+| `deepseek/deepseek-v4.1-flash` | läuft, günstig | 0,30 $ / 1,20 $ |
+| `google/gemini-2.5-flash-lite` | **nicht geeignet** | – |
+
+Gemini 2.5 Flash Lite lehnt die Werkzeug-Beschreibungen von bolt.diy ab ("schema … too many states"). Teilnehmende sehen dann "Modell passt nicht". Prüfe neue Modelle vor einem Termin mit einem kurzen Test-Raum. Eine erste Anfrage kostet je nach Modell etwa 0,001 bis 0,005 $.
+
 ## 6. Update
 
 Vor jedem Update ein [Backup](#backup-und-restore) machen.

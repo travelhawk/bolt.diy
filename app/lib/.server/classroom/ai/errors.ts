@@ -25,6 +25,14 @@ export function modelNotAllowedError(): ClassroomError {
   );
 }
 
+export function modelRejectedError(): ClassroomError {
+  return new ClassroomError(
+    400,
+    'model_rejected',
+    t('This model cannot handle the request. Please choose another model or ask the leader.'),
+  );
+}
+
 export function contextTooLongError(): ClassroomError {
   return new ClassroomError(
     400,
@@ -97,7 +105,19 @@ export function toClassroomAiError(error: unknown): ClassroomError | undefined {
     return contextTooLongError();
   }
 
-  logWarn('ai_unavailable', { type: errorName(inner), status: statusOf(inner) ?? 'none' });
+  const status = statusOf(inner);
+
+  /*
+   * 400/422 from the backend: the model rejected the request itself (for
+   * example a tool schema it cannot serve). Retrying does not help, so point
+   * the participant to another model instead of "not reachable".
+   */
+  if (status === 400 || status === 422) {
+    logWarn('ai_model_rejected', { type: errorName(inner), status });
+    return modelRejectedError();
+  }
+
+  logWarn('ai_unavailable', { type: errorName(inner), status: status ?? 'none' });
 
   return aiUnavailableError();
 }

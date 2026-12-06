@@ -33,6 +33,8 @@ describe('i18n', () => {
   it('formats USD and dates in de-DE', () => {
     expect(formatUsd(1.5, 'de').replace(/\s/g, ' ')).toBe('1,50 $');
     expect(formatUsd(Number.NaN, 'de').replace(/\s/g, ' ')).toBe('0,00 $');
+    expect(formatUsd(0.000455, 'de').replace(/\s/g, ' ')).toBe('0,0005 $');
+    expect(formatUsd(0, 'de').replace(/\s/g, ' ')).toBe('0,00 $');
     expect(formatDateTime(Date.UTC(2026, 11, 6, 13, 30), 'de', 'UTC')).toBe('06.12.2026, 13:30');
   });
 

@@ -3,6 +3,11 @@
  * Missing keys fall back to English. Keep entries grouped by area.
  */
 export const deClassroom: Record<string, string> = {
+  // Classroom: model rejected the request (e.g. tool schema too complex)
+  'This model cannot handle the request. Please choose another model or ask the leader.':
+    'Dieses Modell kann die Anfrage nicht verarbeiten. Bitte wähl ein anderes Modell oder frag die Leitung.',
+  'Model cannot handle this': 'Modell passt nicht',
+
   // Classroom: server errors and validation
   'Wrong password. Please check it and try again.': 'Passwort falsch. Bitte prüf es und versuch es noch einmal.',
   'Wrong admin password. Please try again.': 'Admin-Passwort falsch. Bitte versuch es noch einmal.',
@@ -132,6 +137,7 @@ export const deClassroom: Record<string, string> = {
   'Build web apps with AI': 'Baue Web-Apps mit KI',
   'Start a new app or import an existing project and ask Bolt for help.':
     'Starte eine neue App oder importiere ein Projekt und lass dir von der KI helfen.',
+
   // Classroom: share, remix and shared view
   Share: 'Teilen',
   'Share project': 'Projekt teilen',
@@ -191,6 +197,7 @@ export const deClassroom: Record<string, string> = {
     'Die Vorschau konnte nicht starten. Lade die Seite neu, um es noch einmal zu versuchen.',
   'The preview does not run in this browser. Use a current Chrome or Edge.':
     'Die Vorschau läuft in diesem Browser nicht. Nutze ein aktuelles Chrome oder Edge.',
+
   // Classroom: admin UI
   'Code-Raum admin': 'Code-Raum Admin',
   'Admin sign-in · Code-Raum': 'Admin-Anmeldung · Code-Raum',

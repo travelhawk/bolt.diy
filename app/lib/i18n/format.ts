@@ -9,11 +9,14 @@ const BCP47: Record<Locale, string> = {
 export function formatUsd(amount: number, locale: Locale = getLocale()): string {
   const value = Number.isFinite(amount) ? amount : 0;
 
+  // Amounts below one cent (typical for single AI requests) keep up to 4 decimals instead of showing 0,00 $.
+  const tiny = value !== 0 && Math.abs(value) < 0.01;
+
   return new Intl.NumberFormat(BCP47[locale], {
     style: 'currency',
     currency: 'USD',
     minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    maximumFractionDigits: tiny ? 4 : 2,
   }).format(value);
 }
 

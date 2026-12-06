@@ -2,6 +2,9 @@
  * German translations for upstream bolt.diy UI (chat area). Key = exact English source text.
  */
 export const deChat: Record<string, string> = {
+  'Bolt is initializing your project with the required files using the {template} template.':
+    'Das Projekt wird mit der Vorlage {template} und den nötigen Dateien angelegt.',
+
   // Intro, composer and modes
   'Couldn’t load the transcript.': 'Der Chatverlauf konnte nicht geladen werden.',
   'Loading transcript…': 'Chatverlauf wird geladen…',

@@ -153,7 +153,14 @@ async function record(
     } else {
       const reported = reportedCost(entry.metadata);
 
-      if (reported) {
+      /*
+       * A reported cost of 0 for a call that used tokens is not trusted (seen
+       * with some gateway routes): fall back to the conservative token-price
+       * estimate so budgets still run down (FR-09, NFR-03).
+       */
+      const usedTokens = inputTokens + outputTokens > 0;
+
+      if (reported && (reported.cost > 0 || !usedTokens)) {
         costUsd = reported.cost;
         costSource = reported.source;
       } else {

@@ -277,6 +277,14 @@ export function mapClassroomError(info: ErrorInfo): LlmErrorAlertType {
     return alert('rate_limit', t('Too many requests'), t('Too many requests. Please wait a moment and try again.'));
   }
 
+  if (code === 'model_rejected') {
+    return alert(
+      'unknown',
+      t('Model cannot handle this'),
+      t('This model cannot handle the request. Please choose another model or ask the leader.'),
+    );
+  }
+
   if (code === 'model_not_allowed') {
     return alert(
       'unknown',
