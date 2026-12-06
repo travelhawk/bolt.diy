@@ -1,21 +1,23 @@
-import Cookies from 'js-cookie';
 import { atom, computed } from 'nanostores';
+import { removeSecureCookie, setSecureCookie } from '~/lib/api/secure-cookies';
 import { gitHubApiService } from '~/lib/services/githubApiService';
 import { logStore } from '~/lib/stores/logs';
-import type { GitHubConnection } from '~/types/GitHub';
+import type { GitHubConnectionState } from '~/types/GitHub';
 import { calculateStatsSummary } from '~/utils/githubStats';
 
 // Auto-connect using environment variable
 const envToken = import.meta.env?.VITE_GITHUB_ACCESS_TOKEN;
 const envTokenType = import.meta.env?.VITE_GITHUB_TOKEN_TYPE;
 
-const githubConnectionAtom = atom<GitHubConnection>({
+const githubConnectionAtom = atom<GitHubConnectionState>({
   user: null,
   token: envToken || '',
-  tokenType:
-    envTokenType === 'classic' || envTokenType === 'fine-grained'
-      ? (envTokenType as 'classic' | 'fine-grained')
-      : 'classic',
+  metadata: {
+    tokenType:
+      envTokenType === 'classic' || envTokenType === 'fine-grained'
+        ? (envTokenType as 'classic' | 'fine-grained')
+        : 'classic',
+  },
 });
 
 // Initialize connection from localStorage on startup
@@ -26,9 +28,20 @@ function initializeConnection() {
     if (savedConnection) {
       const parsed = JSON.parse(savedConnection);
 
-      // Ensure tokenType is set
-      if (!parsed.tokenType) {
-        parsed.tokenType = 'classic';
+      // Migrate old format: move tokenType to metadata
+      if (parsed.tokenType && !parsed.metadata) {
+        parsed.metadata = {
+          tokenType: parsed.tokenType,
+        };
+        delete parsed.tokenType;
+      }
+
+      // Ensure metadata.tokenType is set
+      if (!parsed.metadata?.tokenType) {
+        parsed.metadata = {
+          ...parsed.metadata,
+          tokenType: 'classic',
+        };
       }
 
       // Only set if we have a valid user
@@ -81,17 +94,19 @@ export const githubConnectionStore = {
       const { user, rateLimit } = await gitHubApiService.fetchUser(token, tokenType);
 
       // Create connection object
-      const connection: GitHubConnection = {
+      const connection: GitHubConnectionState = {
         user,
         token,
-        tokenType,
-        rateLimit,
+        metadata: {
+          tokenType,
+          rateLimit,
+        },
       };
 
       // Set cookies for client-side access
-      Cookies.set('githubUsername', user.login);
-      Cookies.set('githubToken', token);
-      Cookies.set('git:github.com', JSON.stringify({ username: token, password: 'x-oauth-basic' }));
+      setSecureCookie('githubUsername', user.login);
+      setSecureCookie('githubToken', token);
+      setSecureCookie('git:github.com', JSON.stringify({ username: token, password: 'x-oauth-basic' }));
 
       // Store connection details in localStorage
       localStorage.setItem('github_connection', JSON.stringify(connection));
@@ -126,16 +141,18 @@ export const githubConnectionStore = {
     githubConnectionAtom.set({
       user: null,
       token: '',
-      tokenType: 'classic',
+      metadata: {
+        tokenType: 'classic',
+      },
     });
 
     // Clear localStorage
     localStorage.removeItem('github_connection');
 
     // Clear cookies
-    Cookies.remove('githubUsername');
-    Cookies.remove('githubToken');
-    Cookies.remove('git:github.com');
+    removeSecureCookie('githubUsername');
+    removeSecureCookie('githubToken');
+    removeSecureCookie('git:github.com');
 
     // Clear API service cache
     gitHubApiService.clearCache();
@@ -161,10 +178,10 @@ export const githubConnectionStore = {
     isGitHubLoadingStats.set(true);
 
     try {
-      const stats = await gitHubApiService.fetchStats(connection.token, connection.tokenType);
+      const stats = await gitHubApiService.fetchStats(connection.token, connection.metadata?.tokenType || 'classic');
 
       // Update connection with stats
-      const updatedConnection: GitHubConnection = {
+      const updatedConnection: GitHubConnectionState = {
         ...connection,
         stats,
       };
@@ -201,9 +218,12 @@ export const githubConnectionStore = {
   updateTokenType(tokenType: 'classic' | 'fine-grained'): void {
     const connection = githubConnectionAtom.get();
 
-    const updatedConnection = {
+    const updatedConnection: GitHubConnectionState = {
       ...connection,
-      tokenType,
+      metadata: {
+        ...connection.metadata,
+        tokenType,
+      },
     };
 
     githubConnectionAtom.set(updatedConnection);

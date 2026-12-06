@@ -1,7 +1,7 @@
 import { useStore } from '@nanostores/react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { memo, useMemo, useState, useEffect, useRef } from 'react';
-import { createHighlighter, type Highlighter } from 'shiki';
+import { CodeBlock } from './CodeBlock';
 import { Markdown } from './Markdown';
 import { getToolDisplayError, getToolDisplayState } from './toolActivity';
 import { isAgentPlan, isServerAgentTool } from '~/lib/common/agentLoop';
@@ -22,19 +22,6 @@ import { getThemeMode } from '~/types/theme';
 import { classNames } from '~/utils/classNames';
 import { TOOL_EXECUTION_APPROVAL } from '~/utils/constants';
 import { cubicEasingFn } from '~/utils/easings';
-import { logger } from '~/utils/logger';
-
-const highlighterOptions = {
-  langs: ['json'],
-  themes: ['light-plus', 'dark-plus'],
-};
-
-const jsonHighlighter: Highlighter =
-  import.meta.hot?.data.jsonHighlighter ?? (await createHighlighter(highlighterOptions));
-
-if (import.meta.hot) {
-  import.meta.hot.data.jsonHighlighter = jsonHighlighter;
-}
 
 interface JsonCodeBlockProps {
   className?: string;
@@ -59,36 +46,19 @@ function JsonCodeBlock({ className, code, theme }: JsonCodeBlockProps) {
   let formattedCode = typeof code === 'string' ? code : (JSON.stringify(code ?? null, null, 2) ?? '');
 
   try {
-    if (typeof formattedCode === 'object') {
-      formattedCode = JSON.stringify(formattedCode, null, 2);
-    } else if (typeof formattedCode === 'string') {
-      // Attempt to parse and re-stringify for formatting
-      try {
-        const parsed = JSON.parse(formattedCode);
-        formattedCode = JSON.stringify(parsed, null, 2);
-      } catch {
-        // Leave as is if not JSON
-      }
-    }
-  } catch (e) {
-    // If parsing fails, keep original code
-    logger.error('Failed to parse JSON', { error: e });
+    formattedCode = JSON.stringify(JSON.parse(formattedCode), null, 2);
+  } catch {
+    // Tool output can also contain plain text.
   }
 
   return (
-    <div
+    <CodeBlock
       className={classNames('text-xs rounded-md overflow-hidden mcp-tool-invocation-code', className)}
-      dangerouslySetInnerHTML={{
-        __html: jsonHighlighter.codeToHtml(formattedCode, {
-          lang: 'json',
-          theme: getThemeMode(theme) === 'dark' ? 'dark-plus' : 'light-plus',
-        }),
-      }}
-      style={{
-        padding: '0',
-        margin: '0',
-      }}
-    ></div>
+      code={formattedCode}
+      language="json"
+      theme={getThemeMode(theme) === 'dark' ? 'dark-plus' : 'light-plus'}
+      disableCopy
+    />
   );
 }
 
@@ -508,13 +478,19 @@ function activityLabel(toolName: string, rawInput: unknown, rawOutput?: unknown,
       return output.blocked === true ? 'Task blocked' : 'Completion criteria not met';
     }
 
-    return `Failed: ${typeof input.command === 'string' ? input.command : shortPath || toolName}`;
+    const command = input.command ?? output.command;
+
+    return `Failed: ${typeof command === 'string' ? command : shortPath || toolName}`;
+  }
+
+  if (output.status === 'waiting-for-install' && typeof output.command === 'string') {
+    return `Waiting for dependencies before ${output.command}`;
   }
 
   if (
     state === 'output-available' &&
     output.changed === false &&
-    ['project_write_file', 'project_patch_file'].includes(toolName)
+    ['project_write_file', 'project_replace_lines', 'project_patch_file'].includes(toolName)
   ) {
     return `Unchanged ${shortPath || 'project file'}`;
   }
@@ -539,6 +515,7 @@ function activityLabel(toolName: string, rawInput: unknown, rawOutput?: unknown,
     case 'project_write_file':
       return `${output.created === true ? 'Created' : output.created === false ? 'Edited' : state === 'output-available' ? 'Wrote' : 'Writing'} ${shortPath || 'project file'}`;
     case 'project_patch_file':
+    case 'project_replace_lines':
       return `${state === 'output-available' ? 'Edited' : 'Editing'} ${shortPath || 'project file'}`;
     case 'project_create_directory':
       return `${state === 'output-available' ? 'Created' : 'Creating'} ${shortPath || 'project directory'}`;
@@ -646,7 +623,7 @@ function ToolActivityRow({
       ? 'i-ph:eye'
       : name === 'project_write_file' || name === 'project_create_directory'
         ? 'i-ph:file-plus'
-        : name === 'project_patch_file'
+        : name === 'project_patch_file' || name === 'project_replace_lines'
           ? 'i-ph:pen'
           : name === 'project_delete_path'
             ? 'i-ph:trash'

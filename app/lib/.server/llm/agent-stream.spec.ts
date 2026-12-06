@@ -1,5 +1,6 @@
 import { isStepCount, jsonSchema, streamText, tool, toUIMessageStream, type ToolSet, type TextStreamPart } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
+import fc from 'fast-check';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAgentStreamRecovery, withAgentStreamDeadlines, withAgentToolCallRecovery } from './agent-stream';
 import { toSafeStreamErrorMessage } from '~/lib/.server/api/errors';
@@ -32,6 +33,47 @@ const collect = async <TOOLS extends ToolSet>(
 afterEach(() => vi.useRealTimers());
 
 describe('agent provider recovery', () => {
+  it('terminates a silent stream after one retry across idle deadlines (2fde6f8)', async () => {
+    vi.useFakeTimers();
+
+    await fc.assert(
+      fc.asyncProperty(fc.integer({ min: 10, max: 250 }), async (deadline) => {
+        const model = new MockLanguageModelV4({
+          doStream: async () => ({
+            stream: new ReadableStream({
+              start(controller) {
+                controller.enqueue({ type: 'stream-start', warnings: [] });
+              },
+            }),
+          }),
+        });
+
+        const onRetry = vi.fn();
+        const recovery = createAgentStreamRecovery(onRetry);
+
+        const result = await streamText({
+          model: withAgentStreamDeadlines(model, { firstMs: deadline, idleMs: deadline, attemptMs: deadline * 3 }),
+          prompt: 'Continue.',
+          toolChoice: 'required',
+          tools: { project_list_paths: { inputSchema: jsonSchema({ type: 'object', properties: {} }) } },
+          streamRetries: 0,
+          onError: recovery.onError,
+        });
+
+        const collected = collect(result, (error) => toSafeStreamErrorMessage(recovery.getError(error)));
+        await vi.advanceTimersByTimeAsync(deadline * 2 + 1);
+
+        const chunks = await collected;
+        expect(model.doStreamCalls).toHaveLength(2);
+        expect(onRetry).toHaveBeenCalledTimes(1);
+        expect(chunks.filter((chunk) => chunk.type === 'error')).toEqual([
+          expect.objectContaining({ errorText: expect.stringContaining('provider stopped responding') }),
+        ]);
+      }),
+      { examples: [[20]], numRuns: 15 },
+    );
+  });
+
   it.each([
     '[[{"name":"project_read_file","parameters":{"path":"src/index.css"}}]]',
     '```json\n[{"name":"project_read_file","parameters":{"path":"src/index.css"}}]\n```',
@@ -113,50 +155,79 @@ describe('agent provider recovery', () => {
     expect(chunks.some((chunk) => chunk.type === 'error')).toBe(true);
   });
 
-  it('retries a text-only required-tool response and accepts the recovered real tool call once', async () => {
-    const execute = vi.fn(async () => ({ plan: 'recorded' }));
+  it.each([
+    ['native', 'stop'],
+    ['json', 'stop'],
+    ['native', 'length'],
+  ] as const)(
+    'retries a missing required tool call and executes a %s call once after %s',
+    async (format, finishReason) => {
+      const execute = vi.fn(async () => ({ plan: 'recorded' }));
 
-    let attempts = 0;
+      let attempts = 0;
 
-    const model = new MockLanguageModelV4({
-      doStream: async () => ({
-        stream: new ReadableStream({
-          start(controller) {
-            controller.enqueue({ type: 'stream-start', warnings: [] });
+      const model = new MockLanguageModelV4({
+        doStream: async (params) => ({
+          stream: new ReadableStream({
+            start(controller) {
+              controller.enqueue({ type: 'stream-start', warnings: [] });
 
-            if (attempts++ === 0) {
-              controller.enqueue({ type: 'text-start', id: 'invalid' });
-              controller.enqueue({ type: 'text-delta', id: 'invalid', delta: '[{"name":"agent_plan"}]' });
-              controller.enqueue({ type: 'text-end', id: 'invalid' });
-              finish(controller);
-            } else {
-              controller.enqueue({ type: 'tool-call', toolCallId: 'plan', toolName: 'agent_plan', input: '{}' });
-              finish(controller, true);
-            }
-          },
+              const isFirstAttempt = attempts++ === 0;
+
+              if (isFirstAttempt && finishReason === 'length') {
+                controller.enqueue({ type: 'finish', finishReason: { unified: 'length', raw: 'length' }, usage });
+                controller.close();
+              } else if (isFirstAttempt) {
+                controller.enqueue({ type: 'text-start', id: 'invalid' });
+                controller.enqueue({ type: 'text-delta', id: 'invalid', delta: '[{"name":"agent_plan"}]' });
+                controller.enqueue({ type: 'text-end', id: 'invalid' });
+                finish(controller);
+              } else if (format === 'native') {
+                controller.enqueue({ type: 'tool-call', toolCallId: 'plan', toolName: 'agent_plan', input: '{}' });
+                finish(controller, true);
+              } else {
+                expect(params.prompt[0].content).toContain('Bolt can validate and recover that call.');
+                controller.enqueue({ type: 'text-start', id: 'plan-json' });
+                controller.enqueue({
+                  type: 'text-delta',
+                  id: 'plan-json',
+                  delta: '{"name":"agent_plan","parameters":{}}',
+                });
+                controller.enqueue({ type: 'text-end', id: 'plan-json' });
+                finish(controller);
+              }
+            },
+          }),
         }),
-      }),
-    });
+      });
 
-    const onRetry = vi.fn();
-    const recovery = createAgentStreamRecovery(onRetry);
+      const onRetry = vi.fn();
+      const recovery = createAgentStreamRecovery(onRetry);
 
-    const result = await streamText({
-      model: withAgentToolCallRecovery(withAgentStreamDeadlines(model), () => onRetry('tool-call')),
-      prompt: 'Build the page.',
-      toolChoice: 'required',
-      tools: { agent_plan: tool({ inputSchema: jsonSchema({ type: 'object', properties: {} }), execute }) },
-      streamRetries: 0,
-      onError: recovery.onError,
-    });
+      const result = await streamText({
+        model: withAgentToolCallRecovery(withAgentStreamDeadlines(model), () => onRetry('tool-call')),
+        prompt: 'Build the page.',
+        toolChoice: 'required',
+        tools: { agent_plan: tool({ inputSchema: jsonSchema({ type: 'object', properties: {} }), execute }) },
+        streamRetries: 0,
+        onError: recovery.onError,
+      });
 
-    const chunks = await collect(result);
-    expect(onRetry).toHaveBeenCalledExactlyOnceWith('tool-call');
-    expect(model.doStreamCalls).toHaveLength(2);
-    expect(execute).toHaveBeenCalledOnce();
-    expect(chunks.some((chunk) => chunk.type === 'error')).toBe(false);
-    expect(chunks).toContainEqual(expect.objectContaining({ type: 'tool-output-available', toolCallId: 'plan' }));
-  });
+      const chunks = await collect(result);
+      expect(onRetry).toHaveBeenCalledExactlyOnceWith('tool-call');
+      expect(model.doStreamCalls).toHaveLength(2);
+
+      if (finishReason === 'length') {
+        expect(model.doStreamCalls[1].prompt[0].content).toContain('reached the output limit');
+        expect(model.doStreamCalls[1].prompt[0].content).toContain('Make one call with concise arguments');
+        expect(model.doStreamCalls[1].toolChoice).toEqual(model.doStreamCalls[0].toolChoice);
+      }
+
+      expect(execute).toHaveBeenCalledOnce();
+      expect(chunks.some((chunk) => chunk.type === 'error')).toBe(false);
+      expect(chunks).toContainEqual(expect.objectContaining({ type: 'tool-output-available' }));
+    },
+  );
 
   it('stops after one unsuccessful tool-call retry and never executes printed JSON', async () => {
     const execute = vi.fn();

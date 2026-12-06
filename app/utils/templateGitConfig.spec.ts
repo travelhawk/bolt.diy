@@ -1,7 +1,8 @@
+import fc from 'fast-check';
 import JSZip from 'jszip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loader } from '../routes/api.github-template';
 import { getTemplates } from './selectStarterTemplate';
+import { loader } from '~/routes/api.github-template';
 
 vi.mock('./constants', () => ({
   STARTER_TEMPLATES: [
@@ -15,6 +16,7 @@ vi.mock('./constants', () => ({
 
 const repo = 'fixture/template';
 const apiUrl = `https://api.github.com/repos/${repo}`;
+
 const projectFiles = [
   { name: 'package.json', path: 'package.json', content: '{"name":"test-starter"}' },
   { name: '.gitignore', path: '.gitignore', content: 'node_modules/' },
@@ -26,6 +28,7 @@ const metadataFiles = [
   { name: '.git', path: '.git', content: 'gitdir: /tmp/worktree' },
   { name: 'config', path: '.git/config', content: '[core]' },
 ];
+
 const fixtureFiles = [...projectFiles, ...metadataFiles];
 
 beforeEach(() => {
@@ -144,6 +147,27 @@ describe('getTemplates', () => {
         }
 
         throw new Error(`Unexpected fetch: ${url}`);
+      }),
+    );
+  });
+
+  it('keeps Git-prefixed project files while omitting .git metadata (b280127)', async () => {
+    const name = fc.stringMatching(/^[a-z][a-z0-9-]{0,23}$/);
+
+    await fc.assert(
+      fc.asyncProperty(fc.uniqueArray(name, { minLength: 1, maxLength: 8 }), async (names) => {
+        const files = names.flatMap((name) =>
+          [`.git${name}`, `.git/${name}`].map((path) => ({ name, path, content: `content for ${path}` })),
+        );
+        vi.stubGlobal(
+          'fetch',
+          vi.fn(async () => Response.json(files)),
+        );
+
+        const template = await getTemplates('test-starter');
+        const actions = Array.from(template!.assistantMessage.matchAll(/filePath="([^"]+)"/g), ([, path]) => path);
+
+        expect(actions).toEqual(names.map((name) => `.git${name}`));
       }),
     );
   });
