@@ -4,8 +4,12 @@ import { toast } from 'react-toastify';
 import { afterEach, expect, it, vi } from 'vitest';
 import { usePromptEnhancer } from './usePromptEnhancer';
 import { enhancerRequestSchema } from '~/lib/.server/api/schemas';
+import { setLocale } from '~/lib/i18n';
 
 vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }));
+
+// Upstream assertions use the English source text; Code-Raum defaults to German.
+setLocale('en');
 
 afterEach(() => {
   vi.unstubAllGlobals();

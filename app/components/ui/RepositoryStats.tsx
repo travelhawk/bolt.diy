@@ -1,5 +1,6 @@
 import React from 'react';
 import { Badge } from './Badge';
+import { useT } from '~/lib/i18n';
 import { classNames } from '~/utils/classNames';
 import { formatSize } from '~/utils/formatSize';
 
@@ -16,6 +17,7 @@ interface RepositoryStatsProps {
 }
 
 export function RepositoryStats({ stats, className, compact = false }: RepositoryStatsProps) {
+  const t = useT();
   const { totalFiles, totalSize, languages, hasPackageJson, hasDependencies } = stats;
 
   return (
@@ -30,14 +32,18 @@ export function RepositoryStats({ stats, className, compact = false }: Repositor
         {totalFiles !== undefined && (
           <div className="flex items-center gap-2 text-bolt-elements-textPrimary dark:text-bolt-elements-textPrimary-dark">
             <span className="i-ph:files text-purple-500 w-4 h-4" />
-            <span className={compact ? 'text-xs' : 'text-sm'}>Total Files: {totalFiles.toLocaleString()}</span>
+            <span className={compact ? 'text-xs' : 'text-sm'}>
+              {t('Total Files: {count}', { count: totalFiles.toLocaleString() })}
+            </span>
           </div>
         )}
 
         {totalSize !== undefined && (
           <div className="flex items-center gap-2 text-bolt-elements-textPrimary dark:text-bolt-elements-textPrimary-dark">
             <span className="i-ph:database text-purple-500 w-4 h-4" />
-            <span className={compact ? 'text-xs' : 'text-sm'}>Total Size: {formatSize(totalSize)}</span>
+            <span className={compact ? 'text-xs' : 'text-sm'}>
+              {t('Total Size: {size}', { size: formatSize(totalSize) })}
+            </span>
           </div>
         )}
       </div>
@@ -46,7 +52,7 @@ export function RepositoryStats({ stats, className, compact = false }: Repositor
         <div className={compact ? 'pt-1' : 'pt-2'}>
           <div className="flex items-center gap-2 text-bolt-elements-textPrimary dark:text-bolt-elements-textPrimary-dark mb-2">
             <span className="i-ph:code text-purple-500 w-4 h-4" />
-            <span className={compact ? 'text-xs' : 'text-sm'}>Languages:</span>
+            <span className={compact ? 'text-xs' : 'text-sm'}>{t('Languages:')}</span>
           </div>
           <div className="flex flex-wrap gap-2">
             {Object.entries(languages)
@@ -76,7 +82,7 @@ export function RepositoryStats({ stats, className, compact = false }: Repositor
             )}
             {hasDependencies && (
               <Badge variant="primary" size={compact ? 'sm' : 'md'} icon="i-ph:tree-structure w-3.5 h-3.5">
-                Dependencies
+                {t('Dependencies')}
               </Badge>
             )}
           </div>

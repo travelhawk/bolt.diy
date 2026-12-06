@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { toast } from 'react-toastify';
 import { buildFileList, getVisibleFileNodes, type FileNode, type FolderNode } from './file-tree-model';
+import { useT } from '~/lib/i18n';
 import type { FileMap } from '~/lib/stores/files';
 import { workbenchStore } from '~/lib/stores/workbench';
 import type { FileHistory } from '~/types/actions';
@@ -277,6 +278,7 @@ function FileContextMenu({
   fullPath,
   children,
 }: FolderContextMenuProps & { fullPath: string }) {
+  const t = useT();
   const readOnly = useContext(ReadOnlyTreeContext);
   const [isCreatingFile, setIsCreatingFile] = useState(false);
   const [isCreatingFolder, setIsCreatingFolder] = useState(false);
@@ -329,12 +331,12 @@ function FileContextMenu({
             const success = await workbenchStore.createFile(filePath, binaryContent);
 
             if (success) {
-              toast.success(`File ${file.name} uploaded successfully`);
+              toast.success(t('File {name} uploaded successfully', { name: file.name }));
             } else {
-              toast.error(`Failed to upload file ${file.name}`);
+              toast.error(t('Failed to upload file {name}', { name: file.name }));
             }
           } catch (error) {
-            toast.error(`Error uploading ${file.name}`);
+            toast.error(t('Error uploading {name}', { name: file.name }));
             logger.error(error);
           }
         }
@@ -342,7 +344,7 @@ function FileContextMenu({
 
       setIsDragging(false);
     },
-    [fullPath],
+    [fullPath, t],
   );
 
   const handleCreateFile = async (fileName: string) => {
@@ -350,9 +352,9 @@ function FileContextMenu({
     const success = await workbenchStore.createFile(newFilePath, '');
 
     if (success) {
-      toast.success('File created successfully');
+      toast.success(t('File created successfully'));
     } else {
-      toast.error('Failed to create file');
+      toast.error(t('Failed to create file'));
     }
 
     setIsCreatingFile(false);
@@ -363,9 +365,9 @@ function FileContextMenu({
     const success = await workbenchStore.createFolder(newFolderPath);
 
     if (success) {
-      toast.success('Folder created successfully');
+      toast.success(t('Folder created successfully'));
     } else {
-      toast.error('Failed to create folder');
+      toast.error(t('Failed to create folder'));
     }
 
     setIsCreatingFolder(false);
@@ -373,7 +375,13 @@ function FileContextMenu({
 
   const handleDelete = async () => {
     try {
-      if (!confirm(`Are you sure you want to delete ${isFolder ? 'folder' : 'file'}: ${fileName}?`)) {
+      if (
+        !confirm(
+          isFolder
+            ? t('Are you sure you want to delete folder: {name}?', { name: fileName })
+            : t('Are you sure you want to delete file: {name}?', { name: fileName }),
+        )
+      ) {
         return;
       }
 
@@ -386,12 +394,12 @@ function FileContextMenu({
       }
 
       if (success) {
-        toast.success(`${isFolder ? 'Folder' : 'File'} deleted successfully`);
+        toast.success(isFolder ? t('Folder deleted successfully') : t('File deleted successfully'));
       } else {
-        toast.error(`Failed to delete ${isFolder ? 'folder' : 'file'}`);
+        toast.error(isFolder ? t('Failed to delete folder') : t('Failed to delete file'));
       }
     } catch (error) {
-      toast.error(`Error deleting ${isFolder ? 'folder' : 'file'}`);
+      toast.error(isFolder ? t('Error deleting folder') : t('Error deleting file'));
       logger.error(error);
     }
   };
@@ -406,12 +414,12 @@ function FileContextMenu({
       const success = workbenchStore.lockFile(fullPath);
 
       if (success) {
-        toast.success(`File locked successfully`);
+        toast.success(t('File locked successfully'));
       } else {
-        toast.error(`Failed to lock file`);
+        toast.error(t('Failed to lock file'));
       }
     } catch (error) {
-      toast.error(`Error locking file`);
+      toast.error(t('Error locking file'));
       logger.error(error);
     }
   };
@@ -426,12 +434,12 @@ function FileContextMenu({
       const success = workbenchStore.unlockFile(fullPath);
 
       if (success) {
-        toast.success(`File unlocked successfully`);
+        toast.success(t('File unlocked successfully'));
       } else {
-        toast.error(`Failed to unlock file`);
+        toast.error(t('Failed to unlock file'));
       }
     } catch (error) {
-      toast.error(`Error unlocking file`);
+      toast.error(t('Error unlocking file'));
       logger.error(error);
     }
   };
@@ -446,12 +454,12 @@ function FileContextMenu({
       const success = workbenchStore.lockFolder(fullPath);
 
       if (success) {
-        toast.success(`Folder locked successfully`);
+        toast.success(t('Folder locked successfully'));
       } else {
-        toast.error(`Failed to lock folder`);
+        toast.error(t('Failed to lock folder'));
       }
     } catch (error) {
-      toast.error(`Error locking folder`);
+      toast.error(t('Error locking folder'));
       logger.error(error);
     }
   };
@@ -466,12 +474,12 @@ function FileContextMenu({
       const success = workbenchStore.unlockFolder(fullPath);
 
       if (success) {
-        toast.success(`Folder unlocked successfully`);
+        toast.success(t('Folder unlocked successfully'));
       } else {
-        toast.error(`Failed to unlock folder`);
+        toast.error(t('Failed to unlock folder'));
       }
     } catch (error) {
-      toast.error(`Error unlocking folder`);
+      toast.error(t('Error unlocking folder'));
       logger.error(error);
     }
   };
@@ -505,19 +513,19 @@ function FileContextMenu({
               <ContextMenuItem onSelect={() => setIsCreatingFile(true)}>
                 <div className="flex items-center gap-2">
                   <div className="i-ph:file-plus" />
-                  New File
+                  {t('New File')}
                 </div>
               </ContextMenuItem>
               <ContextMenuItem onSelect={() => setIsCreatingFolder(true)}>
                 <div className="flex items-center gap-2">
                   <div className="i-ph:folder-plus" />
-                  New Folder
+                  {t('New Folder')}
                 </div>
               </ContextMenuItem>
             </ContextMenu.Group>
             <ContextMenu.Group className="p-1">
-              <ContextMenuItem onSelect={onCopyPath}>Copy path</ContextMenuItem>
-              <ContextMenuItem onSelect={onCopyRelativePath}>Copy relative path</ContextMenuItem>
+              <ContextMenuItem onSelect={onCopyPath}>{t('Copy path')}</ContextMenuItem>
+              <ContextMenuItem onSelect={onCopyRelativePath}>{t('Copy relative path')}</ContextMenuItem>
             </ContextMenu.Group>
             {/* Add lock/unlock options for files and folders */}
             <ContextMenu.Group className="p-1 border-t-px border-solid border-bolt-elements-borderColor">
@@ -526,13 +534,13 @@ function FileContextMenu({
                   <ContextMenuItem onSelect={handleLockFile}>
                     <div className="flex items-center gap-2">
                       <div className="i-ph:lock-simple" />
-                      Lock File
+                      {t('Lock File')}
                     </div>
                   </ContextMenuItem>
                   <ContextMenuItem onSelect={handleUnlockFile}>
                     <div className="flex items-center gap-2">
                       <div className="i-ph:lock-key-open" />
-                      Unlock File
+                      {t('Unlock File')}
                     </div>
                   </ContextMenuItem>
                 </>
@@ -541,13 +549,13 @@ function FileContextMenu({
                   <ContextMenuItem onSelect={handleLockFolder}>
                     <div className="flex items-center gap-2">
                       <div className="i-ph:lock-simple" />
-                      Lock Folder
+                      {t('Lock Folder')}
                     </div>
                   </ContextMenuItem>
                   <ContextMenuItem onSelect={handleUnlockFolder}>
                     <div className="flex items-center gap-2">
                       <div className="i-ph:lock-key-open" />
-                      Unlock Folder
+                      {t('Unlock Folder')}
                     </div>
                   </ContextMenuItem>
                 </>
@@ -558,7 +566,7 @@ function FileContextMenu({
               <ContextMenuItem onSelect={handleDelete}>
                 <div className="flex items-center gap-2 text-red-500">
                   <div className="i-ph:trash" />
-                  Delete {isFolder ? 'Folder' : 'File'}
+                  {isFolder ? t('Delete Folder') : t('Delete File')}
                 </div>
               </ContextMenuItem>
             </ContextMenu.Group>
@@ -568,7 +576,7 @@ function FileContextMenu({
       {isCreatingFile && (
         <InlineInput
           depth={depth}
-          placeholder="Enter file name..."
+          placeholder={t('Enter file name...')}
           onSubmit={handleCreateFile}
           onCancel={() => setIsCreatingFile(false)}
         />
@@ -576,7 +584,7 @@ function FileContextMenu({
       {isCreatingFolder && (
         <InlineInput
           depth={depth}
-          placeholder="Enter folder name..."
+          placeholder={t('Enter folder name...')}
           onSubmit={handleCreateFolder}
           onCancel={() => setIsCreatingFolder(false)}
         />
@@ -586,6 +594,8 @@ function FileContextMenu({
 }
 
 function Folder({ folder, collapsed, selected = false, onCopyPath, onCopyRelativePath, onClick }: FolderProps) {
+  const t = useT();
+
   // Check if the folder is locked
   const { isLocked } = workbenchStore.isFolderLocked(folder.fullPath);
 
@@ -609,7 +619,7 @@ function Folder({ folder, collapsed, selected = false, onCopyPath, onCopyRelativ
           {isLocked && (
             <span
               className={classNames('shrink-0', 'i-ph:lock-simple scale-80 text-red-500')}
-              title={'Folder is locked'}
+              title={t('Folder is locked')}
             />
           )}
         </div>
@@ -637,6 +647,7 @@ function File({
   unsavedChanges = false,
   fileHistory = {},
 }: FileProps) {
+  const t = useT();
   const { depth, name, fullPath } = file;
 
   // Check if the file is locked
@@ -711,7 +722,7 @@ function File({
             {locked && (
               <span
                 className={classNames('shrink-0', 'i-ph:lock-simple scale-80 text-red-500')}
-                title={'File is locked'}
+                title={t('File is locked')}
               />
             )}
             {unsavedChanges && <span className="i-ph:circle-fill scale-68 shrink-0 text-orange-500" />}

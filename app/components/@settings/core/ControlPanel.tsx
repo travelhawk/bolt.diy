@@ -8,6 +8,7 @@ import { TabTile } from '~/components/@settings/shared/components/TabTile';
 import { useConnectionStatus } from '~/lib/hooks/useConnectionStatus';
 import { useFeatures } from '~/lib/hooks/useFeatures';
 import { useNotifications } from '~/lib/hooks/useNotifications';
+import { useT } from '~/lib/i18n';
 import { profileStore } from '~/lib/stores/profile';
 import { tabConfigurationStore, resetTabConfiguration } from '~/lib/stores/settings';
 import { classNames } from '~/utils/classNames';
@@ -34,6 +35,7 @@ const tabLoaders = {
 const loadedTabs = new Map<TabType, ComponentType>();
 
 function TabContent({ tab }: { tab: TabType }) {
+  const t = useT();
   const [Tab, setTab] = useState(() => loadedTabs.get(tab));
   const [failed, setFailed] = useState(false);
 
@@ -74,14 +76,14 @@ function TabContent({ tab }: { tab: TabType }) {
   if (failed) {
     return (
       <p role="alert" className="text-sm text-bolt-elements-textSecondary">
-        Could not load this section.
+        {t('Could not load this section.')}
       </p>
     );
   }
 
   return (
     <p role="status" className="text-sm text-bolt-elements-textSecondary">
-      Loading…
+      {t('Loading…')}
     </p>
   );
 }
@@ -119,6 +121,7 @@ export function ControlPanel({ open, initialTab, ...props }: ControlPanelProps) 
 }
 
 function OpenControlPanel({ onClose, initialTab, onOpenDocs, allowedTabs }: Omit<ControlPanelProps, 'open'>) {
+  const t = useT();
   const isAllowed = (tabId: TabType) => !allowedTabs || allowedTabs.includes(tabId);
   const [activeTab, setActiveTab] = useState(initialTab);
   const [hasVisitedCloudProviders, setHasVisitedCloudProviders] = useState(initialTab === 'cloud-providers');
@@ -179,9 +182,13 @@ function OpenControlPanel({ onClose, initialTab, onOpenDocs, allowedTabs }: Omit
   const getStatusMessage = (tabId: TabType): string => {
     switch (tabId) {
       case 'features':
-        return `${unviewedFeatures.length} new feature${unviewedFeatures.length === 1 ? '' : 's'}`;
+        return unviewedFeatures.length === 1
+          ? t('1 new feature')
+          : t('{count} new features', { count: unviewedFeatures.length });
       case 'notifications':
-        return `${unreadNotifications.length} unread notification${unreadNotifications.length === 1 ? '' : 's'}`;
+        return unreadNotifications.length === 1
+          ? t('1 unread notification')
+          : t('{count} unread notifications', { count: unreadNotifications.length });
       case 'connectors':
       case 'github':
       case 'gitlab':
@@ -189,10 +196,10 @@ function OpenControlPanel({ onClose, initialTab, onOpenDocs, allowedTabs }: Omit
       case 'vercel':
       case 'netlify':
         return currentIssue === 'disconnected'
-          ? 'Connection lost'
+          ? t('Connection lost')
           : currentIssue === 'high-latency'
-            ? 'Slow connection'
-            : 'Connection problem';
+            ? t('Slow connection')
+            : t('Connection problem');
       default:
         return '';
     }
@@ -244,13 +251,13 @@ function OpenControlPanel({ onClose, initialTab, onOpenDocs, allowedTabs }: Omit
                   onClick={onClose}
                   className="mx-4 mt-4 flex appearance-none items-center gap-2 border-0 border-b border-solid border-bolt-elements-borderColor bg-transparent px-2 pb-5 pt-2 text-left text-sm font-semibold text-bolt-elements-textPrimary hover:text-bolt-elements-item-contentAccent"
                 >
-                  <span className="i-ph:arrow-left w-4 h-4" /> Close settings
+                  <span className="i-ph:arrow-left w-4 h-4" /> {t('Close settings')}
                 </button>
                 <nav className="min-h-0 flex-1 overflow-y-auto modern-scrollbar px-3 py-4">
                   {NAV_GROUPS.filter((group) => group.tabs.some(isAllowed)).map((group) => (
                     <div key={group.label} className="mb-5">
                       <p className="mb-2 px-2 text-[11px] font-medium uppercase tracking-wide text-bolt-elements-textTertiary">
-                        {group.label}
+                        {t(group.label)}
                       </p>
                       {group.tabs.map((tabId) => {
                         if ((tabId === 'notifications' && !notificationsEnabled) || !isAllowed(tabId)) {
@@ -288,7 +295,7 @@ function OpenControlPanel({ onClose, initialTab, onOpenDocs, allowedTabs }: Omit
                 ) : (
                   <div className="mx-auto max-w-5xl">
                     <RadixDialog.Title className="mb-6 text-2xl font-semibold text-bolt-elements-textPrimary">
-                      Settings
+                      {t('Settings')}
                     </RadixDialog.Title>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       {visibleTabs.map((tab) => (

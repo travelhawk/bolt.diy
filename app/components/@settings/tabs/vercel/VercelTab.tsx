@@ -7,6 +7,7 @@ import { ServiceResourceList } from '~/components/@settings/shared/ServiceResour
 import { ServiceStatsPanel } from '~/components/@settings/shared/ServiceStatsPanel';
 import { Button } from '~/components/ui/Button';
 import { useConnectionTest } from '~/lib/hooks/useConnectionTest';
+import { t, useT } from '~/lib/i18n';
 import {
   vercelConnection,
   updateVercelConnection,
@@ -34,6 +35,7 @@ function requestVercelUser(token: string) {
 }
 
 export default function VercelTab() {
+  const tr = useT();
   const connection = useStore(vercelConnection);
   const isConnecting = useStore(vercelConnecting);
   const isLoadingStats = useStore(isFetchingStats);
@@ -46,7 +48,7 @@ export default function VercelTab() {
   // Service-specific connection logic
   const handleConnect = async (): Promise<void> => {
     if (!tokenInput.trim()) {
-      toast.error('Please provide a valid Vercel token');
+      toast.error(t('Please provide a valid Vercel token'));
       return;
     }
 
@@ -55,7 +57,7 @@ export default function VercelTab() {
       const response = await requestVercelUser(tokenInput);
 
       if (!response.ok) {
-        throw new Error(`Connection failed: ${response.status} ${response.statusText}`);
+        throw new Error(t('Connection failed: {status}', { status: `${response.status} ${response.statusText}` }));
       }
 
       const userData = (await response.json()) as any;
@@ -78,10 +80,12 @@ export default function VercelTab() {
       // Fetch stats
       await fetchVercelStatsViaAPI(tokenInput);
 
-      toast.success(`Connected to Vercel as ${normalizedUser.username || normalizedUser.email}`);
+      toast.success(
+        t('Connected to Vercel as {account}', { account: normalizedUser.username || normalizedUser.email }),
+      );
       setTokenInput(''); // Clear input after successful connection
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Failed to connect to Vercel';
+      const errorMessage = error instanceof Error ? error.message : t('Failed to connect to Vercel');
       toast.error(errorMessage);
       throw error;
     }
@@ -99,16 +103,16 @@ export default function VercelTab() {
       localStorage.removeItem('vercel_connection');
     }
 
-    toast.success('Disconnected from Vercel');
+    toast.success(t('Disconnected from Vercel'));
   };
 
   const handleRefreshStats = async (): Promise<void> => {
     if (!connection.token) {
-      throw new Error('No connection available');
+      throw new Error(t('No connection available'));
     }
 
     await fetchVercelStatsViaAPI(connection.token);
-    toast.success('Vercel stats refreshed');
+    toast.success(t('Vercel stats refreshed'));
   };
 
   const { testResult: connectionTest, testConnection: handleTestConnection } = useConnectionTest({
@@ -129,18 +133,18 @@ export default function VercelTab() {
 
     return [
       {
-        label: 'Total Projects',
+        label: tr('Total Projects'),
         value: connection.stats.totalProjects || 0,
         icon: 'i-ph:folder',
       },
       {
-        label: 'Active Deployments',
+        label: tr('Active Deployments'),
         value:
           connection.stats.projects?.filter((p: VercelProject) => (p.latestDeployments?.length || 0) > 0).length || 0,
         icon: 'i-ph:rocket-launch',
       },
     ];
-  }, [connection.stats]);
+  }, [connection.stats, tr]);
 
   // Prepare projects for resource list
   const projectResources = useMemo(() => {
@@ -153,7 +157,7 @@ export default function VercelTab() {
       return {
         id: project.id,
         name: project.name,
-        description: project.framework || 'Vercel Project',
+        description: project.framework || tr('Vercel Project'),
         status: latestDeploy?.state || 'unknown',
         statusVariant: (latestDeploy?.state === 'READY'
           ? 'success'
@@ -165,13 +169,13 @@ export default function VercelTab() {
         metadata: project,
       };
     });
-  }, [connection.stats?.projects]);
+  }, [connection.stats?.projects, tr]);
 
   // Define actions for projects
   const projectActions = useMemo(
     () => [
       {
-        name: 'View Project',
+        name: tr('View Project'),
         icon: 'i-ph:eye',
         permissionId: 'view_project',
         action: async (resource: (typeof projectResources)[0]) => {
@@ -179,24 +183,24 @@ export default function VercelTab() {
         },
       },
       {
-        name: 'View Live Site',
+        name: tr('View Live Site'),
         icon: 'i-ph:globe',
         permissionId: 'view_live_site',
         action: async (resource: (typeof projectResources)[0]) => {
           if (resource.url) {
             window.open(resource.url, '_blank');
           } else {
-            toast.error('No live site URL available');
+            toast.error(t('No live site URL available'));
           }
         },
       },
       {
-        name: 'Trigger Deployment',
+        name: tr('Trigger Deployment'),
         icon: 'i-ph:rocket-launch',
         permissionId: 'trigger_deploy',
         action: async (resource: (typeof projectResources)[0]) => {
           if (!connection.token) {
-            throw new Error('Not connected to Vercel');
+            throw new Error(t('Not connected to Vercel'));
           }
 
           const response = await fetch('https://api.vercel.com/v13/deployments', {
@@ -212,15 +216,15 @@ export default function VercelTab() {
           });
 
           if (!response.ok) {
-            throw new Error('Failed to trigger deployment');
+            throw new Error(t('Failed to trigger deployment'));
           }
 
-          toast.success(`Deployment triggered for ${resource.name}`);
+          toast.success(t('Deployment triggered for {name}', { name: resource.name }));
           await handleRefreshStats();
         },
       },
     ],
-    [connection.token],
+    [connection.token, tr],
   );
 
   return (
@@ -232,7 +236,7 @@ export default function VercelTab() {
         className="flex items-center justify-between"
       >
         <div>
-          <h2 className="text-lg font-medium text-bolt-elements-textPrimary">Vercel Integration</h2>
+          <h2 className="text-lg font-medium text-bolt-elements-textPrimary">{tr('Vercel Integration')}</h2>
         </div>
         <div className="flex items-center gap-2">
           <VercelLogo />
@@ -240,7 +244,7 @@ export default function VercelTab() {
       </motion.div>
 
       <p className="text-sm text-bolt-elements-textSecondary">
-        Connect your Vercel account to deploy and manage your projects directly from bolt.diy
+        {tr('Connect your Vercel account to deploy and manage your projects directly from bolt.diy')}
       </p>
 
       {/* Connection Card */}
@@ -265,14 +269,14 @@ export default function VercelTab() {
         onDisconnect={handleDisconnect}
         onTestConnection={handleTestConnection}
         connectionTest={connectionTest}
-        tokenPlaceholder="Enter your Vercel Access Token"
-        description="Generate a token from your Vercel account settings"
+        tokenPlaceholder={tr('Enter your Vercel Access Token')}
+        description={tr('Generate a token from your Vercel account settings')}
       />
 
       {/* Stats Panel */}
       {connection.user && connection.stats && (
         <ServiceStatsPanel
-          title="Statistics"
+          title={tr('Statistics')}
           stats={stats}
           lastUpdated={connection.stats.lastUpdated}
           isExpanded={isStatsExpanded}
@@ -284,12 +288,12 @@ export default function VercelTab() {
       {/* Projects List */}
       {connection.user && projectResources.length > 0 && (
         <ServiceResourceList
-          title="Projects"
+          title={tr('Projects')}
           resources={projectResources}
           actions={projectActions}
           isExpanded={isProjectsExpanded}
           onToggle={() => setIsProjectsExpanded(!isProjectsExpanded)}
-          emptyMessage="No projects found"
+          emptyMessage={tr('No projects found')}
           permissionEnabled={() => true}
         />
       )}
@@ -298,9 +302,9 @@ export default function VercelTab() {
       {connection.user && (!connection.stats || projectResources.length === 0) && !isLoadingStats && (
         <div className="text-center py-12">
           <div className="i-ph:folder-open w-12 h-12 mx-auto mb-4 text-bolt-elements-textTertiary" />
-          <p className="text-bolt-elements-textSecondary">No projects found in your Vercel account</p>
+          <p className="text-bolt-elements-textSecondary">{tr('No projects found in your Vercel account')}</p>
           <Button variant="secondary" onClick={handleRefreshStats} className="mt-4">
-            Refresh Stats
+            {tr('Refresh Stats')}
           </Button>
         </div>
       )}

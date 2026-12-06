@@ -1,4 +1,5 @@
 import { useStore } from '@nanostores/react';
+import { useT } from '~/lib/i18n';
 import { removeTerminalContext, terminalContextAttachments } from '~/lib/stores/terminalContext';
 
 const KIND_LABELS = {
@@ -10,6 +11,7 @@ const KIND_LABELS = {
 } as const;
 
 export function TerminalContextAttachments() {
+  const t = useT();
   const attachments = useStore(terminalContextAttachments);
 
   if (attachments.length === 0) {
@@ -26,14 +28,15 @@ export function TerminalContextAttachments() {
           <summary className="flex cursor-pointer list-none items-center gap-2 px-2.5 py-2">
             <div className="i-ph:terminal-window text-base text-bolt-elements-textTertiary" />
             <span className="min-w-0 flex-1 truncate">
-              {attachment.terminalName} · {KIND_LABELS[attachment.kind]} · {attachment.lineCount} lines · ~
-              {attachment.tokenEstimate.toLocaleString()} tokens
+              {attachment.terminalName} · {t(KIND_LABELS[attachment.kind])} ·{' '}
+              {t('{count} lines', { count: attachment.lineCount })} ·{' '}
+              {t('~{count} tokens', { count: attachment.tokenEstimate.toLocaleString() })}
             </span>
             <span className="i-ph:caret-down text-xs group-open:rotate-180" />
             <button
               type="button"
-              title="Remove terminal context"
-              aria-label={`Remove ${attachment.terminalName} terminal context`}
+              title={t('Remove terminal context')}
+              aria-label={t('Remove {name} terminal context', { name: attachment.terminalName })}
               className="rounded p-1 text-bolt-elements-textTertiary hover:bg-bolt-elements-item-backgroundActive hover:text-bolt-elements-textPrimary"
               onClick={(event) => {
                 event.preventDefault();
@@ -46,7 +49,7 @@ export function TerminalContextAttachments() {
           {attachment.command && (
             <div className="border-t border-bolt-elements-borderColor px-2.5 py-2 font-mono text-bolt-elements-textPrimary">
               $ {attachment.command}
-              {attachment.exitCode !== undefined && ` (exit ${attachment.exitCode})`}
+              {attachment.exitCode !== undefined && t(' (exit {code})', { code: attachment.exitCode })}
             </div>
           )}
           <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words border-t border-bolt-elements-borderColor px-2.5 py-2 font-mono text-[11px]">

@@ -5,6 +5,7 @@ import { toast } from 'react-toastify';
 import { AssistantMessage } from './AssistantMessage';
 import { isModelThinking, ThinkingIndicator } from './Thinking';
 import { UserMessage } from './UserMessage';
+import { t } from '~/lib/i18n';
 import { forkChat } from '~/lib/persistence/db';
 import { getMessageText, hasMessageFlag } from '~/lib/persistence/messageMigration';
 import { db, chatId } from '~/lib/persistence/useChatHistory';
@@ -72,14 +73,14 @@ const MessagesWithRef = forwardRef<HTMLDivElement, MessagesProps>(
       async (messageId: string) => {
         try {
           if (!db || !chatId.get()) {
-            toast.error('Chat persistence is not available');
+            toast.error(t('Chat persistence is not available'));
             return;
           }
 
           const urlId = await forkChat(db, chatId.get()!, messageId);
           navigate(`/chat/${urlId}`);
         } catch (error) {
-          toast.error('Failed to fork chat: ' + (error as Error).message);
+          toast.error(t('Failed to fork chat: {error}', { error: (error as Error).message }));
         }
       },
       [navigate],

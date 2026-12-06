@@ -9,6 +9,7 @@ import { openPreviewWindow, WINDOW_SIZES, type WindowSize } from './preview-wind
 import { usePreviewInspector } from './usePreviewInspector';
 import { IconButton } from '~/components/ui/IconButton';
 import { ExpoQrModal } from '~/components/workbench/ExpoQrModal';
+import { useT } from '~/lib/i18n';
 import { expoUrlAtom } from '~/lib/stores/qrCodeStore';
 import { workbenchStore } from '~/lib/stores/workbench';
 
@@ -21,6 +22,7 @@ interface PreviewProps {
 }
 
 export const Preview = memo(({ selectedElement, setSelectedElement, readOnly = false }: PreviewProps) => {
+  const t = useT();
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -197,7 +199,7 @@ export const Preview = memo(({ selectedElement, setSelectedElement, readOnly = f
           <IconButton
             icon={isPreviewPaused ? 'i-ph:play' : 'i-ph:pause'}
             onClick={() => setIsPreviewPaused((prev) => !prev)}
-            title={isPreviewPaused ? 'Resume Preview' : 'Pause Preview'}
+            title={isPreviewPaused ? t('Resume Preview') : t('Pause Preview')}
           />
           {!readOnly && (
             <IconButton
@@ -218,7 +220,7 @@ export const Preview = memo(({ selectedElement, setSelectedElement, readOnly = f
             previews={previews}
           />
           <input
-            title="URL Path"
+            title={t('URL Path')}
             ref={inputRef}
             className="w-full bg-transparent outline-none"
             type="text"
@@ -251,10 +253,12 @@ export const Preview = memo(({ selectedElement, setSelectedElement, readOnly = f
           <IconButton
             icon="i-ph:devices"
             onClick={toggleDeviceMode}
-            title={isDeviceModeOn ? 'Switch to Responsive Mode' : 'Switch to Device Mode'}
+            title={isDeviceModeOn ? t('Switch to Responsive Mode') : t('Switch to Device Mode')}
           />
 
-          {expoUrl && <IconButton icon="i-ph:qr-code" onClick={() => setIsExpoQrModalOpen(true)} title="Show QR" />}
+          {expoUrl && (
+            <IconButton icon="i-ph:qr-code" onClick={() => setIsExpoQrModalOpen(true)} title={t('Show QR')} />
+          )}
 
           <ExpoQrModal open={isExpoQrModalOpen} onClose={() => setIsExpoQrModalOpen(false)} />
 
@@ -263,12 +267,12 @@ export const Preview = memo(({ selectedElement, setSelectedElement, readOnly = f
               <IconButton
                 icon="i-ph:device-rotate"
                 onClick={() => setIsLandscape(!isLandscape)}
-                title={isLandscape ? 'Switch to Portrait' : 'Switch to Landscape'}
+                title={isLandscape ? t('Switch to Portrait') : t('Switch to Landscape')}
               />
               <IconButton
                 icon={showDeviceFrameInPreview ? 'i-ph:device-mobile' : 'i-ph:device-mobile-slash'}
                 onClick={() => setShowDeviceFrameInPreview(!showDeviceFrameInPreview)}
-                title={showDeviceFrameInPreview ? 'Hide Device Frame' : 'Show Device Frame'}
+                title={showDeviceFrameInPreview ? t('Hide Device Frame') : t('Show Device Frame')}
               />
             </>
           )}
@@ -279,20 +283,20 @@ export const Preview = memo(({ selectedElement, setSelectedElement, readOnly = f
               className={
                 isInspectorMode ? 'bg-bolt-elements-background-depth-3 !text-bolt-elements-item-contentAccent' : ''
               }
-              title={isInspectorMode ? 'Disable Element Inspector' : 'Enable Element Inspector'}
+              title={isInspectorMode ? t('Disable Element Inspector') : t('Enable Element Inspector')}
             />
           )}
           <IconButton
             icon={isFullscreen ? 'i-ph:arrows-in' : 'i-ph:arrows-out'}
             onClick={toggleFullscreen}
-            title={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
+            title={isFullscreen ? t('Exit Full Screen') : t('Full Screen')}
           />
 
           <div className={readOnly ? 'hidden' : 'flex items-center relative'}>
             <IconButton
               icon="i-ph:list"
               onClick={() => setIsWindowSizeDropdownOpen(!isWindowSizeDropdownOpen)}
-              title="New Window Options"
+              title={t('New Window Options')}
             />
 
             {isWindowSizeDropdownOpen && (
@@ -301,7 +305,9 @@ export const Preview = memo(({ selectedElement, setSelectedElement, readOnly = f
                 <div className="absolute right-0 top-full mt-2 z-50 min-w-[240px] max-h-[400px] overflow-y-auto bg-white dark:bg-black rounded-xl shadow-2xl border border-[#E5E7EB] dark:border-[rgba(255,255,255,0.1)] overflow-hidden">
                   <div className="p-3 border-b border-[#E5E7EB] dark:border-[rgba(255,255,255,0.1)]">
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm font-medium text-[#111827] dark:text-gray-300">Window Options</span>
+                      <span className="text-sm font-medium text-[#111827] dark:text-gray-300">
+                        {t('Window Options')}
+                      </span>
                     </div>
                     <div className="flex flex-col gap-2">
                       <button
@@ -310,7 +316,7 @@ export const Preview = memo(({ selectedElement, setSelectedElement, readOnly = f
                           openInNewTab();
                         }}
                       >
-                        <span>Open in new tab</span>
+                        <span>{t('Open in new tab')}</span>
                         <div className="i-ph:arrow-square-out h-5 w-4" />
                       </button>
                       <button
@@ -341,11 +347,11 @@ export const Preview = memo(({ selectedElement, setSelectedElement, readOnly = f
                           );
                         }}
                       >
-                        <span>Open in new window</span>
+                        <span>{t('Open in new window')}</span>
                         <div className="i-ph:browser h-5 w-4" />
                       </button>
                       <div className="flex items-center justify-between">
-                        <span className="text-xs text-bolt-elements-textTertiary">Show Device Frame</span>
+                        <span className="text-xs text-bolt-elements-textTertiary">{t('Show Device Frame')}</span>
                         <button
                           className={`w-10 h-5 rounded-full transition-colors duration-200 ${
                             showDeviceFrame ? 'bg-[#6D28D9]' : 'bg-gray-300 dark:bg-gray-700'
@@ -363,7 +369,7 @@ export const Preview = memo(({ selectedElement, setSelectedElement, readOnly = f
                         </button>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-xs text-bolt-elements-textTertiary">Landscape Mode</span>
+                        <span className="text-xs text-bolt-elements-textTertiary">{t('Landscape Mode')}</span>
                         <button
                           className={`w-10 h-5 rounded-full transition-colors duration-200 ${
                             isLandscape ? 'bg-[#6D28D9]' : 'bg-gray-300 dark:bg-gray-700'
@@ -397,13 +403,13 @@ export const Preview = memo(({ selectedElement, setSelectedElement, readOnly = f
                       />
                       <div className="flex-grow flex flex-col">
                         <span className="font-medium group-hover:text-[#6D28D9] dark:group-hover:text-[#6D28D9] transition-colors duration-200">
-                          {size.name}
+                          {t(size.name)}
                         </span>
                         <span className="text-xs text-[#6B7280] dark:text-gray-400 group-hover:text-[#6D28D9] dark:group-hover:text-[#6D28D9] transition-colors duration-200">
                           {isLandscape && (size.frameType === 'mobile' || size.frameType === 'tablet')
                             ? `${size.height} × ${size.width}`
                             : `${size.width} × ${size.height}`}
-                          {size.hasFrame && showDeviceFrame ? ' (with frame)' : ''}
+                          {size.hasFrame && showDeviceFrame ? ` ${t('(with frame)')}` : ''}
                         </span>
                       </div>
                       {selectedWindowSize.name === size.name && (
@@ -553,7 +559,7 @@ export const Preview = memo(({ selectedElement, setSelectedElement, readOnly = f
             </>
           ) : (
             <div className="flex w-full h-full justify-center items-center bg-bolt-elements-background-depth-1 text-bolt-elements-textPrimary">
-              No preview available
+              {t('No preview available')}
             </div>
           )}
 

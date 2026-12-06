@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { useT } from '~/lib/i18n';
 import { searchWithRipgrep } from '~/lib/runtime/ripgrepClient';
 import { workbenchStore } from '~/lib/stores/workbench';
 import { WORK_DIR } from '~/utils/constants';
@@ -28,6 +29,7 @@ function groupResultsByFile(results: DisplayMatch[]): Record<string, DisplayMatc
 }
 
 export function Search() {
+  const t = useT();
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<DisplayMatch[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -147,7 +149,7 @@ export function Search() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search"
+            placeholder={t('Search')}
             className="w-full px-2 py-1 rounded-md bg-bolt-elements-background-depth-3 text-bolt-elements-textPrimary placeholder-bolt-elements-textTertiary focus:outline-none transition-all"
           />
         </div>
@@ -157,12 +159,12 @@ export function Search() {
       <div className="flex-1 overflow-auto py-2">
         {isSearching && (
           <div className="flex items-center justify-center h-32 text-bolt-elements-textTertiary">
-            <div className="i-ph:circle-notch animate-spin mr-2" /> Searching...
+            <div className="i-ph:circle-notch animate-spin mr-2" /> {t('Searching...')}
           </div>
         )}
         {!isSearching && hasSearched && searchResults.length === 0 && searchQuery.trim() !== '' && (
           <div className="flex items-center justify-center h-32 text-gray-500">
-            {searchError ? `Search failed: ${searchError}` : 'No results found.'}
+            {searchError ? t('Search failed: {error}', { error: searchError }) : t('No results found.')}
           </div>
         )}
         {!isSearching &&

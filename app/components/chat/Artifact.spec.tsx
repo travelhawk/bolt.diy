@@ -3,7 +3,11 @@ import fc from 'fast-check';
 import { map } from 'nanostores';
 import { describe, expect, it, vi } from 'vitest';
 import { Artifact } from './Artifact';
+import { setLocale } from '~/lib/i18n';
 import type { ArtifactState } from '~/lib/stores/workbench';
+
+// Upstream assertions use the English source text; Code-Raum defaults to German.
+setLocale('en');
 
 /*
  * Hoisted above the imports, and nanostores is imported inside it because the

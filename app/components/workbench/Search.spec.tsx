@@ -2,6 +2,7 @@ import { act, fireEvent, render } from '@testing-library/react';
 import fc from 'fast-check';
 import { expect, it, vi } from 'vitest';
 import { Search } from './Search';
+import { t } from '~/lib/i18n';
 import { WORK_DIR } from '~/utils/constants';
 
 const { search, select, scroll } = vi.hoisted(() => ({ search: vi.fn(), select: vi.fn(), scroll: vi.fn() }));
@@ -28,7 +29,7 @@ it('opens a valid zero-based editor line for each selected search match (15a84f2
         const { getByPlaceholderText, getByText, unmount } = render(<Search />);
 
         try {
-          fireEvent.change(getByPlaceholderText('Search'), { target: { value: 'match' } });
+          fireEvent.change(getByPlaceholderText(t('Search')), { target: { value: 'match' } });
           await act(() => vi.runAllTimersAsync());
           fireEvent.click(getByText(text));
           expect(select).toHaveBeenCalledExactlyOnceWith(`${WORK_DIR}/${path}`);

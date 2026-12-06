@@ -5,10 +5,23 @@ import { Chat } from '~/components/chat/Chat.client';
 import { Header } from '~/components/header/Header';
 import { FirstRunOnboarding } from '~/components/onboarding/FirstRunOnboarding';
 import BackgroundRays from '~/components/ui/BackgroundRays';
+import type { RootLoaderData } from '~/lib/.server/classroom/me';
 import { requireEditorSession } from '~/lib/.server/classroom/participant-pages';
+import { t } from '~/lib/i18n/t';
 
-export const meta: MetaFunction = () => {
-  return [{ title: 'Bolt' }, { name: 'description', content: 'Build web apps or edit an existing project with Bolt.' }];
+export const meta: MetaFunction = ({ matches }) => {
+  // Code-Raum: product name and language follow the root loader (classroom mode, DEFAULT_LOCALE).
+  const root = matches.find((match) => match?.id === 'root')?.loaderData as RootLoaderData | undefined;
+  const product = root?.classroom ? 'Code-Raum' : 'Bolt';
+  const locale = root?.locale;
+
+  return [
+    { title: product },
+    {
+      name: 'description',
+      content: t('Build web apps or edit an existing project with {product}.', { product }, locale),
+    },
+  ];
 };
 
 // Code-Raum: without a room session the editor redirects to /start (classroom mode only).

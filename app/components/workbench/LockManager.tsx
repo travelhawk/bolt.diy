@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Checkbox } from '~/components/ui/Checkbox';
 import { toast } from '~/components/ui/use-toast';
+import { useT } from '~/lib/i18n';
 import { workbenchStore } from '~/lib/stores/workbench';
 import { classNames } from '~/utils/classNames';
 
@@ -10,6 +11,7 @@ interface LockedItem {
 }
 
 export function LockManager() {
+  const t = useT();
   const [lockedItems, setLockedItems] = useState<LockedItem[]>([]);
   const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState<'all' | 'files' | 'folders'>('all');
@@ -105,7 +107,7 @@ export function LockManager() {
   // Handle unlocking selected items
   const handleUnlockSelected = () => {
     if (selectedItems.size === 0) {
-      toast.error('No items selected to unlock.');
+      toast.error(t('No items selected to unlock.'));
       return;
     }
 
@@ -125,7 +127,7 @@ export function LockManager() {
     });
 
     if (unlockedCount > 0) {
-      toast.success(`Unlocked ${unlockedCount} selected item(s).`);
+      toast.success(t('Unlocked {count} selected item(s).', { count: unlockedCount }));
       setSelectedItems(new Set()); // Clear selection after unlocking
     }
   };
@@ -149,7 +151,7 @@ export function LockManager() {
           <span className="absolute left-2 top-1/2 -translate-y-1/2 text-bolt-elements-textTertiary i-ph:magnifying-glass text-xs pointer-events-none" />
           <input
             type="text"
-            placeholder="Search..."
+            placeholder={t('Search...')}
             className="w-full text-xs pl-6 pr-2 py-0.5 h-6 bg-bolt-elements-background-depth-2 text-bolt-elements-textPrimary rounded border border-bolt-elements-borderColor focus:outline-none"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -162,9 +164,9 @@ export function LockManager() {
           value={filter}
           onChange={(e) => setFilter(e.target.value as any)}
         >
-          <option value="all">All</option>
-          <option value="files">Files</option>
-          <option value="folders">Folders</option>
+          <option value="all">{t('All')}</option>
+          <option value="files">{t('Files')}</option>
+          <option value="folders">{t('Folders')}</option>
         </select>
       </div>
 
@@ -175,18 +177,18 @@ export function LockManager() {
             checked={selectAllCheckedState}
             onCheckedChange={handleSelectAll}
             className="w-3 h-3 rounded border-bolt-elements-borderColor mr-2"
-            aria-label="Select all items"
+            aria-label={t('Select all items')}
             disabled={filteredAndSortedItems.length === 0} // Disable if no items to select
           />
-          <span>All</span>
+          <span>{t('All')}</span>
         </div>
         {selectedItems.size > 0 && (
           <button
             className="ml-auto px-2 py-0.5 rounded bg-bolt-elements-button-secondary-background hover:bg-bolt-elements-button-secondary-backgroundHover text-bolt-elements-button-secondary-text text-xs flex items-center gap-1"
             onClick={handleUnlockSelected}
-            title="Unlock all selected items"
+            title={t('Unlock all selected items')}
           >
-            Unlock all
+            {t('Unlock all')}
           </button>
         )}
         <div></div>
@@ -197,7 +199,7 @@ export function LockManager() {
         {filteredAndSortedItems.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-bolt-elements-textTertiary text-xs gap-2">
             <span className="i-ph:lock-open-duotone text-lg opacity-50" />
-            <span>No locked items found</span>
+            <span>{t('No locked items found')}</span>
           </div>
         ) : (
           <ul className="space-y-1">
@@ -240,9 +242,9 @@ export function LockManager() {
                       workbenchStore.unlockFolder(item.path);
                     }
 
-                    toast.success(`${item.path.replace('/home/project/', '')} unlocked`);
+                    toast.success(t('{path} unlocked', { path: item.path.replace('/home/project/', '') }));
                   }}
-                  title="Unlock"
+                  title={t('Unlock')}
                 >
                   <span className="i-ph:lock-open text-xs" />
                 </button>
@@ -255,7 +257,10 @@ export function LockManager() {
       {/* Footer */}
       <div className="px-2 py-1 border-t border-bolt-elements-borderColor bg-bolt-elements-background-depth-2 text-xs text-bolt-elements-textTertiary flex justify-between items-center">
         <div>
-          {filteredAndSortedItems.length} item(s) • {selectedItems.size} selected
+          {t('{count} item(s) • {selected} selected', {
+            count: filteredAndSortedItems.length,
+            selected: selectedItems.size,
+          })}
         </div>
       </div>
     </div>

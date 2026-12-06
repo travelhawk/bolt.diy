@@ -1,6 +1,10 @@
 import type { UIMessage } from 'ai';
 import { describe, expect, it } from 'vitest';
 import { getToolDisplayError, getToolDisplayState, shouldContinueAfterToolResults } from './toolActivity';
+import { setLocale } from '~/lib/i18n/t';
+
+// Upstream assertions use the English source text; Code-Raum defaults to German.
+setLocale('en');
 
 describe('tool activity status', () => {
   it('shows application errors as failures even when the SDK says output-available', () => {

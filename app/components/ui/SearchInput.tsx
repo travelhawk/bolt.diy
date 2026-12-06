@@ -1,6 +1,7 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import React, { forwardRef } from 'react';
 import { Input } from './Input';
+import { useT } from '~/lib/i18n';
 import { classNames } from '~/utils/classNames';
 
 interface SearchInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
@@ -30,6 +31,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
     { className, onClear, showClearButton = true, iconClassName, containerClassName, loading = false, ...props },
     ref,
   ) => {
+    const t = useT();
     const hasValue = Boolean(props.value);
 
     return (
@@ -66,7 +68,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
               type="button"
               onClick={onClear}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-bolt-elements-textTertiary hover:text-bolt-elements-textSecondary p-1 rounded-full hover:bg-bolt-elements-background-depth-2"
-              aria-label="Clear search"
+              aria-label={t('Clear search')}
             >
               <span className="i-ph:x w-3.5 h-3.5" />
             </motion.button>

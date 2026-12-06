@@ -2,6 +2,7 @@ import { useStore } from '@nanostores/react';
 import { useState } from 'react';
 import { toast } from 'react-toastify';
 import { formatBuildFailureOutput } from './deployUtils';
+import { t } from '~/lib/i18n';
 import { chatId } from '~/lib/persistence/useChatHistory';
 import type { ActionCallbackData } from '~/lib/runtime/message-parser';
 import { netlifyConnection } from '~/lib/stores/netlify';
@@ -16,12 +17,12 @@ export function useNetlifyDeploy() {
 
   const handleNetlifyDeploy = async () => {
     if (!netlifyConn.user || !netlifyConn.token) {
-      toast.error('Please connect to Netlify first in the settings tab!');
+      toast.error(t('Please connect to Netlify first in the settings tab!'));
       return false;
     }
 
     if (!currentChatId) {
-      toast.error('No active chat found');
+      toast.error(t('No active chat found'));
       return false;
     }
 
@@ -31,7 +32,7 @@ export function useNetlifyDeploy() {
       const artifact = workbenchStore.firstArtifact;
 
       if (!artifact) {
-        throw new Error('No active project found');
+        throw new Error(t('No active project found'));
       }
 
       // Create a deployment artifact for visual feedback
@@ -39,7 +40,7 @@ export function useNetlifyDeploy() {
       workbenchStore.addArtifact({
         id: deploymentId,
         messageId: deploymentId,
-        title: 'Netlify Deployment',
+        title: t('Netlify Deployment'),
         type: 'standalone',
       });
 
@@ -75,7 +76,7 @@ export function useNetlifyDeploy() {
           error: formatBuildFailureOutput(buildOutput?.output),
           source: 'netlify',
         });
-        throw new Error('Build failed');
+        throw new Error(t('Build failed'));
       }
 
       // Notify that build succeeded and deployment is starting
@@ -113,7 +114,7 @@ export function useNetlifyDeploy() {
       }
 
       if (!buildPathExists) {
-        throw new Error('Could not find build output directory. Please check your build configuration.');
+        throw new Error(t('Could not find build output directory. Please check your build configuration.'));
       }
 
       async function getAllFiles(dirPath: string): Promise<Record<string, string>> {
@@ -166,7 +167,7 @@ export function useNetlifyDeploy() {
           error: data.error || 'Invalid deployment response',
           source: 'netlify',
         });
-        throw new Error(data.error || 'Invalid deployment response');
+        throw new Error(data.error || t('Invalid deployment response'));
       }
 
       const maxAttempts = 20; // 2 minutes timeout
@@ -197,7 +198,9 @@ export function useNetlifyDeploy() {
               error: 'Deployment failed: ' + (deploymentStatus.error_message || 'Unknown error'),
               source: 'netlify',
             });
-            throw new Error('Deployment failed: ' + (deploymentStatus.error_message || 'Unknown error'));
+            throw new Error(
+              t('Deployment failed: {error}', { error: deploymentStatus.error_message || t('Unknown error') }),
+            );
           }
 
           attempts++;
@@ -215,7 +218,7 @@ export function useNetlifyDeploy() {
           error: 'Deployment timed out',
           source: 'netlify',
         });
-        throw new Error('Deployment timed out');
+        throw new Error(t('Deployment timed out'));
       }
 
       // Store the site ID if it's a new site
@@ -230,12 +233,12 @@ export function useNetlifyDeploy() {
       });
 
       // Show success toast notification
-      toast.success(`🚀 Netlify deployment completed successfully!`);
+      toast.success(t('🚀 Netlify deployment completed successfully!'));
 
       return true;
     } catch (error) {
       console.error('Deploy error:', error);
-      toast.error(error instanceof Error ? error.message : 'Deployment failed');
+      toast.error(error instanceof Error ? error.message : t('Deployment failed'));
 
       return false;
     } finally {

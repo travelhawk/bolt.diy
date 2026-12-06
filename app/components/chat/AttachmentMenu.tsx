@@ -1,5 +1,6 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import type { ReactNode } from 'react';
+import { useT } from '~/lib/i18n';
 import type { ConnectorId } from '~/lib/stores/mcp';
 import { classNames } from '~/utils/classNames';
 
@@ -37,12 +38,14 @@ export function AttachmentMenu({
   enhancingPrompt = false,
   isEnhanceDisabled = false,
 }: AttachmentMenuProps) {
+  const t = useT();
+
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
-          title="Add attachment or connector"
+          title={t('Add attachment or connector')}
           className={classNames(
             'flex items-center text-bolt-elements-item-contentDefault bg-transparent',
             'hover:text-bolt-elements-item-contentActive rounded-md p-1',
@@ -83,7 +86,7 @@ export function AttachmentMenu({
             onSelect={onAttachFile}
           >
             <div className="i-ph:paperclip text-lg"></div>
-            <span>Attach File</span>
+            <span>{t('Attach File')}</span>
           </DropdownMenu.Item>
 
           <DropdownMenu.Item
@@ -97,7 +100,7 @@ export function AttachmentMenu({
             onSelect={onOpenDesignDialog}
           >
             <div className="i-ph:palette text-lg"></div>
-            <span>Design Palette</span>
+            <span>{t('Design Palette')}</span>
           </DropdownMenu.Item>
 
           <DropdownMenu.Item
@@ -117,7 +120,7 @@ export function AttachmentMenu({
             ) : (
               <div className="i-bolt:stars text-lg"></div>
             )}
-            <span>Enhance Prompt</span>
+            <span>{t('Enhance Prompt')}</span>
           </DropdownMenu.Item>
 
           <DropdownMenu.Item
@@ -133,7 +136,7 @@ export function AttachmentMenu({
             disabled={!mcpToolsInitialized}
           >
             <div className="i-bolt:mcp text-lg"></div>
-            <span>MCP Tools Available</span>
+            <span>{t('MCP Tools Available')}</span>
           </DropdownMenu.Item>
 
           <DropdownMenu.Separator className="h-px bg-bolt-elements-borderColor my-1" />
@@ -149,7 +152,7 @@ export function AttachmentMenu({
             >
               <div className="flex items-center gap-2">
                 <div className="i-ph:plug text-lg"></div>
-                <span>Connectors</span>
+                <span>{t('Connectors')}</span>
               </div>
               <div className="i-ph:caret-right text-sm"></div>
             </DropdownMenu.SubTrigger>
@@ -179,9 +182,9 @@ export function AttachmentMenu({
                   )}
                 >
                   <div className="i-ph:magnifying-glass text-lg" />
-                  <span>Web Search</span>
+                  <span>{t('Web Search')}</span>
                   <span
-                    aria-label={webSearchEnabled ? 'Enabled' : 'Disabled'}
+                    aria-label={webSearchEnabled ? t('Enabled') : t('Disabled')}
                     className={classNames(
                       'ml-auto h-2 w-2 rounded-full',
                       webSearchEnabled ? 'bg-green-500' : 'bg-red-500',
@@ -204,7 +207,7 @@ export function AttachmentMenu({
                     {connector.icon}
                     <span>{connector.name}</span>
                     <span
-                      aria-label={connector.enabled ? 'Enabled' : 'Disabled'}
+                      aria-label={connector.enabled ? t('Enabled') : t('Disabled')}
                       className={classNames(
                         'ml-auto h-2 w-2 rounded-full',
                         connector.enabled ? 'bg-green-500' : 'bg-red-500',

@@ -6,6 +6,7 @@ import { Button } from './Button';
 import { Checkbox } from './Checkbox';
 import { IconButton } from './IconButton';
 import { Label } from './Label';
+import { useT } from '~/lib/i18n';
 import { classNames } from '~/utils/classNames';
 import { cubicEasingFn } from '~/utils/easings';
 
@@ -211,6 +212,8 @@ export function ConfirmationDialog({
   isLoading = false,
   onConfirm,
 }: ConfirmationDialogProps) {
+  const t = useT();
+
   return (
     <RadixDialog.Root open={isOpen} onOpenChange={onClose}>
       <Dialog showCloseButton={false}>
@@ -219,7 +222,7 @@ export function ConfirmationDialog({
           <DialogDescription className="mb-4">{description}</DialogDescription>
           <div className="flex justify-end space-x-2">
             <Button variant="outline" onClick={onClose} disabled={isLoading}>
-              {cancelLabel}
+              {t(cancelLabel)}
             </Button>
             <Button
               variant={variant}
@@ -234,10 +237,10 @@ export function ConfirmationDialog({
               {isLoading ? (
                 <>
                   <div className="i-ph-spinner-gap-bold animate-spin w-4 h-4 mr-2" />
-                  {confirmLabel}
+                  {t(confirmLabel)}
                 </>
               ) : (
-                confirmLabel
+                t(confirmLabel)
               )}
             </Button>
           </div>
@@ -308,6 +311,7 @@ export function SelectionDialog({
   confirmLabel = 'Confirm',
   maxHeight = '60vh',
 }: SelectionDialogProps) {
+  const t = useT();
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [selectAll, setSelectAll] = useState(false);
 
@@ -392,14 +396,14 @@ export function SelectionDialog({
         <div className="p-6 bg-white dark:bg-gray-950 relative z-10">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription className="mt-2 mb-4">
-            Select the items you want to include and click{' '}
-            <span className="text-bolt-elements-item-contentAccent font-medium">{confirmLabel}</span>.
+            {t('Select the items you want to include and click')}{' '}
+            <span className="text-bolt-elements-item-contentAccent font-medium">{t(confirmLabel)}</span>.
           </DialogDescription>
 
           <div className="py-4">
             <div className="flex items-center justify-between mb-4">
               <span className="text-sm font-medium text-bolt-elements-textSecondary">
-                {selectedItems.length} of {items.length} selected
+                {t('{selected} of {total} selected', { selected: selectedItems.length, total: items.length })}
               </span>
               <Button
                 variant="ghost"
@@ -407,7 +411,7 @@ export function SelectionDialog({
                 onClick={handleSelectAll}
                 className="text-xs h-8 px-2 text-bolt-elements-textPrimary hover:text-bolt-elements-item-contentAccent hover:bg-bolt-elements-item-backgroundAccent bg-bolt-elements-bg-depth-2 dark:bg-transparent"
               >
-                {selectAll ? 'Deselect All' : 'Select All'}
+                {selectAll ? t('Deselect All') : t('Select All')}
               </Button>
             </div>
 
@@ -427,7 +431,9 @@ export function SelectionDialog({
                   className="scrollbar-thin scrollbar-thumb-rounded scrollbar-thumb-bolt-elements-bg-depth-3"
                 />
               ) : (
-                <div className="text-center py-4 text-sm text-bolt-elements-textTertiary">No items to display</div>
+                <div className="text-center py-4 text-sm text-bolt-elements-textTertiary">
+                  {t('No items to display')}
+                </div>
               )}
             </div>
           </div>
@@ -438,14 +444,14 @@ export function SelectionDialog({
               onClick={onClose}
               className="border-bolt-elements-borderColor text-bolt-elements-textPrimary hover:bg-bolt-elements-item-backgroundActive"
             >
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button
               onClick={handleConfirm}
               disabled={selectedItems.length === 0}
               className="bg-accent-500 text-white hover:bg-accent-600 disabled:opacity-50 disabled:pointer-events-none"
             >
-              {confirmLabel}
+              {t(confirmLabel)}
             </Button>
           </div>
         </div>

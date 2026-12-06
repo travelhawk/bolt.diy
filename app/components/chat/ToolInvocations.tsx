@@ -5,6 +5,7 @@ import { CodeBlock } from './CodeBlock';
 import { Markdown } from './Markdown';
 import { getToolDisplayError, getToolDisplayState } from './toolActivity';
 import { isAgentPlan, isServerAgentTool } from '~/lib/common/agentLoop';
+import { t } from '~/lib/i18n';
 import {
   getToolCallId,
   getToolInput,
@@ -109,7 +110,7 @@ export const ToolInvocations = memo(
           <button
             className="flex items-stretch bg-bolt-elements-background-depth-2 hover:bg-bolt-elements-artifacts-backgroundHover w-full overflow-hidden"
             onClick={toggleDetails}
-            aria-label={showDetails ? 'Collapse details' : 'Expand details'}
+            aria-label={showDetails ? t('Collapse details') : t('Expand details')}
           >
             <div className="p-2.5">
               <div className="i-ph:wrench text-xl text-bolt-elements-textSecondary hover:text-bolt-elements-textPrimary transition-colors"></div>
@@ -119,7 +120,7 @@ export const ToolInvocations = memo(
                 {activitySummary(toolInvocations)}{' '}
                 {hasToolResults && (
                   <span className="w-full w-full text-bolt-elements-textSecondary text-xs mt-0.5">
-                    ({toolResults.length} tool{hasToolResults ? 's' : ''} used)
+                    {t('({count} tools used)', { count: toolResults.length })}
                   </span>
                 )}
               </div>
@@ -197,13 +198,17 @@ function activitySummary(parts: AnyPart[]): string {
   const lists = names.filter((name) => name === 'project_list_paths').length;
 
   const exploration = [
-    reads ? `${reads} read${reads === 1 ? '' : 's'}` : '',
-    lists ? `${lists} list${lists === 1 ? '' : 's'}` : '',
+    reads ? (reads === 1 ? t('1 read') : t('{count} reads', { count: reads })) : '',
+    lists ? (lists === 1 ? t('1 list') : t('{count} lists', { count: lists })) : '',
   ]
     .filter(Boolean)
     .join(', ');
 
-  return exploration ? `Explored ${exploration}` : `${names.length} activity ${names.length === 1 ? 'item' : 'items'}`;
+  return exploration
+    ? t('Explored {items}', { items: exploration })
+    : names.length === 1
+      ? t('1 activity item')
+      : t('{count} activity items', { count: names.length });
 }
 
 const toolVariants = {
@@ -261,23 +266,23 @@ const ToolResultsList = memo(({ toolInvocations, toolCallAnnotations, theme }: T
                     <div className="i-ph:check"></div>
                   </div>
                 )}
-                <div className="text-bolt-elements-textSecondary text-xs">Server:</div>
+                <div className="text-bolt-elements-textSecondary text-xs">{t('Server:')}</div>
                 <div className="text-bolt-elements-textPrimary font-semibold">{annotation?.serverName}</div>
               </div>
 
               <div className="ml-6 mb-2">
                 <div className="text-bolt-elements-textSecondary text-xs mb-1">
-                  Tool: <span className="text-bolt-elements-textPrimary font-semibold">{toolName}</span>
+                  {t('Tool:')} <span className="text-bolt-elements-textPrimary font-semibold">{toolName}</span>
                 </div>
                 <div className="text-bolt-elements-textSecondary text-xs mb-1">
-                  Description:{' '}
+                  {t('Description:')}{' '}
                   <span className="text-bolt-elements-textPrimary font-semibold">{annotation?.toolDescription}</span>
                 </div>
-                <div className="text-bolt-elements-textSecondary text-xs mb-1">Parameters:</div>
+                <div className="text-bolt-elements-textSecondary text-xs mb-1">{t('Parameters:')}</div>
                 <div className="bg-[#FAFAFA] dark:bg-[#0A0A0A] p-3 rounded-md">
                   <JsonCodeBlock className="mb-0" code={JSON.stringify(getToolInput(tool))} theme={theme} />
                 </div>
-                <div className="text-bolt-elements-textSecondary text-xs mt-3 mb-1">Result:</div>
+                <div className="text-bolt-elements-textSecondary text-xs mt-3 mb-1">{t('Result:')}</div>
                 <div className="bg-[#FAFAFA] dark:bg-[#0A0A0A] p-3 rounded-md">
                   <JsonCodeBlock className="mb-0" code={JSON.stringify(getToolOutput(tool))} theme={theme} />
                 </div>
@@ -452,7 +457,7 @@ const ToolCallsList = memo(
                       {activityLabel(toolName, getToolInput(tool), getToolOutput(tool), displayState)}
                     </span>
                     {state === 'input-available' && !fullAccess && !isServerAgentTool(toolName) && (
-                      <span className="shrink-0 text-xs text-bolt-elements-textTertiary">Awaiting approval</span>
+                      <span className="shrink-0 text-xs text-bolt-elements-textTertiary">{t('Awaiting approval')}</span>
                     )}
                   </div>
                   {error && <p className="ml-7 mt-1 break-words text-xs text-red-500">{error}</p>}
@@ -475,16 +480,16 @@ function activityLabel(toolName: string, rawInput: unknown, rawOutput?: unknown,
 
   if (state === 'output-error') {
     if (toolName === 'agent_complete') {
-      return output.blocked === true ? 'Task blocked' : 'Completion criteria not met';
+      return output.blocked === true ? t('Task blocked') : t('Completion criteria not met');
     }
 
     const command = input.command ?? output.command;
 
-    return `Failed: ${typeof command === 'string' ? command : shortPath || toolName}`;
+    return t('Failed: {target}', { target: typeof command === 'string' ? command : shortPath || toolName });
   }
 
   if (output.status === 'waiting-for-install' && typeof output.command === 'string') {
-    return `Waiting for dependencies before ${output.command}`;
+    return t('Waiting for dependencies before {command}', { command: output.command });
   }
 
   if (
@@ -492,51 +497,73 @@ function activityLabel(toolName: string, rawInput: unknown, rawOutput?: unknown,
     output.changed === false &&
     ['project_write_file', 'project_replace_lines', 'project_patch_file'].includes(toolName)
   ) {
-    return `Unchanged ${shortPath || 'project file'}`;
+    return t('Unchanged {path}', { path: shortPath || t('project file') });
   }
 
   switch (toolName) {
     case 'agent_plan':
-      return 'Plan and completion criteria recorded';
+      return t('Plan and completion criteria recorded');
     case 'agent_complete':
       return output.blocked === true
-        ? 'Task blocked'
+        ? t('Task blocked')
         : output.completed === true
-          ? 'Completion criteria checked'
-          : 'Checking completion criteria';
+          ? t('Completion criteria checked')
+          : t('Checking completion criteria');
     case 'project_read_file':
-      return `Read ${shortPath || 'project file'}`;
+      return t('Read {path}', { path: shortPath || t('project file') });
     case 'project_list_paths':
-      return 'Listed project files';
+      return t('Listed project files');
     case 'project_search_content':
-      return 'Searched project files';
+      return t('Searched project files');
     case 'project_find_related_files':
-      return `Found related files${shortPath ? ` for ${shortPath}` : ''}`;
+      return shortPath ? t('Found related files for {path}', { path: shortPath }) : t('Found related files');
     case 'project_write_file':
-      return `${output.created === true ? 'Created' : output.created === false ? 'Edited' : state === 'output-available' ? 'Wrote' : 'Writing'} ${shortPath || 'project file'}`;
+      return t(
+        output.created === true
+          ? 'Created {path}'
+          : output.created === false
+            ? 'Edited {path}'
+            : state === 'output-available'
+              ? 'Wrote {path}'
+              : 'Writing {path}',
+        { path: shortPath || t('project file') },
+      );
     case 'project_patch_file':
     case 'project_replace_lines':
-      return `${state === 'output-available' ? 'Edited' : 'Editing'} ${shortPath || 'project file'}`;
+      return t(state === 'output-available' ? 'Edited {path}' : 'Editing {path}', {
+        path: shortPath || t('project file'),
+      });
     case 'project_create_directory':
-      return `${state === 'output-available' ? 'Created' : 'Creating'} ${shortPath || 'project directory'}`;
+      return t(state === 'output-available' ? 'Created {path}' : 'Creating {path}', {
+        path: shortPath || t('project directory'),
+      });
     case 'project_delete_path':
-      return `${state === 'output-available' ? 'Deleted' : 'Deleting'} ${shortPath || 'project path'}`;
+      return t(state === 'output-available' ? 'Deleted {path}' : 'Deleting {path}', {
+        path: shortPath || t('project path'),
+      });
     case 'project_run_command':
-      return `${state === 'process-running' ? 'Started' : state === 'output-available' ? 'Finished' : 'Running'} ${typeof input.command === 'string' ? input.command : 'project command'}`;
+      return t(
+        state === 'process-running'
+          ? 'Started {command}'
+          : state === 'output-available'
+            ? 'Finished {command}'
+            : 'Running {command}',
+        { command: typeof input.command === 'string' ? input.command : t('project command') },
+      );
     case 'project_get_process_output':
       return state === 'process-running'
-        ? 'Command is still running'
+        ? t('Command is still running')
         : state === 'output-available'
-          ? 'Command finished'
-          : 'Checking command output';
+          ? t('Command finished')
+          : t('Checking command output');
     case 'project_stop_process':
-      return 'Stopping command';
+      return t('Stopping command');
     case 'web_search':
-      return 'Searching the web';
+      return t('Searching the web');
     case 'web_fetch':
-      return 'Opening a web page';
+      return t('Opening a web page');
     default:
-      return `Using ${toolName}`;
+      return t('Using {tool}', { tool: toolName });
   }
 }
 
@@ -561,14 +588,14 @@ function AgentPlanDetails({ tool }: { tool: AnyPart }) {
 
   return (
     <details className="ml-7 mt-1 text-xs text-bolt-elements-textSecondary">
-      <summary className="cursor-pointer">View plan and completion criteria</summary>
+      <summary className="cursor-pointer">{t('View plan and completion criteria')}</summary>
       <p className="mt-2">{plan.goal}</p>
       <ol className="mt-2 list-decimal space-y-1 pl-4">
         {plan.steps.map((step, index) => (
           <li key={index}>{step}</li>
         ))}
       </ol>
-      <p className="mt-2 font-medium">Completion criteria</p>
+      <p className="mt-2 font-medium">{t('Completion criteria')}</p>
       <ul className="mt-1 list-disc space-y-1 pl-4">
         {plan.criteria.map((criterion) => (
           <li key={criterion.id}>{criterion.description}</li>
@@ -588,12 +615,12 @@ function summarizeExploration(parts: AnyPart[]): string {
   ).length;
 
   const counts = [
-    reads ? `${reads} read${reads === 1 ? '' : 's'}` : '',
-    lists ? `${lists} list${lists === 1 ? '' : 's'}` : '',
-    searches ? `${searches} search${searches === 1 ? '' : 'es'}` : '',
+    reads ? (reads === 1 ? t('1 read') : t('{count} reads', { count: reads })) : '',
+    lists ? (lists === 1 ? t('1 list') : t('{count} lists', { count: lists })) : '',
+    searches ? (searches === 1 ? t('1 search') : t('{count} searches', { count: searches })) : '',
   ].filter(Boolean);
 
-  return `Explored ${counts.join(', ')}`;
+  return t('Explored {items}', { items: counts.join(', ') });
 }
 
 function cleanTimelineText(text: string): string {
@@ -649,7 +676,7 @@ function ToolActivityRow({
           {activityLabel(name, getToolInput(tool), getToolOutput(tool), displayState)}
         </span>
         {state === 'input-available' && !fullAccess && !isServerAgentTool(name) && (
-          <span className="shrink-0 text-xs text-bolt-elements-textTertiary">Approval needed</span>
+          <span className="shrink-0 text-xs text-bolt-elements-textTertiary">{t('Approval needed')}</span>
         )}
       </div>
       {getToolDisplayError(tool) && (

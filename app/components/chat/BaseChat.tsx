@@ -468,7 +468,7 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
                     role={transcriptError ? 'alert' : 'status'}
                     className="mx-auto text-sm text-bolt-elements-textSecondary"
                   >
-                    {transcriptError ? 'Couldn’t load the transcript.' : 'Loading transcript…'}
+                    {transcriptError ? t('Couldn’t load the transcript.') : t('Loading transcript…')}
                   </p>
                 )}
                 <ScrollToBottom />
@@ -607,6 +607,7 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
 );
 
 function ScrollToBottom() {
+  const t = useT();
   const { isAtBottom, scrollToBottom } = useStickToBottomContext();
 
   return (
@@ -617,7 +618,7 @@ function ScrollToBottom() {
           className="sticky z-50 bottom-0 left-0 right-0 text-4xl rounded-lg px-1.5 py-0.5 flex items-center justify-center mx-auto gap-2 bg-bolt-elements-background-depth-2 border border-bolt-elements-borderColor text-bolt-elements-textPrimary text-sm"
           onClick={() => scrollToBottom()}
         >
-          Go to last message
+          {t('Go to last message')}
           <span className="i-ph:arrow-down animate-bounce" />
         </button>
       </>

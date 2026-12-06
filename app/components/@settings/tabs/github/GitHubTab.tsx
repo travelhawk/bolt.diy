@@ -7,6 +7,7 @@ import { ServiceResourceList } from '~/components/@settings/shared/ServiceResour
 import { ServiceStatsPanel } from '~/components/@settings/shared/ServiceStatsPanel';
 import { Button } from '~/components/ui/Button';
 import { useConnectionTest } from '~/lib/hooks/useConnectionTest';
+import { t, useT } from '~/lib/i18n';
 import {
   githubConnection,
   updateGitHubConnection,
@@ -38,6 +39,7 @@ function requestGitHubUser(token: string) {
 }
 
 export default function GitHubTab() {
+  const tr = useT();
   const connection = useStore(githubConnection);
   const isConnecting = useStore(githubConnecting);
   const isLoadingStats = useStore(isFetchingStats);
@@ -50,7 +52,7 @@ export default function GitHubTab() {
   // Service-specific connection logic
   const handleConnect = async (): Promise<void> => {
     if (!tokenInput.trim()) {
-      toast.error('Please provide a valid GitHub token');
+      toast.error(t('Please provide a valid GitHub token'));
       return;
     }
 
@@ -59,7 +61,7 @@ export default function GitHubTab() {
       const response = await requestGitHubUser(tokenInput);
 
       if (!response.ok) {
-        throw new Error(`Connection failed: ${response.status} ${response.statusText}`);
+        throw new Error(t('Connection failed: {status}', { status: `${response.status} ${response.statusText}` }));
       }
 
       const userData = (await response.json()) as any;
@@ -76,10 +78,10 @@ export default function GitHubTab() {
       // Fetch stats
       await fetchGitHubStatsViaAPI();
 
-      toast.success(`Connected to GitHub as ${userData.login}`);
+      toast.success(t('Connected to GitHub as {login}', { login: userData.login }));
       setTokenInput(''); // Clear input after successful connection
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Failed to connect to GitHub';
+      const errorMessage = error instanceof Error ? error.message : t('Failed to connect to GitHub');
       toast.error(errorMessage);
       throw error;
     }
@@ -100,12 +102,12 @@ export default function GitHubTab() {
       localStorage.removeItem('github_connection');
     }
 
-    toast.success('Disconnected from GitHub');
+    toast.success(t('Disconnected from GitHub'));
   };
 
   const handleRefreshStats = async (): Promise<void> => {
     await fetchGitHubStatsViaAPI();
-    toast.success('GitHub stats refreshed');
+    toast.success(t('GitHub stats refreshed'));
   };
 
   const { testResult: connectionTest, testConnection: handleTestConnection } = useConnectionTest({
@@ -126,27 +128,27 @@ export default function GitHubTab() {
 
     return [
       {
-        label: 'Public Repos',
+        label: tr('Public Repos'),
         value: connection.stats.publicRepos || 0,
         icon: 'i-ph:git-branch',
       },
       {
-        label: 'Private Repos',
+        label: tr('Private Repos'),
         value: connection.stats.privateRepos || 0,
         icon: 'i-ph:lock',
       },
       {
-        label: 'Total Stars',
+        label: tr('Total Stars'),
         value: connection.stats.totalStars || 0,
         icon: 'i-ph:star',
       },
       {
-        label: 'Total Forks',
+        label: tr('Total Forks'),
         value: connection.stats.totalForks || 0,
         icon: 'i-ph:git-fork',
       },
     ];
-  }, [connection.stats]);
+  }, [connection.stats, tr]);
 
   // Prepare repositories for resource list
   const repoResources = useMemo(() => {
@@ -157,7 +159,7 @@ export default function GitHubTab() {
     return connection.stats.repos.map((repo: GitHubRepoInfo) => ({
       id: repo.id.toString(),
       name: repo.name,
-      description: repo.description || 'No description',
+      description: repo.description || tr('No description'),
       status: repo.archived ? 'archived' : repo.private ? 'private' : 'public',
       statusVariant: (repo.archived ? 'default' : repo.private ? 'warning' : 'success') as
         'default' | 'success' | 'warning',
@@ -165,13 +167,13 @@ export default function GitHubTab() {
       updatedAt: repo.updated_at,
       metadata: repo,
     }));
-  }, [connection.stats?.repos]);
+  }, [connection.stats?.repos, tr]);
 
   // Define actions for repositories
   const repoActions = useMemo(
     () => [
       {
-        name: 'View Repository',
+        name: tr('View Repository'),
         icon: 'i-ph:eye',
         permissionId: 'view_repo',
         action: async (resource: (typeof repoResources)[0]) => {
@@ -179,7 +181,7 @@ export default function GitHubTab() {
         },
       },
       {
-        name: 'View Issues',
+        name: tr('View Issues'),
         icon: 'i-ph:list-bullets',
         permissionId: 'view_issues',
         action: async (resource: (typeof repoResources)[0]) => {
@@ -187,7 +189,7 @@ export default function GitHubTab() {
         },
       },
       {
-        name: 'View Pull Requests',
+        name: tr('View Pull Requests'),
         icon: 'i-ph:git-pull-request',
         permissionId: 'view_prs',
         action: async (resource: (typeof repoResources)[0]) => {
@@ -195,7 +197,7 @@ export default function GitHubTab() {
         },
       },
     ],
-    [],
+    [tr],
   );
 
   return (
@@ -207,7 +209,7 @@ export default function GitHubTab() {
         className="flex items-center justify-between"
       >
         <div>
-          <h2 className="text-lg font-medium text-bolt-elements-textPrimary">GitHub Integration</h2>
+          <h2 className="text-lg font-medium text-bolt-elements-textPrimary">{tr('GitHub Integration')}</h2>
         </div>
         <div className="flex items-center gap-2">
           <GithubLogo />
@@ -223,7 +225,7 @@ export default function GitHubTab() {
       </motion.div>
 
       <p className="text-sm text-bolt-elements-textSecondary">
-        Connect your GitHub account to access repositories and manage your projects directly from bolt.diy
+        {tr('Connect your GitHub account to access repositories and manage your projects directly from bolt.diy')}
       </p>
 
       {/* Connection Card */}
@@ -247,14 +249,14 @@ export default function GitHubTab() {
         onDisconnect={handleDisconnect}
         onTestConnection={handleTestConnection}
         connectionTest={connectionTest}
-        tokenPlaceholder="Enter your GitHub Personal Access Token"
-        description="Generate a token from your GitHub account settings"
+        tokenPlaceholder={tr('Enter your GitHub Personal Access Token')}
+        description={tr('Generate a token from your GitHub account settings')}
       />
 
       {/* Stats Panel */}
       {connection.user && connection.stats && (
         <ServiceStatsPanel
-          title="Statistics"
+          title={tr('Statistics')}
           stats={stats}
           lastUpdated={connection.stats.lastUpdated}
           isExpanded={isStatsExpanded}
@@ -266,12 +268,12 @@ export default function GitHubTab() {
       {/* Repositories List */}
       {connection.user && repoResources.length > 0 && (
         <ServiceResourceList
-          title="Repositories"
+          title={tr('Repositories')}
           resources={repoResources}
           actions={repoActions}
           isExpanded={isReposExpanded}
           onToggle={() => setIsReposExpanded(!isReposExpanded)}
-          emptyMessage="No repositories found"
+          emptyMessage={tr('No repositories found')}
           permissionEnabled={() => true}
         />
       )}
@@ -280,9 +282,9 @@ export default function GitHubTab() {
       {connection.user && (!connection.stats || repoResources.length === 0) && !isLoadingStats && (
         <div className="text-center py-12">
           <div className="i-ph:git-branch w-12 h-12 mx-auto mb-4 text-bolt-elements-textTertiary" />
-          <p className="text-bolt-elements-textSecondary">No repositories found in your GitHub account</p>
+          <p className="text-bolt-elements-textSecondary">{tr('No repositories found in your GitHub account')}</p>
           <Button variant="secondary" onClick={handleRefreshStats} className="mt-4">
-            Refresh Stats
+            {tr('Refresh Stats')}
           </Button>
         </div>
       )}

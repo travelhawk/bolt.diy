@@ -1,3 +1,5 @@
+import { t } from '~/lib/i18n/t';
+
 export interface WindowSize {
   name: string;
   width: number;
@@ -110,7 +112,7 @@ export function openPreviewWindow(
           <html>
           <head>
             <meta charset="utf-8">
-            <title>${size.name} Preview</title>
+            <title>${t('{name} Preview', { name: t(size.name) })}</title>
             <style>
               body {
                 margin: 0;

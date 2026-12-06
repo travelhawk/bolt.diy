@@ -13,6 +13,7 @@ import {
   Blocks,
 } from 'lucide-react';
 import type { TabType } from './types';
+import { t } from '~/lib/i18n';
 
 // GitLab icon component
 const GitLabIcon = () => (
@@ -70,7 +71,20 @@ export const TAB_ICONS: Record<TabType, React.ComponentType<{ className?: string
   plugins: Blocks,
 };
 
-export const TAB_LABELS: Record<TabType, string> = {
+/*
+ * Code-Raum: labels and descriptions are English source keys. Reading a value
+ * returns it translated for the active locale (see ~/lib/i18n).
+ */
+function localized<T extends Record<string, string>>(source: T): T {
+  return new Proxy(source, {
+    get: (target, key) => {
+      const value = Reflect.get(target, key);
+      return typeof value === 'string' ? t(value) : value;
+    },
+  });
+}
+
+export const TAB_LABELS: Record<TabType, string> = localized({
   profile: 'Profile',
   settings: 'Preferences',
   notifications: 'Notifications',
@@ -87,9 +101,9 @@ export const TAB_LABELS: Record<TabType, string> = {
   'event-logs': 'Event logs',
   mcp: 'MCP servers',
   plugins: 'Plugins',
-};
+});
 
-export const TAB_DESCRIPTIONS: Record<TabType, string> = {
+export const TAB_DESCRIPTIONS: Record<TabType, string> = localized({
   profile: 'Edit your name, avatar, or bio.',
   settings: 'Change the theme, language, or time zone.',
   notifications: 'Read notifications or mark them as read.',
@@ -106,6 +120,6 @@ export const TAB_DESCRIPTIONS: Record<TabType, string> = {
   'event-logs': 'Filter or export logs to troubleshoot Bolt.',
   mcp: 'Add server configurations and check which tools are available.',
   plugins: 'Browse the marketplace or install a plugin from a file.',
-};
+});
 
 export { DEFAULT_TAB_CONFIG } from './default-tab-config';

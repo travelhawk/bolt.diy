@@ -1,6 +1,7 @@
 import { memo, useEffect, useState } from 'react';
 import type { BundledLanguage } from 'shiki';
 import styles from './CodeBlock.module.scss';
+import { useT } from '~/lib/i18n';
 import { sanitizeCodeHtml } from '~/lib/security/sanitize';
 import { classNames } from '~/utils/classNames';
 import { createScopedLogger } from '~/utils/logger';
@@ -45,6 +46,7 @@ export const CodeBlock = memo(
     disableCopy = false,
     isStreaming = false,
   }: CodeBlockProps) => {
+    const t = useT();
     const [html, setHTML] = useState<string | undefined>(undefined);
     const [copied, setCopied] = useState(false);
 
@@ -122,7 +124,7 @@ export const CodeBlock = memo(
                   'before:opacity-100': copied,
                 },
               )}
-              title="Copy Code"
+              title={t('Copy Code')}
               onClick={() => copyToClipboard()}
             >
               <div className="i-ph:clipboard-text-duotone"></div>

@@ -4,6 +4,7 @@ import Cookies from 'js-cookie';
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { toast } from 'react-toastify';
 import { setSecureCookie } from '~/lib/api/secure-cookies';
+import { t } from '~/lib/i18n';
 import { webcontainer as webcontainerPromise } from '~/lib/webcontainer';
 import { markWorkspaceUsed } from '~/lib/webcontainer/workspace-usage';
 
@@ -46,7 +47,7 @@ export function useGit() {
   const gitClone = useCallback(
     async (url: string, retryCount = 0) => {
       if (!webcontainer || !fs || !ready) {
-        throw new Error('Webcontainer not initialized. Please try again later.');
+        throw new Error(t('Webcontainer not initialized. Please try again later.'));
       }
 
       fileData.current = {};
@@ -110,10 +111,12 @@ export function useGit() {
 
             console.log('Repository requires authentication:', baseUrl);
 
-            if (confirm('This repository requires authentication. Would you like to enter your GitHub credentials?')) {
+            if (
+              confirm(t('This repository requires authentication. Would you like to enter your GitHub credentials?'))
+            ) {
               auth = {
-                username: prompt('Enter username') || '',
-                password: prompt('Enter password or personal access token') || '',
+                username: prompt(t('Enter username')) || '',
+                password: prompt(t('Enter password or personal access token')) || '',
               };
               return auth;
             } else {
@@ -123,7 +126,9 @@ export function useGit() {
           onAuthFailure: (baseUrl, _auth) => {
             console.error(`Authentication failed for ${baseUrl}`);
             toast.error(
-              `Authentication failed for ${baseUrl.split('/')[2]}. Please check your credentials and try again.`,
+              t('Authentication failed for {host}. Please check your credentials and try again.', {
+                host: baseUrl.split('/')[2],
+              }),
             );
             throw new Error(
               `Authentication failed for ${baseUrl.split('/')[2]}. Please check your credentials and try again.`,
@@ -150,14 +155,14 @@ export function useGit() {
 
         // Check for common error patterns
         if (errorMessage.includes('Authentication failed')) {
-          toast.error(`Authentication failed. Please check your GitHub credentials and try again.`);
+          toast.error(t('Authentication failed. Please check your GitHub credentials and try again.'));
           throw error;
         } else if (
           errorMessage.includes('ENOTFOUND') ||
           errorMessage.includes('ETIMEDOUT') ||
           errorMessage.includes('ECONNREFUSED')
         ) {
-          toast.error(`Network error while connecting to repository. Please check your internet connection.`);
+          toast.error(t('Network error while connecting to repository. Please check your internet connection.'));
 
           // Retry for network errors, up to 3 times
           if (retryCount < 3) {
@@ -165,18 +170,20 @@ export function useGit() {
           }
 
           throw new Error(
-            `Failed to connect to repository after multiple attempts. Please check your internet connection.`,
+            t('Failed to connect to repository after multiple attempts. Please check your internet connection.'),
           );
         } else if (errorMessage.includes('404')) {
-          toast.error(`Repository not found. Please check the URL and make sure the repository exists.`);
-          throw new Error(`Repository not found. Please check the URL and make sure the repository exists.`);
+          toast.error(t('Repository not found. Please check the URL and make sure the repository exists.'));
+          throw new Error(t('Repository not found. Please check the URL and make sure the repository exists.'));
         } else if (errorMessage.includes('401')) {
-          toast.error(`Unauthorized access to repository. Please connect your GitHub account with proper permissions.`);
+          toast.error(
+            t('Unauthorized access to repository. Please connect your GitHub account with proper permissions.'),
+          );
           throw new Error(
-            `Unauthorized access to repository. Please connect your GitHub account with proper permissions.`,
+            t('Unauthorized access to repository. Please connect your GitHub account with proper permissions.'),
           );
         } else {
-          toast.error(`Failed to clone repository: ${errorMessage}`);
+          toast.error(t('Failed to clone repository: {error}', { error: errorMessage }));
           throw error;
         }
       }

@@ -2,6 +2,7 @@ import { useStore } from '@nanostores/react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { motion } from 'framer-motion';
 import type { TabType, Profile } from './types';
+import { useT } from '~/lib/i18n';
 import { DEFAULT_AVATAR, profileStore } from '~/lib/stores/profile';
 import { classNames } from '~/utils/classNames';
 
@@ -11,6 +12,7 @@ interface AvatarDropdownProps {
 }
 
 export const AvatarDropdown = ({ onSelectTab, onOpenDocs }: AvatarDropdownProps) => {
+  const t = useT();
   const profile = useStore(profileStore) as Profile;
 
   return (
@@ -18,7 +20,7 @@ export const AvatarDropdown = ({ onSelectTab, onOpenDocs }: AvatarDropdownProps)
       <DropdownMenu.Trigger asChild>
         <motion.button
           type="button"
-          aria-label={`Open profile menu for ${profile?.username || 'Guest User'}`}
+          aria-label={t('Open profile menu for {name}', { name: profile?.username || t('Guest User') })}
           className="flex h-12 w-full min-w-0 items-center justify-start gap-3 rounded-lg bg-transparent px-2 text-left transition-colors hover:bg-bolt-elements-background-depth-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
@@ -32,7 +34,7 @@ export const AvatarDropdown = ({ onSelectTab, onOpenDocs }: AvatarDropdownProps)
             />
           </span>
           <span className="min-w-0 truncate text-sm font-medium text-bolt-elements-textPrimary">
-            {profile?.username?.trim() || 'Guest User'}
+            {profile?.username?.trim() || t('Guest User')}
           </span>
         </motion.button>
       </DropdownMenu.Trigger>
@@ -59,7 +61,7 @@ export const AvatarDropdown = ({ onSelectTab, onOpenDocs }: AvatarDropdownProps)
             <div className="w-10 h-10 rounded-full overflow-hidden flex-shrink-0 bg-white dark:bg-gray-800 shadow-sm">
               <img
                 src={profile?.avatar || DEFAULT_AVATAR}
-                alt={profile?.username || 'Profile'}
+                alt={profile?.username || t('Profile')}
                 className={classNames('w-full h-full', 'object-cover', 'transform-gpu', 'image-rendering-crisp')}
                 loading="eager"
                 decoding="sync"
@@ -67,7 +69,7 @@ export const AvatarDropdown = ({ onSelectTab, onOpenDocs }: AvatarDropdownProps)
             </div>
             <div className="flex-1 min-w-0">
               <div className="font-medium text-sm text-gray-900 dark:text-white truncate">
-                {profile?.username || 'Guest User'}
+                {profile?.username || t('Guest User')}
               </div>
               {profile?.bio && <div className="text-xs text-gray-500 dark:text-gray-400 truncate">{profile.bio}</div>}
             </div>
@@ -86,7 +88,7 @@ export const AvatarDropdown = ({ onSelectTab, onOpenDocs }: AvatarDropdownProps)
             onClick={() => onSelectTab('profile')}
           >
             <div className="i-ph:user-circle w-4 h-4 text-gray-400 group-hover:text-purple-500 dark:group-hover:text-purple-400 transition-colors" />
-            Edit profile
+            {t('Edit profile')}
           </DropdownMenu.Item>
 
           <DropdownMenu.Item
@@ -102,7 +104,7 @@ export const AvatarDropdown = ({ onSelectTab, onOpenDocs }: AvatarDropdownProps)
             onClick={() => onSelectTab('settings')}
           >
             <div className="i-ph:gear-six w-4 h-4 text-gray-400 group-hover:text-purple-500 dark:group-hover:text-purple-400 transition-colors" />
-            Preferences
+            {t('Preferences')}
           </DropdownMenu.Item>
 
           <div className="my-1 border-t border-gray-200/50 dark:border-gray-800/50" />
@@ -122,7 +124,7 @@ export const AvatarDropdown = ({ onSelectTab, onOpenDocs }: AvatarDropdownProps)
             }
           >
             <div className="i-ph:bug w-4 h-4 text-gray-400 group-hover:text-purple-500 dark:group-hover:text-purple-400 transition-colors" />
-            Report a bug
+            {t('Report a bug')}
           </DropdownMenu.Item>
 
           <DropdownMenu.Item
@@ -145,7 +147,7 @@ export const AvatarDropdown = ({ onSelectTab, onOpenDocs }: AvatarDropdownProps)
             }}
           >
             <div className="i-ph:download w-4 h-4 text-gray-400 group-hover:text-purple-500 dark:group-hover:text-purple-400 transition-colors" />
-            Download debug log
+            {t('Download debug log')}
           </DropdownMenu.Item>
 
           <DropdownMenu.Item
@@ -161,7 +163,7 @@ export const AvatarDropdown = ({ onSelectTab, onOpenDocs }: AvatarDropdownProps)
             onClick={onOpenDocs}
           >
             <div className="i-ph:question w-4 h-4 text-gray-400 group-hover:text-purple-500 dark:group-hover:text-purple-400 transition-colors" />
-            Help and documentation
+            {t('Help and documentation')}
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

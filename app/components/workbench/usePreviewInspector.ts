@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { toast } from 'react-toastify';
 import type { ElementInfo } from './Inspector';
+import { t } from '~/lib/i18n';
 
 export function usePreviewInspector(
   iframeRef: RefObject<HTMLIFrameElement | null>,
@@ -37,7 +38,7 @@ export function usePreviewInspector(
         setInspectorUndoStack([]);
         setSelectedElement?.({ ...element, visualEdits: [] });
       } else if (event.data.type === 'INSPECTOR_PENDING_CHANGES') {
-        toast.info('Send the current visual edits or reset them before selecting another element.');
+        toast.info(t('Send the current visual edits or reset them before selecting another element.'));
       }
     };
 

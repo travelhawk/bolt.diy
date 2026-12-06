@@ -134,7 +134,7 @@ export function usePromptEnhancer() {
 
         if (!wasAborted) {
           const statusCode = (error as { statusCode?: number })?.statusCode;
-          const message = error instanceof Error ? error.message : 'Please try again.';
+          const message = error instanceof Error ? error.message : t('Please try again.');
 
           // Code-Raum: German texts; classroom API errors (code) already carry a German message.
           if (isParticipantStore.get()) {
@@ -151,8 +151,8 @@ export function usePromptEnhancer() {
 
           toast.error(
             statusCode === 429 || /rate limit|too many requests/i.test(message)
-              ? 'Prompt enhancement rate limited. Please try again shortly.'
-              : `Unable to enhance prompt: ${message}`,
+              ? t('Prompt enhancement rate limited. Please try again shortly.')
+              : t('Unable to enhance prompt: {error}', { error: message }),
           );
         }
       }

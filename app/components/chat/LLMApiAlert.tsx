@@ -78,7 +78,7 @@ export default function LlmErrorAlert({ alert, clearAlert }: Props) {
               transition={{ delay: 0.1 }}
               className="text-sm font-medium text-bolt-elements-textPrimary"
             >
-              {title}
+              {t(title)}
             </motion.h3>
 
             <motion.div

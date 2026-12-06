@@ -2,6 +2,10 @@ import { fireEvent, render, waitFor } from '@testing-library/react';
 import fc from 'fast-check';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ImportZipButton } from './ImportZipButton';
+import { setLocale } from '~/lib/i18n';
+
+// Upstream assertions use the English source text; Code-Raum defaults to German.
+setLocale('en');
 
 const { createZip, toastSuccess } = vi.hoisted(() => ({
   createZip: vi.fn(),

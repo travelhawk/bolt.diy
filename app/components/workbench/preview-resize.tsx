@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
+import { useT } from '~/lib/i18n';
 
 type ResizeSide = 'left' | 'right' | null;
 
@@ -162,6 +163,8 @@ export const ResizeHandle = ({
   side: 'left' | 'right';
   startResizing: (event: PointerEvent<HTMLDivElement>, side: 'left' | 'right') => void;
 }) => {
+  const t = useT();
+
   return (
     <div
       className={`resize-handle-${side}`}
@@ -188,7 +191,7 @@ export const ResizeHandle = ({
       onMouseOut={(e) =>
         (e.currentTarget.style.background = 'var(--bolt-elements-background-depth-3, rgba(0,0,0,.15))')
       }
-      title="Drag to resize width"
+      title={t('Drag to resize width')}
     >
       <GripIcon />
     </div>

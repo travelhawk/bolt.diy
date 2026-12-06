@@ -13,6 +13,7 @@ import { Dialog, DialogButton, DialogDescription, DialogRoot, DialogTitle } from
 import { SettingsButton, HelpButton } from '~/components/ui/SettingsButton';
 import { ThemeSwitch } from '~/components/ui/ThemeSwitch';
 import { useSearchFilter } from '~/lib/hooks/useSearchFilter';
+import { t, useT } from '~/lib/i18n';
 import { prefetchComponent } from '~/lib/performance/prefetch';
 import {
   db,
@@ -135,6 +136,7 @@ const ChatHistoryList = memo(
 );
 
 export const Menu = () => {
+  const tr = useT();
   const activeChatId = useStore(chatId);
   const menuRef = useRef<HTMLDivElement>(null);
   const [list, setList] = useState<ChatHistoryEntry[]>([]);
@@ -208,7 +210,7 @@ export const Menu = () => {
 
       deleteChat(item.id)
         .then(() => {
-          toast.success('Chat deleted successfully', {
+          toast.success(t('Chat deleted successfully'), {
             position: 'bottom-right',
             autoClose: 3000,
           });
@@ -224,7 +226,7 @@ export const Menu = () => {
         })
         .catch((error) => {
           console.error('Failed to delete chat:', error);
-          toast.error('Failed to delete conversation', {
+          toast.error(t('Failed to delete conversation'), {
             position: 'bottom-right',
             autoClose: 3000,
           });
@@ -269,11 +271,22 @@ export const Menu = () => {
 
       // Show appropriate toast message
       if (errors.length === 0) {
-        toast.success(`${deletedCount} chat${deletedCount === 1 ? '' : 's'} deleted successfully`);
+        toast.success(
+          deletedCount === 1
+            ? t('1 chat deleted successfully')
+            : t('{count} chats deleted successfully', { count: deletedCount }),
+        );
       } else {
-        toast.warning(`Deleted ${deletedCount} of ${itemsToDeleteIds.length} chats. ${errors.length} failed.`, {
-          autoClose: 5000,
-        });
+        toast.warning(
+          t('Deleted {deleted} of {total} chats. {failed} failed.', {
+            deleted: deletedCount,
+            total: itemsToDeleteIds.length,
+            failed: errors.length,
+          }),
+          {
+            autoClose: 5000,
+          },
+        );
       }
 
       // Reload the list after all deletions
@@ -316,14 +329,14 @@ export const Menu = () => {
 
   const handleBulkDeleteClick = useCallback(() => {
     if (selectedItems.length === 0) {
-      toast.info('Select at least one chat to delete');
+      toast.info(t('Select at least one chat to delete'));
       return;
     }
 
     const selectedChats = list.filter((item) => selectedItems.includes(item.id));
 
     if (selectedChats.length === 0) {
-      toast.error('Could not find selected chats');
+      toast.error(t('Could not find selected chats'));
       return;
     }
 
@@ -448,12 +461,12 @@ export const Menu = () => {
           <div className="flex items-center gap-3">
             <HelpButton onClick={() => setIsDocumentationOpen(true)} />
             <span className="font-medium text-sm text-bolt-elements-textPrimary truncate">
-              {participant?.participant.name || profile?.username || 'Guest User'}
+              {participant?.participant.name || profile?.username || tr('Guest User')}
             </span>
             <div className="flex items-center justify-center w-[32px] h-[32px] overflow-hidden bg-bolt-elements-background-depth-3 text-bolt-elements-textSecondary rounded-full shrink-0">
               <img
                 src={profile?.avatar || DEFAULT_AVATAR}
-                alt={profile?.username || 'User'}
+                alt={profile?.username || tr('User')}
                 className="w-full h-full object-cover"
                 loading="eager"
                 decoding="sync"
@@ -470,7 +483,7 @@ export const Menu = () => {
                 className="flex-1 flex gap-2 items-center bg-purple-50 dark:bg-purple-500/10 text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-500/20 rounded-lg px-4 py-2 transition-colors"
               >
                 <span className="inline-block i-ph:plus-circle h-4 w-4" />
-                <span className="text-sm font-medium">Start new chat</span>
+                <span className="text-sm font-medium">{tr('Start new chat')}</span>
               </a>
               <button
                 onClick={toggleSelectionMode}
@@ -480,7 +493,7 @@ export const Menu = () => {
                     ? 'bg-purple-600 dark:bg-purple-500 text-white border border-purple-700 dark:border-purple-600'
                     : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700',
                 )}
-                aria-label={selectionMode ? 'Exit selection mode' : 'Enter selection mode'}
+                aria-label={selectionMode ? tr('Exit selection mode') : tr('Enter selection mode')}
               >
                 <span className={selectionMode ? 'i-ph:x h-4 w-4' : 'i-ph:check-square h-4 w-4'} />
               </button>
@@ -492,18 +505,18 @@ export const Menu = () => {
               <input
                 className="w-full bg-bolt-elements-background-depth-2 relative pl-9 pr-3 py-2 rounded-lg focus:outline-none focus:ring-1 focus:ring-bolt-elements-borderColorActive/50 text-sm text-bolt-elements-textPrimary placeholder-bolt-elements-textTertiary border border-bolt-elements-borderColor"
                 type="search"
-                placeholder="Search chats..."
+                placeholder={tr('Search chats...')}
                 onChange={handleSearchChange}
-                aria-label="Search chats"
+                aria-label={tr('Search chats')}
               />
             </div>
           </div>
           <div className="flex items-center justify-between text-sm px-4 py-2">
-            <div className="font-medium text-gray-600 dark:text-gray-400">Your Chats</div>
+            <div className="font-medium text-gray-600 dark:text-gray-400">{tr('Your Chats')}</div>
             {selectionMode && (
               <div className="flex items-center gap-2">
                 <Button variant="ghost" size="sm" onClick={selectAll}>
-                  {selectedItems.length === filteredList.length ? 'Deselect all' : 'Select all'}
+                  {selectedItems.length === filteredList.length ? tr('Deselect all') : tr('Select all')}
                 </Button>
                 <Button
                   variant="destructive"
@@ -511,7 +524,7 @@ export const Menu = () => {
                   onClick={handleBulkDeleteClick}
                   disabled={selectedItems.length === 0}
                 >
-                  Delete selected
+                  {tr('Delete selected')}
                 </Button>
               </div>
             )}
@@ -519,7 +532,7 @@ export const Menu = () => {
           <div className="flex-1 overflow-auto modern-scrollbar px-3 pb-3">
             {filteredList.length === 0 && (
               <div className="px-4 text-gray-500 dark:text-gray-400 text-sm">
-                {list.length === 0 ? 'No previous conversations' : 'No matches found'}
+                {list.length === 0 ? tr('No previous conversations') : tr('No matches found')}
               </div>
             )}
             <DialogRoot open={dialogContent !== null}>
@@ -539,22 +552,22 @@ export const Menu = () => {
                 {dialogContent?.type === 'delete' && (
                   <>
                     <div className="p-6 bg-bolt-elements-background-depth-1">
-                      <DialogTitle className="text-bolt-elements-textPrimary">Delete Chat?</DialogTitle>
+                      <DialogTitle className="text-bolt-elements-textPrimary">{tr('Delete Chat?')}</DialogTitle>
                       <DialogDescription asChild>
                         <div className="mt-2 text-sm text-bolt-elements-textSecondary">
                           <p>
-                            You are about to delete{' '}
+                            {tr('You are about to delete')}{' '}
                             <span className="font-medium text-bolt-elements-textPrimary">
                               {dialogContent.item.description}
                             </span>
                           </p>
-                          <p className="mt-2">Are you sure you want to delete this chat?</p>
+                          <p className="mt-2">{tr('Are you sure you want to delete this chat?')}</p>
                         </div>
                       </DialogDescription>
                     </div>
                     <div className="flex justify-end gap-3 px-6 py-4 bg-bolt-elements-background-depth-2 border-t border-bolt-elements-borderColor">
                       <DialogButton type="secondary" onClick={closeDialog}>
-                        Cancel
+                        {tr('Cancel')}
                       </DialogButton>
                       <DialogButton
                         type="danger"
@@ -564,7 +577,7 @@ export const Menu = () => {
                           closeDialog();
                         }}
                       >
-                        Delete
+                        {tr('Delete')}
                       </DialogButton>
                     </div>
                   </>
@@ -572,12 +585,15 @@ export const Menu = () => {
                 {dialogContent?.type === 'bulkDelete' && (
                   <>
                     <div className="p-6 bg-bolt-elements-background-depth-1">
-                      <DialogTitle className="text-bolt-elements-textPrimary">Delete Selected Chats?</DialogTitle>
+                      <DialogTitle className="text-bolt-elements-textPrimary">
+                        {tr('Delete Selected Chats?')}
+                      </DialogTitle>
                       <DialogDescription asChild>
                         <div className="mt-2 text-sm text-bolt-elements-textSecondary">
                           <p>
-                            You are about to delete {dialogContent.items.length}{' '}
-                            {dialogContent.items.length === 1 ? 'chat' : 'chats'}:
+                            {dialogContent.items.length === 1
+                              ? tr('You are about to delete 1 chat:')
+                              : tr('You are about to delete {count} chats:', { count: dialogContent.items.length })}
                           </p>
                           <div className="mt-2 max-h-32 overflow-auto border border-bolt-elements-borderColor rounded-md bg-bolt-elements-background-depth-2 p-2">
                             <ul className="list-disc pl-5 space-y-1">
@@ -588,13 +604,13 @@ export const Menu = () => {
                               ))}
                             </ul>
                           </div>
-                          <p className="mt-3">Are you sure you want to delete these chats?</p>
+                          <p className="mt-3">{tr('Are you sure you want to delete these chats?')}</p>
                         </div>
                       </DialogDescription>
                     </div>
                     <div className="flex justify-end gap-3 px-6 py-4 bg-bolt-elements-background-depth-2 border-t border-bolt-elements-borderColor">
                       <DialogButton type="secondary" onClick={closeDialog}>
-                        Cancel
+                        {tr('Cancel')}
                       </DialogButton>
                       <DialogButton
                         type="danger"
@@ -609,7 +625,7 @@ export const Menu = () => {
                           closeDialog();
                         }}
                       >
-                        Delete
+                        {tr('Delete')}
                       </DialogButton>
                     </div>
                   </>
@@ -638,7 +654,7 @@ export const Menu = () => {
             'hover:bg-bolt-elements-background-depth-2',
             'transition-colors',
           )}
-          aria-label="Open sidebar"
+          aria-label={tr('Open sidebar')}
         >
           <div className="i-ph:caret-right text-gray-500 dark:text-gray-400" />
         </button>

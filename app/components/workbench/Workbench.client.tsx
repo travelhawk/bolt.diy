@@ -20,6 +20,7 @@ import {
 import { IconButton } from '~/components/ui/IconButton';
 import { Slider, type SliderOptions } from '~/components/ui/Slider';
 import useViewport from '~/lib/hooks';
+import { useT } from '~/lib/i18n';
 import { chatStore } from '~/lib/stores/chat';
 import { usePreviewStore } from '~/lib/stores/previews';
 import { streamingState } from '~/lib/stores/streaming';
@@ -89,6 +90,7 @@ const FileModifiedDropdown = memo(
     fileHistory: Record<string, FileHistory>;
     onSelectFile: (filePath: string) => void;
   }) => {
+    const t = useT();
     const modifiedFiles = Object.entries(fileHistory);
     const hasChanges = modifiedFiles.length > 0;
     const [searchQuery, setSearchQuery] = useState('');
@@ -116,7 +118,7 @@ const FileModifiedDropdown = memo(
         <Popover.Root>
           <Popover.Trigger asChild>
             <button className="flex items-center gap-2 px-3 py-1.5 text-sm rounded-lg bg-bolt-elements-background-depth-2 hover:bg-bolt-elements-background-depth-3 transition-colors text-bolt-elements-item-contentDefault">
-              <span>File Changes</span>
+              <span>{t('File Changes')}</span>
               {hasChanges && (
                 <span className="w-5 h-5 rounded-full bg-accent-500/20 text-accent-500 text-xs flex items-center justify-center border border-accent-500/30">
                   {modifiedFiles.length}
@@ -134,7 +136,7 @@ const FileModifiedDropdown = memo(
                 <div className="relative mx-2 mb-2">
                   <input
                     type="text"
-                    placeholder="Search files..."
+                    placeholder={t('Search files...')}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="w-full pl-8 pr-3 py-1.5 text-sm rounded-lg bg-bolt-elements-background-depth-1 border border-bolt-elements-borderColor focus:outline-none focus:ring-2 focus:ring-blue-500/50"
@@ -257,10 +259,10 @@ const FileModifiedDropdown = memo(
                         <div className="i-ph:file-dashed" />
                       </div>
                       <p className="text-sm font-medium text-bolt-elements-textPrimary">
-                        {searchQuery ? 'No matching files' : 'No modified files'}
+                        {searchQuery ? t('No matching files') : t('No modified files')}
                       </p>
                       <p className="text-xs text-bolt-elements-textTertiary mt-1">
-                        {searchQuery ? 'Try another search' : 'Changes will appear here as you edit'}
+                        {searchQuery ? t('Try another search') : t('Changes will appear here as you edit')}
                       </p>
                     </div>
                   )}
@@ -272,13 +274,13 @@ const FileModifiedDropdown = memo(
                   <button
                     onClick={() => {
                       navigator.clipboard.writeText(filteredFiles.map(([filePath]) => filePath).join('\n'));
-                      toast('File list copied to clipboard', {
+                      toast(t('File list copied to clipboard'), {
                         icon: <div className="i-ph:check-circle text-accent-500" />,
                       });
                     }}
                     className="w-full flex items-center justify-center gap-2 px-3 py-1.5 text-sm rounded-lg bg-bolt-elements-background-depth-1 hover:bg-bolt-elements-background-depth-3 transition-colors text-bolt-elements-textTertiary hover:text-bolt-elements-textPrimary"
                   >
-                    Copy File List
+                    {t('Copy File List')}
                   </button>
                 </div>
               )}
@@ -301,6 +303,17 @@ export const Workbench = memo(
     exportChat,
   }: WorkspaceProps) => {
     renderLogger.trace('Workbench');
+
+    const t = useT();
+
+    const localizedSliderOptions = useMemo<SliderOptions<WorkbenchViewType>>(
+      () => ({
+        left: { ...sliderOptions.left, text: t(sliderOptions.left.text) },
+        middle: sliderOptions.middle && { ...sliderOptions.middle, text: t(sliderOptions.middle.text) },
+        right: { ...sliderOptions.right, text: t(sliderOptions.right.text) },
+      }),
+      [t],
+    );
 
     const [fileHistory, setFileHistory] = useState<Record<string, FileHistory>>({});
 
@@ -389,9 +402,9 @@ export const Workbench = memo(
           previewStore.refreshAllPreviews();
         })
         .catch(() => {
-          toast.error('Failed to update file content');
+          toast.error(t('Failed to update file content'));
         });
-    }, []);
+    }, [t]);
 
     const onFileReset = useCallback(() => {
       workbenchStore.resetCurrentDocument();
@@ -408,14 +421,14 @@ export const Workbench = memo(
       try {
         const directoryHandle = await window.showDirectoryPicker();
         await workbenchStore.syncFiles(directoryHandle);
-        toast.success('Files synced successfully');
+        toast.success(t('Files synced successfully'));
       } catch (error) {
         console.error('Error syncing files:', error);
-        toast.error('Failed to sync files');
+        toast.error(t('Failed to sync files'));
       } finally {
         setIsSyncing(false);
       }
-    }, []);
+    }, [t]);
 
     return (
       chatStarted && (
@@ -448,7 +461,7 @@ export const Workbench = memo(
                       }
                     }}
                   />
-                  <Slider selected={selectedView} options={sliderOptions} setSelected={setSelectedView} />
+                  <Slider selected={selectedView} options={localizedSliderOptions} setSelected={setSelectedView} />
                   <div className="ml-auto" />
                   {selectedView === 'code' && (
                     <div className="flex overflow-y-auto">
@@ -462,7 +475,7 @@ export const Workbench = memo(
                             disabled={isSyncing || streaming}
                             className="rounded-md items-center justify-center [&:is(:disabled,.disabled)]:cursor-not-allowed [&:is(:disabled,.disabled)]:opacity-60 px-3 py-1.5 text-xs bg-accent-500 text-white hover:text-bolt-elements-item-contentAccent [&:not(:disabled,.disabled)]:hover:bg-bolt-elements-button-primary-backgroundHover outline-accent-500 flex gap-1.7"
                           >
-                            {isSyncing ? 'Syncing...' : 'Sync'}
+                            {isSyncing ? t('Syncing...') : t('Sync')}
                             <span className={classNames('i-ph:caret-down transition-transform')} />
                           </DropdownMenu.Trigger>
                           <DropdownMenu.Content
@@ -490,7 +503,7 @@ export const Workbench = memo(
                                 ) : (
                                   <div className="i-ph:cloud-arrow-down" />
                                 )}
-                                <span>{isSyncing ? 'Syncing...' : 'Sync Files'}</span>
+                                <span>{isSyncing ? t('Syncing...') : t('Sync Files')}</span>
                               </div>
                             </DropdownMenu.Item>
                           </DropdownMenu.Content>

@@ -1,4 +1,5 @@
 import { isToolUIPart, lastAssistantMessageIsCompleteWithToolCalls, type UIMessage } from 'ai';
+import { t } from '~/lib/i18n/t';
 import { getToolName, getToolOutput, getToolState } from '~/lib/persistence/messageMigration';
 import { TOOL_EXECUTION_DENIED, TOOL_EXECUTION_ERROR, TOOL_NO_EXECUTE_FUNCTION } from '~/utils/constants';
 
@@ -52,21 +53,21 @@ export function getToolDisplayError(part: unknown): string | undefined {
 
   if (output && typeof output === 'object') {
     if ('reason' in output && typeof output.reason === 'string') {
-      return output.reason;
+      return t(output.reason);
     }
 
     if ('error' in output && typeof output.error === 'string') {
-      return output.error;
+      return t(output.error);
     }
 
     if ('exitCode' in output && typeof output.exitCode === 'number') {
-      return `Command exited with code ${output.exitCode}.`;
+      return t('Command exited with code {code}.', { code: output.exitCode });
     }
   }
 
   if (part && typeof part === 'object' && 'errorText' in part && typeof part.errorText === 'string') {
-    return part.errorText;
+    return t(part.errorText);
   }
 
-  return typeof output === 'string' ? output : 'Tool execution failed.';
+  return typeof output === 'string' ? t(output) : t('Tool execution failed.');
 }

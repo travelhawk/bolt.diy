@@ -2,6 +2,7 @@ import { useStore } from '@nanostores/react';
 import { useState } from 'react';
 import { toast } from 'react-toastify';
 import { formatBuildFailureOutput } from './deployUtils';
+import { t } from '~/lib/i18n';
 import { chatId } from '~/lib/persistence/useChatHistory';
 import type { ActionCallbackData } from '~/lib/runtime/message-parser';
 import { vercelConnection } from '~/lib/stores/vercel';
@@ -16,12 +17,12 @@ export function useVercelDeploy() {
 
   const handleVercelDeploy = async () => {
     if (!vercelConn.user || !vercelConn.token) {
-      toast.error('Please connect to Vercel first in the settings tab!');
+      toast.error(t('Please connect to Vercel first in the settings tab!'));
       return false;
     }
 
     if (!currentChatId) {
-      toast.error('No active chat found');
+      toast.error(t('No active chat found'));
       return false;
     }
 
@@ -31,7 +32,7 @@ export function useVercelDeploy() {
       const artifact = workbenchStore.firstArtifact;
 
       if (!artifact) {
-        throw new Error('No active project found');
+        throw new Error(t('No active project found'));
       }
 
       // Create a deployment artifact for visual feedback
@@ -39,7 +40,7 @@ export function useVercelDeploy() {
       workbenchStore.addArtifact({
         id: deploymentId,
         messageId: deploymentId,
-        title: 'Vercel Deployment',
+        title: t('Vercel Deployment'),
         type: 'standalone',
       });
 
@@ -74,7 +75,7 @@ export function useVercelDeploy() {
           error: formatBuildFailureOutput(buildOutput?.output),
           source: 'vercel',
         });
-        throw new Error('Build failed');
+        throw new Error(t('Build failed'));
       }
 
       // Notify that build succeeded and deployment is starting
@@ -108,7 +109,7 @@ export function useVercelDeploy() {
       }
 
       if (!buildPathExists) {
-        throw new Error('Could not find build output directory. Please check your build configuration.');
+        throw new Error(t('Could not find build output directory. Please check your build configuration.'));
       }
 
       // Get all files recursively
@@ -204,7 +205,7 @@ export function useVercelDeploy() {
           error: data.error || 'Invalid deployment response',
           source: 'vercel',
         });
-        throw new Error(data.error || 'Invalid deployment response');
+        throw new Error(data.error || t('Invalid deployment response'));
       }
 
       if (data.project) {
@@ -218,12 +219,12 @@ export function useVercelDeploy() {
       });
 
       // Show success toast notification
-      toast.success(`🚀 Vercel deployment completed successfully!`);
+      toast.success(t('🚀 Vercel deployment completed successfully!'));
 
       return true;
     } catch (err) {
       console.error('Vercel deploy error:', err);
-      toast.error(err instanceof Error ? err.message : 'Vercel deployment failed');
+      toast.error(err instanceof Error ? err.message : t('Vercel deployment failed'));
 
       return false;
     } finally {

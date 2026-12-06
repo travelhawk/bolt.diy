@@ -26,6 +26,7 @@ import {
 } from './db';
 import { getMessageAnnotations, getMessageText, hasMessageFlag } from './messageMigration';
 import type { Snapshot } from './types';
+import { t } from '~/lib/i18n';
 import type { FileMap } from '~/lib/stores/files';
 import { logStore } from '~/lib/stores/logs'; // Import logStore
 import { workbenchStore } from '~/lib/stores/workbench';
@@ -170,7 +171,7 @@ export function useChatHistory({ loadHistory = true }: { loadHistory?: boolean }
       if (persistenceEnabled) {
         const error = new Error('Chat persistence is unavailable');
         logStore.logError('Chat persistence initialization failed', error);
-        toast.error('Chat persistence is unavailable');
+        toast.error(t('Chat persistence is unavailable'));
       }
 
       return cleanup;
@@ -297,7 +298,9 @@ export function useChatHistory({ loadHistory = true }: { loadHistory?: boolean }
           console.error(error);
 
           logStore.logError('Failed to load chat messages or snapshot', error);
-          toast.error('Failed to load chat: ' + (error instanceof Error ? error.message : 'Unknown error'));
+          toast.error(
+            t('Failed to load chat: {error}', { error: error instanceof Error ? error.message : t('Unknown error') }),
+          );
 
           try {
             await serializeFilesystemTransition(async () => {
@@ -402,7 +405,7 @@ export function useChatHistory({ loadHistory = true }: { loadHistory?: boolean }
         await setSnapshot(db, chatRecordId, snapshot);
       } catch (error) {
         console.error('Failed to save snapshot:', error);
-        toast.error('Failed to save chat snapshot.');
+        toast.error(t('Failed to save chat snapshot.'));
         throw error;
       }
     },
@@ -457,7 +460,7 @@ export function useChatHistory({ loadHistory = true }: { loadHistory?: boolean }
         await setMessages(db, id, initialMessages, chatUrlIdRef.current, description.get(), undefined, metadata);
         chatMetadata.set(metadata);
       } catch (error) {
-        toast.error('Failed to update chat metadata');
+        toast.error(t('Failed to update chat metadata'));
         console.error(error);
       }
     },
@@ -555,7 +558,7 @@ export function useChatHistory({ loadHistory = true }: { loadHistory?: boolean }
 
         if (!finalChatId) {
           console.error('Cannot save messages, chat ID is not set.');
-          toast.error('Failed to save chat messages: Chat ID missing.');
+          toast.error(t('Failed to save chat messages: Chat ID missing.'));
 
           return;
         }
@@ -624,9 +627,9 @@ export function useChatHistory({ loadHistory = true }: { loadHistory?: boolean }
       try {
         const newId = await duplicateChat(db, listItemId);
         navigate(`/chat/${newId}`);
-        toast.success('Chat duplicated successfully');
+        toast.success(t('Chat duplicated successfully'));
       } catch (error) {
-        toast.error('Failed to duplicate chat');
+        toast.error(t('Failed to duplicate chat'));
         console.log(error);
       }
     },
@@ -638,12 +641,12 @@ export function useChatHistory({ loadHistory = true }: { loadHistory?: boolean }
       try {
         const newId = await createChatFromMessages(db, description, messages, metadata);
         navigate(`/chat/${newId}`);
-        toast.success('Chat imported successfully');
+        toast.success(t('Chat imported successfully'));
       } catch (error) {
         if (error instanceof Error) {
-          toast.error('Failed to import chat: ' + error.message);
+          toast.error(t('Failed to import chat: {error}', { error: error.message }));
         } else {
-          toast.error('Failed to import chat');
+          toast.error(t('Failed to import chat'));
         }
       }
     },

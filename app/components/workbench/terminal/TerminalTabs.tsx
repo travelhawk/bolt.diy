@@ -6,6 +6,7 @@ import { Panel, type PanelImperativeHandle } from 'react-resizable-panels';
 import { Terminal, type TerminalRef } from './Terminal';
 import { TerminalManager } from './TerminalManager';
 import { IconButton } from '~/components/ui/IconButton';
+import { useT } from '~/lib/i18n';
 import {
   addTerminalContext,
   terminalCommandHistory,
@@ -26,6 +27,7 @@ const MINIMIZED_TERMINAL_SIZE = '34px';
 const MINIMIZED_TERMINAL_HEIGHT = 34;
 
 export const TerminalTabs = memo(() => {
+  const t = useT();
   const showTerminal = useStore(workbenchStore.showTerminal);
   const theme = useStore(themeStore);
   const commandHistory = useStore(terminalCommandHistory);
@@ -136,7 +138,7 @@ export const TerminalTabs = memo(() => {
           <button
             type="button"
             className="flex items-center gap-2 px-3 py-1 rounded-md bg-transparent text-sm text-bolt-elements-textPrimary hover:bg-bolt-elements-terminals-buttonBackground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bolt-elements-focus"
-            title="Expand terminal"
+            title={t('Expand terminal')}
             onClick={() => {
               terminalPanelRef.current?.resize(`${DEFAULT_TERMINAL_SIZE}%`);
               workbenchStore.toggleTerminal(true);
@@ -206,8 +208,8 @@ export const TerminalTabs = memo(() => {
                       />
                       <button
                         type="button"
-                        title="Close terminal"
-                        aria-label={`Close ${terminalName}`}
+                        title={t('Close terminal')}
+                        aria-label={t('Close {name}', { name: terminalName })}
                         className="rounded-full bg-transparent p-1 text-bolt-elements-textSecondary hover:bg-bolt-elements-item-backgroundActive hover:text-bolt-elements-textPrimary"
                         onClick={() => closeTerminal(index)}
                       >
@@ -218,10 +220,12 @@ export const TerminalTabs = memo(() => {
                 </React.Fragment>
               );
             })}
-            {terminalCount < MAX_TERMINALS && <IconButton icon="i-ph:plus" size="md" onClick={addTerminal} />}
+            {terminalCount < MAX_TERMINALS && (
+              <IconButton icon="i-ph:plus" size="md" title={t('New terminal')} onClick={addTerminal} />
+            )}
             <IconButton
               icon="i-ph:arrow-clockwise"
-              title="Reset Terminal"
+              title={t('Reset Terminal')}
               size="md"
               onClick={() => {
                 const ref = terminalRefs.current.get(activeTerminal);
@@ -242,7 +246,7 @@ export const TerminalTabs = memo(() => {
             <IconButton
               className="ml-auto"
               icon="i-ph:minus"
-              title="Minimize terminal"
+              title={t('Minimize terminal')}
               size="md"
               onClick={() => {
                 terminalPanelRef.current?.resize(MINIMIZED_TERMINAL_SIZE);
@@ -322,6 +326,8 @@ function TerminalContextMenu({
   commands: TerminalCommandRecord[];
   className?: string;
 }) {
+  const t = useT();
+
   const attachBuffer = (kind: Extract<TerminalContextKind, 'last-lines' | 'session' | 'selection'>) => {
     const terminal = getTerminal();
 
@@ -363,8 +369,8 @@ function TerminalContextMenu({
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
-          title="Add terminal output to chat"
-          aria-label={`Add ${terminalName} output to chat`}
+          title={t('Add terminal output to chat')}
+          aria-label={t('Add {name} output to chat', { name: terminalName })}
           className={classNames(
             'rounded-md bg-transparent p-1.5 hover:bg-bolt-elements-item-backgroundActive',
             className ?? 'text-bolt-elements-textTertiary hover:text-bolt-elements-textPrimary',
@@ -398,21 +404,21 @@ function TerminalContextMenu({
               onSelect={() => attachCommand(failedCommand, true)}
             >
               <span className="i-ph:warning-circle mr-2 inline-block" />
-              Send error to chat
+              {t('Send error to chat')}
             </DropdownMenu.Item>
           )}
-          <ContextMenuItem onSelect={() => attachBuffer('last-lines')}>Attach last 100 lines</ContextMenuItem>
-          <ContextMenuItem onSelect={() => attachBuffer('session')}>Attach whole session</ContextMenuItem>
+          <ContextMenuItem onSelect={() => attachBuffer('last-lines')}>{t('Attach last 100 lines')}</ContextMenuItem>
+          <ContextMenuItem onSelect={() => attachBuffer('session')}>{t('Attach whole session')}</ContextMenuItem>
           <DropdownMenu.Item
             className="cursor-pointer rounded-md px-3 py-2 text-sm text-bolt-elements-textPrimary outline-none hover:bg-bolt-elements-item-backgroundActive focus:bg-bolt-elements-item-backgroundActive"
             onSelect={() => attachBuffer('selection')}
           >
-            Attach selected output
+            {t('Attach selected output')}
           </DropdownMenu.Item>
           {commands.length > 0 && (
             <>
               <DropdownMenu.Separator className="my-1 h-px bg-bolt-elements-borderColor" />
-              <div className="px-3 py-1 text-xs text-bolt-elements-textTertiary">Recent Bolt commands</div>
+              <div className="px-3 py-1 text-xs text-bolt-elements-textTertiary">{t('Recent Bolt commands')}</div>
               {commands.slice(0, 10).map((command) => (
                 <DropdownMenu.Item
                   key={command.id}
@@ -427,7 +433,8 @@ function TerminalContextMenu({
                     }
                   />
                   <span className="inline-block max-w-[240px] truncate align-bottom">
-                    {command.command} {command.exitCode === 0 ? '' : `(exit ${command.exitCode})`}
+                    {command.command}{' '}
+                    {command.exitCode === 0 ? '' : `(${t('exit {code}', { code: command.exitCode ?? '' })})`}
                   </span>
                 </DropdownMenu.Item>
               ))}

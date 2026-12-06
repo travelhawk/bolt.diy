@@ -8,6 +8,7 @@ import { ServiceStatsPanel } from '~/components/@settings/shared/ServiceStatsPan
 import { Badge } from '~/components/ui/Badge';
 import { Button } from '~/components/ui/Button';
 import { useConnectionTest } from '~/lib/hooks/useConnectionTest';
+import { t, useT } from '~/lib/i18n';
 import {
   supabaseConnection,
   updateSupabaseConnection,
@@ -49,6 +50,7 @@ function requestSupabaseAccount(token: string) {
 }
 
 export default function SupabaseTab() {
+  const tr = useT();
   const connection = useStore(supabaseConnection);
   const isConnecting = useStore(supabaseConnecting);
   const isLoadingStats = useStore(isFetchingStats);
@@ -61,7 +63,7 @@ export default function SupabaseTab() {
   // Service-specific connection logic
   const handleConnect = async (): Promise<void> => {
     if (!tokenInput.trim()) {
-      toast.error('Please provide a valid Supabase token');
+      toast.error(t('Please provide a valid Supabase token'));
       return;
     }
 
@@ -70,7 +72,7 @@ export default function SupabaseTab() {
       const response = await requestSupabaseAccount(tokenInput);
 
       if (!response.ok) {
-        throw new Error(`Connection failed: ${response.status}`);
+        throw new Error(t('Connection failed: {status}', { status: response.status }));
       }
 
       const data = (await response.json()) as any;
@@ -82,10 +84,10 @@ export default function SupabaseTab() {
         stats: data.stats,
       });
 
-      toast.success(`Connected to Supabase as ${data.user.email}`);
+      toast.success(t('Connected to Supabase as {account}', { account: data.user.email }));
       setTokenInput(''); // Clear input after successful connection
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Failed to connect to Supabase';
+      const errorMessage = error instanceof Error ? error.message : t('Failed to connect to Supabase');
       toast.error(errorMessage);
       throw error;
     }
@@ -107,16 +109,16 @@ export default function SupabaseTab() {
       localStorage.removeItem('supabaseCredentials');
     }
 
-    toast.success('Disconnected from Supabase');
+    toast.success(t('Disconnected from Supabase'));
   };
 
   const handleRefreshStats = async (): Promise<void> => {
     if (!connection.token) {
-      throw new Error('No connection available');
+      throw new Error(t('No connection available'));
     }
 
     await fetchSupabaseStats(connection.token);
-    toast.success('Supabase stats refreshed');
+    toast.success(t('Supabase stats refreshed'));
   };
 
   const { testResult: connectionTest, testConnection: handleTestConnection } = useConnectionTest({
@@ -126,7 +128,7 @@ export default function SupabaseTab() {
 
   const handleProjectSelect = async (projectId: string) => {
     if (!connection.token) {
-      toast.error('Not connected to Supabase');
+      toast.error(t('Not connected to Supabase'));
       return;
     }
 
@@ -142,10 +144,10 @@ export default function SupabaseTab() {
             supabaseUrl: result.supabaseUrl,
           },
         });
-        toast.success('Project credentials fetched successfully');
+        toast.success(t('Project credentials fetched successfully'));
       }
     } catch {
-      toast.error('Failed to fetch project credentials');
+      toast.error(t('Failed to fetch project credentials'));
     }
   };
 
@@ -162,17 +164,17 @@ export default function SupabaseTab() {
 
     return [
       {
-        label: 'Total Projects',
+        label: tr('Total Projects'),
         value: connection.stats.totalProjects || 0,
         icon: 'i-ph:database',
       },
       {
-        label: 'Selected Project',
+        label: tr('Selected Project'),
         value: connection.selectedProjectId ? '1' : '0',
         icon: 'i-ph:check-circle',
       },
     ];
-  }, [connection.stats, connection.selectedProjectId]);
+  }, [connection.stats, connection.selectedProjectId, tr]);
 
   // Prepare projects for resource list
   const projectResources = useMemo(() => {
@@ -183,19 +185,19 @@ export default function SupabaseTab() {
     return connection.stats.projects.map((project: SupabaseProject) => ({
       id: project.id,
       name: project.name,
-      description: `Region: ${project.region} • Status: ${project.status}`,
+      description: tr('Region: {region} • Status: {status}', { region: project.region, status: project.status }),
       status: project.status,
       statusVariant: (project.status === 'active' ? 'success' : 'default') as 'default' | 'success',
       updatedAt: project.created_at,
       metadata: project,
     }));
-  }, [connection.stats?.projects]);
+  }, [connection.stats?.projects, tr]);
 
   // Define actions for projects
   const projectActions = useMemo(
     () => [
       {
-        name: 'Select Project',
+        name: tr('Select Project'),
         icon: 'i-ph:check-circle',
         permissionId: 'select_project',
         action: async (resource: (typeof projectResources)[0]) => {
@@ -203,7 +205,7 @@ export default function SupabaseTab() {
         },
       },
       {
-        name: 'View Dashboard',
+        name: tr('View Dashboard'),
         icon: 'i-ph:eye',
         permissionId: 'view_dashboard',
         action: async (resource: (typeof projectResources)[0]) => {
@@ -211,7 +213,7 @@ export default function SupabaseTab() {
         },
       },
     ],
-    [connection.token],
+    [connection.token, tr],
   );
 
   return (
@@ -223,7 +225,7 @@ export default function SupabaseTab() {
         className="flex items-center justify-between"
       >
         <div>
-          <h2 className="text-lg font-medium text-bolt-elements-textPrimary">Supabase Integration</h2>
+          <h2 className="text-lg font-medium text-bolt-elements-textPrimary">{tr('Supabase Integration')}</h2>
         </div>
         <div className="flex items-center gap-2">
           <SupabaseLogo />
@@ -231,7 +233,7 @@ export default function SupabaseTab() {
       </motion.div>
 
       <p className="text-sm text-bolt-elements-textSecondary">
-        Connect your Supabase account to manage your projects and databases directly from bolt.diy
+        {tr('Connect your Supabase account to manage your projects and databases directly from bolt.diy')}
       </p>
 
       {/* Connection Card */}
@@ -253,21 +255,21 @@ export default function SupabaseTab() {
         onDisconnect={handleDisconnect}
         onTestConnection={handleTestConnection}
         connectionTest={connectionTest}
-        tokenPlaceholder="Enter your Supabase Access Token"
-        description="Generate a token from your Supabase account settings"
+        tokenPlaceholder={tr('Enter your Supabase Access Token')}
+        description={tr('Generate a token from your Supabase account settings')}
       />
 
       {/* Selected Project Credentials */}
       {connection.user && connection.credentials && connection.selectedProjectId && (
         <div className="border border-bolt-elements-borderColor rounded-lg p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-bolt-elements-textPrimary">Project Credentials</h3>
-            <Badge variant="success">Connected</Badge>
+            <h3 className="text-sm font-medium text-bolt-elements-textPrimary">{tr('Project Credentials')}</h3>
+            <Badge variant="success">{tr('Connected')}</Badge>
           </div>
 
           <div className="space-y-2 text-sm">
             <div>
-              <label className="text-bolt-elements-textSecondary">Project ID:</label>
+              <label className="text-bolt-elements-textSecondary">{tr('Project ID:')}</label>
               <p className="text-bolt-elements-textPrimary font-mono">{connection.selectedProjectId}</p>
             </div>
             {connection.credentials.supabaseUrl && (
@@ -296,10 +298,10 @@ export default function SupabaseTab() {
                 selectedProjectId: '',
                 credentials: undefined,
               });
-              toast.success('Project deselected');
+              toast.success(t('Project deselected'));
             }}
           >
-            Deselect Project
+            {tr('Deselect Project')}
           </Button>
         </div>
       )}
@@ -307,7 +309,7 @@ export default function SupabaseTab() {
       {/* Stats Panel */}
       {connection.user && connection.stats && (
         <ServiceStatsPanel
-          title="Statistics"
+          title={tr('Statistics')}
           stats={stats}
           lastUpdated={connection.stats.lastUpdated}
           isExpanded={isStatsExpanded}
@@ -319,12 +321,12 @@ export default function SupabaseTab() {
       {/* Projects List */}
       {connection.user && projectResources.length > 0 && (
         <ServiceResourceList
-          title="Projects"
+          title={tr('Projects')}
           resources={projectResources}
           actions={projectActions}
           isExpanded={isProjectsExpanded}
           onToggle={() => setIsProjectsExpanded(!isProjectsExpanded)}
-          emptyMessage="No projects found"
+          emptyMessage={tr('No projects found')}
           permissionEnabled={() => true}
         />
       )}
@@ -333,9 +335,9 @@ export default function SupabaseTab() {
       {connection.user && (!connection.stats || projectResources.length === 0) && !isLoadingStats && (
         <div className="text-center py-12">
           <div className="i-ph:database w-12 h-12 mx-auto mb-4 text-bolt-elements-textTertiary" />
-          <p className="text-bolt-elements-textSecondary">No projects found in your Supabase account</p>
+          <p className="text-bolt-elements-textSecondary">{tr('No projects found in your Supabase account')}</p>
           <Button variant="secondary" onClick={handleRefreshStats} className="mt-4">
-            Refresh Stats
+            {tr('Refresh Stats')}
           </Button>
         </div>
       )}

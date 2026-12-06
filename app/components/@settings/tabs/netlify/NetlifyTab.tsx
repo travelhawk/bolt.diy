@@ -8,6 +8,7 @@ import { ServiceResourceList } from '~/components/@settings/shared/ServiceResour
 import { ServiceStatsPanel } from '~/components/@settings/shared/ServiceStatsPanel';
 import { Button } from '~/components/ui/Button';
 import { useConnectionTest } from '~/lib/hooks/useConnectionTest';
+import { t, useT } from '~/lib/i18n';
 import { fetchNetlify } from '~/lib/services/netlifyApi';
 import {
   netlifyConnection,
@@ -20,6 +21,7 @@ import {
 import type { NetlifySite, NetlifyUser } from '~/types/netlify';
 
 export default function NetlifyTab() {
+  const tr = useT();
   const connection = useStore(netlifyConnection);
   const isConnecting = useStore(netlifyConnecting);
   const isLoadingStats = useStore(isFetchingStats);
@@ -32,7 +34,7 @@ export default function NetlifyTab() {
   // Service-specific connection logic
   const handleConnect = async (): Promise<void> => {
     if (!tokenInput.trim()) {
-      toast.error('Please provide a valid Netlify token');
+      toast.error(t('Please provide a valid Netlify token'));
       return;
     }
 
@@ -41,7 +43,7 @@ export default function NetlifyTab() {
       const response = await fetchNetlify(tokenInput, '/user');
 
       if (!response.ok) {
-        throw new Error(`Connection failed: ${response.status} ${response.statusText}`);
+        throw new Error(t('Connection failed: {status}', { status: `${response.status} ${response.statusText}` }));
       }
 
       const userData = (await response.json()) as NetlifyUser;
@@ -55,10 +57,10 @@ export default function NetlifyTab() {
       // Fetch stats
       await fetchNetlifyStatsViaAPI(tokenInput);
 
-      toast.success(`Connected to Netlify as ${userData.email}`);
+      toast.success(t('Connected to Netlify as {account}', { account: userData.email }));
       setTokenInput(''); // Clear input after successful connection
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Failed to connect to Netlify';
+      const errorMessage = error instanceof Error ? error.message : t('Failed to connect to Netlify');
       toast.error(errorMessage);
       throw error;
     }
@@ -76,16 +78,16 @@ export default function NetlifyTab() {
       localStorage.removeItem('netlify_connection');
     }
 
-    toast.success('Disconnected from Netlify');
+    toast.success(t('Disconnected from Netlify'));
   };
 
   const handleRefreshStats = async (): Promise<void> => {
     if (!connection.token) {
-      throw new Error('No connection available');
+      throw new Error(t('No connection available'));
     }
 
     await fetchNetlifyStatsViaAPI(connection.token);
-    toast.success('Netlify stats refreshed');
+    toast.success(t('Netlify stats refreshed'));
   };
 
   const { testResult: connectionTest, testConnection: handleTestConnection } = useConnectionTest({
@@ -106,22 +108,22 @@ export default function NetlifyTab() {
 
     return [
       {
-        label: 'Total Sites',
+        label: tr('Total Sites'),
         value: connection.stats.totalSites || 0,
         icon: 'i-ph:globe',
       },
       {
-        label: 'Total Deploys',
+        label: tr('Total Deploys'),
         value: connection.stats.totalDeploys || 0,
         icon: 'i-ph:rocket-launch',
       },
       {
-        label: 'Active Builds',
+        label: tr('Active Builds'),
         value: connection.stats.totalBuilds || 0,
         icon: 'i-ph:hammer',
       },
     ];
-  }, [connection.stats]);
+  }, [connection.stats, tr]);
 
   // Prepare sites for resource list
   const siteResources = useMemo(() => {
@@ -140,13 +142,13 @@ export default function NetlifyTab() {
       updatedAt: site.updated_at,
       metadata: site,
     }));
-  }, [connection.stats?.sites]);
+  }, [connection.stats?.sites, tr]);
 
   // Define actions for sites
   const siteActions = useMemo(
     () => [
       {
-        name: 'View Site',
+        name: tr('View Site'),
         icon: 'i-ph:eye',
         permissionId: 'view_site',
         action: async (resource: (typeof siteResources)[0]) => {
@@ -154,7 +156,7 @@ export default function NetlifyTab() {
         },
       },
       {
-        name: 'View Live Site',
+        name: tr('View Live Site'),
         icon: 'i-ph:globe',
         permissionId: 'view_live_site',
         action: async (resource: (typeof siteResources)[0]) => {
@@ -163,12 +165,12 @@ export default function NetlifyTab() {
         },
       },
       {
-        name: 'Trigger Deploy',
+        name: tr('Trigger Deploy'),
         icon: 'i-ph:rocket-launch',
         permissionId: 'trigger_deploy',
         action: async (resource: (typeof siteResources)[0]) => {
           if (!connection.token) {
-            throw new Error('Not connected to Netlify');
+            throw new Error(t('Not connected to Netlify'));
           }
 
           const response = await fetchNetlify(connection.token, '/sites/' + resource.id + '/builds', {
@@ -177,15 +179,15 @@ export default function NetlifyTab() {
           });
 
           if (!response.ok) {
-            throw new Error('Failed to trigger deploy');
+            throw new Error(t('Failed to trigger deploy'));
           }
 
-          toast.success(`Deploy triggered for ${resource.name}`);
+          toast.success(t('Deploy triggered for {name}', { name: resource.name }));
           await handleRefreshStats();
         },
       },
     ],
-    [connection.token],
+    [connection.token, tr],
   );
 
   return (
@@ -197,7 +199,7 @@ export default function NetlifyTab() {
         className="flex items-center justify-between"
       >
         <div>
-          <h2 className="text-lg font-medium text-bolt-elements-textPrimary">Netlify Integration</h2>
+          <h2 className="text-lg font-medium text-bolt-elements-textPrimary">{tr('Netlify Integration')}</h2>
         </div>
         <div className="flex items-center gap-2">
           <NetlifyLogo />
@@ -205,7 +207,7 @@ export default function NetlifyTab() {
       </motion.div>
 
       <p className="text-sm text-bolt-elements-textSecondary">
-        Connect your Netlify account to deploy and manage your sites directly from bolt.diy
+        {tr('Connect your Netlify account to deploy and manage your sites directly from bolt.diy')}
       </p>
 
       {/* Connection Card */}
@@ -229,14 +231,14 @@ export default function NetlifyTab() {
         onDisconnect={handleDisconnect}
         onTestConnection={handleTestConnection}
         connectionTest={connectionTest}
-        tokenPlaceholder="Enter your Netlify Personal Access Token"
-        description="Generate a token from your Netlify account settings"
+        tokenPlaceholder={tr('Enter your Netlify Personal Access Token')}
+        description={tr('Generate a token from your Netlify account settings')}
       />
 
       {/* Stats Panel */}
       {connection.user && connection.stats && (
         <ServiceStatsPanel
-          title="Statistics"
+          title={tr('Statistics')}
           stats={stats}
           lastUpdated={connection.stats.lastUpdated}
           isExpanded={isStatsExpanded}
@@ -248,12 +250,12 @@ export default function NetlifyTab() {
       {/* Sites List */}
       {connection.user && siteResources.length > 0 && (
         <ServiceResourceList
-          title="Sites"
+          title={tr('Sites')}
           resources={siteResources}
           actions={siteActions}
           isExpanded={isSitesExpanded}
           onToggle={() => setIsSitesExpanded(!isSitesExpanded)}
-          emptyMessage="No sites found"
+          emptyMessage={tr('No sites found')}
           permissionEnabled={() => true}
         />
       )}
@@ -262,9 +264,9 @@ export default function NetlifyTab() {
       {connection.user && (!connection.stats || siteResources.length === 0) && !isLoadingStats && (
         <div className="text-center py-12">
           <div className="i-ph:globe w-12 h-12 mx-auto mb-4 text-bolt-elements-textTertiary" />
-          <p className="text-bolt-elements-textSecondary">No sites found in your Netlify account</p>
+          <p className="text-bolt-elements-textSecondary">{tr('No sites found in your Netlify account')}</p>
           <Button variant="secondary" onClick={handleRefreshStats} className="mt-4">
-            Refresh Stats
+            {tr('Refresh Stats')}
           </Button>
         </div>
       )}

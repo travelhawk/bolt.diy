@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import React from 'react';
 import type { BaseRepository, DeploymentState } from './types';
 import { SearchInput, EmptyState, Badge } from '~/components/ui';
+import { useT } from '~/lib/i18n';
 import { formatSize } from '~/utils/formatSize';
 
 interface DeploymentDialogProps<TRepo extends BaseRepository> {
@@ -35,6 +36,7 @@ export function DeploymentDialog<TRepo extends BaseRepository>({
   AuthDialogComponent: authDialogComponent,
   renderRepositoryItem,
 }: DeploymentDialogProps<TRepo>) {
+  const t = useT();
   const AuthDialog = authDialogComponent;
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -63,10 +65,10 @@ export function DeploymentDialog<TRepo extends BaseRepository>({
 
               <div className="text-center">
                 <Dialog.Title className="text-2xl font-semibold text-bolt-elements-textPrimary mb-2">
-                  Successfully Deployed to {serviceName}!
+                  {t('Successfully Deployed to {service}!', { service: serviceName })}
                 </Dialog.Title>
                 <p className="text-bolt-elements-textSecondary">
-                  Your project has been pushed to your {serviceName} repository.
+                  {t('Your project has been pushed to your {service} repository.', { service: serviceName })}
                 </p>
               </div>
 
@@ -76,7 +78,7 @@ export function DeploymentDialog<TRepo extends BaseRepository>({
                   <div className="flex items-center gap-3">
                     {serviceIcon}
                     <div>
-                      <p className="text-sm text-bolt-elements-textSecondary">Repository</p>
+                      <p className="text-sm text-bolt-elements-textSecondary">{t('Repository')}</p>
                       <a
                         href={state.createdRepoUrl}
                         target="_blank"
@@ -93,7 +95,7 @@ export function DeploymentDialog<TRepo extends BaseRepository>({
                     rel="noopener noreferrer"
                     className="flex items-center gap-2 px-4 py-2 bg-bolt-elements-button-primary-background hover:bg-bolt-elements-button-primary-backgroundHover text-bolt-elements-button-primary-text rounded-lg transition-colors"
                   >
-                    <span>View Repository</span>
+                    <span>{t('View Repository')}</span>
                     <div className="i-ph:arrow-square-out" />
                   </a>
                 </div>
@@ -103,7 +105,7 @@ export function DeploymentDialog<TRepo extends BaseRepository>({
               {state.pushedFiles.length > 0 && (
                 <div className="space-y-2">
                   <h3 className="text-sm font-medium text-bolt-elements-textPrimary">
-                    Files Pushed ({state.pushedFiles.length})
+                    {t('Files Pushed ({count})', { count: state.pushedFiles.length })}
                   </h3>
                   <div className="bg-bolt-elements-background-depth-2 rounded-lg p-3 max-h-48 overflow-y-auto">
                     <div className="space-y-1">
@@ -127,7 +129,7 @@ export function DeploymentDialog<TRepo extends BaseRepository>({
                   onClick={onClose}
                   className="px-6 py-2 bg-bolt-elements-button-primary-background hover:bg-bolt-elements-button-primary-backgroundHover text-bolt-elements-button-primary-text rounded-lg transition-colors"
                 >
-                  Close
+                  {t('Close')}
                 </button>
               </div>
             </motion.div>
@@ -149,7 +151,7 @@ export function DeploymentDialog<TRepo extends BaseRepository>({
               <div className="flex items-center gap-3">
                 {serviceIcon}
                 <Dialog.Title className="text-xl font-semibold text-bolt-elements-textPrimary">
-                  Deploy to {serviceName}
+                  {t('Deploy to {service}', { service: serviceName })}
                 </Dialog.Title>
               </div>
               <Dialog.Close className="text-bolt-elements-textSecondary hover:text-bolt-elements-textPrimary transition-colors">
@@ -162,9 +164,11 @@ export function DeploymentDialog<TRepo extends BaseRepository>({
               {!isConnected ? (
                 <EmptyState
                   icon="i-ph:link-break"
-                  title={`Connect to ${serviceName}`}
-                  description={`You need to connect your ${serviceName} account before deploying.`}
-                  actionLabel={`Connect ${serviceName}`}
+                  title={t('Connect to {service}', { service: serviceName })}
+                  description={t('You need to connect your {service} account before deploying.', {
+                    service: serviceName,
+                  })}
+                  actionLabel={t('Connect {service}', { service: serviceName })}
                   onAction={onShowAuth}
                 />
               ) : (
@@ -172,7 +176,7 @@ export function DeploymentDialog<TRepo extends BaseRepository>({
                   {/* Repository Name Input */}
                   <div>
                     <label className="block text-sm font-medium text-bolt-elements-textPrimary mb-2">
-                      Repository Name
+                      {t('Repository Name')}
                     </label>
                     <input
                       type="text"
@@ -187,9 +191,9 @@ export function DeploymentDialog<TRepo extends BaseRepository>({
                   {/* Privacy Toggle */}
                   <div className="flex items-center justify-between p-4 bg-bolt-elements-background-depth-2 rounded-lg">
                     <div>
-                      <p className="text-sm font-medium text-bolt-elements-textPrimary">Private Repository</p>
+                      <p className="text-sm font-medium text-bolt-elements-textPrimary">{t('Private Repository')}</p>
                       <p className="text-xs text-bolt-elements-textSecondary mt-1">
-                        Make this repository visible only to you
+                        {t('Make this repository visible only to you')}
                       </p>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer">
@@ -208,12 +212,12 @@ export function DeploymentDialog<TRepo extends BaseRepository>({
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
                         <h3 className="text-sm font-medium text-bolt-elements-textPrimary">
-                          Recent Repositories ({repositories.length})
+                          {t('Recent Repositories ({count})', { count: repositories.length })}
                         </h3>
                         <SearchInput
                           value={state.repoSearchQuery}
                           onChange={(e) => onStateChange({ repoSearchQuery: e.target.value })}
-                          placeholder="Search repositories..."
+                          placeholder={t('Search repositories...')}
                           className="w-64"
                         />
                       </div>
@@ -231,7 +235,7 @@ export function DeploymentDialog<TRepo extends BaseRepository>({
                                 <span className="text-sm text-bolt-elements-textPrimary font-medium">{repo.name}</span>
                                 {repo.private !== undefined && (
                                   <Badge variant={repo.private ? 'warning' : 'success'}>
-                                    {repo.private ? 'Private' : 'Public'}
+                                    {repo.private ? t('Private') : t('Public')}
                                   </Badge>
                                 )}
                               </div>
@@ -254,7 +258,7 @@ export function DeploymentDialog<TRepo extends BaseRepository>({
                       onClick={onClose}
                       className="px-4 py-2 text-bolt-elements-textSecondary hover:text-bolt-elements-textPrimary transition-colors"
                     >
-                      Cancel
+                      {t('Cancel')}
                     </button>
                     <button
                       type="submit"
@@ -264,12 +268,12 @@ export function DeploymentDialog<TRepo extends BaseRepository>({
                       {state.isLoading ? (
                         <>
                           <div className="i-ph:spinner animate-spin" />
-                          <span>Deploying...</span>
+                          <span>{t('Deploying...')}</span>
                         </>
                       ) : (
                         <>
                           <div className="i-ph:rocket-launch" />
-                          <span>Deploy to {serviceName}</span>
+                          <span>{t('Deploy to {service}', { service: serviceName })}</span>
                         </>
                       )}
                     </button>

@@ -6,6 +6,7 @@ import { ServiceConnectionCard } from '~/components/@settings/shared/ServiceConn
 import { ServiceResourceList } from '~/components/@settings/shared/ServiceResourceList';
 import { ServiceStatsPanel } from '~/components/@settings/shared/ServiceStatsPanel';
 import { Button } from '~/components/ui/Button';
+import { t, useT } from '~/lib/i18n';
 import { gitlabConnectionStore, gitlabConnection } from '~/lib/stores/gitlabConnection';
 
 // GitLab logo SVG component
@@ -19,6 +20,7 @@ const GitLabLogo = () => (
 );
 
 export default function GitLabTab() {
+  const tr = useT();
   const connection = useStore(gitlabConnection);
   const [isConnecting, setIsConnecting] = useState(false);
   const [isLoadingStats, setIsLoadingStats] = useState(false);
@@ -37,7 +39,7 @@ export default function GitLabTab() {
   // Service-specific connection logic
   const handleConnect = async (): Promise<void> => {
     if (!tokenInput.trim()) {
-      toast.error('Please provide a valid GitLab token');
+      toast.error(t('Please provide a valid GitLab token'));
       return;
     }
 
@@ -47,13 +49,13 @@ export default function GitLabTab() {
       const result = await gitlabConnectionStore.connect(tokenInput);
 
       if (result.success) {
-        toast.success(`Connected to GitLab`);
+        toast.success(t('Connected to GitLab'));
         setTokenInput(''); // Clear input after successful connection
       } else {
-        throw new Error(result.error || 'Connection failed');
+        throw new Error(result.error || t('Connection failed'));
       }
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Failed to connect to GitLab';
+      const errorMessage = error instanceof Error ? error.message : t('Failed to connect to GitLab');
       toast.error(errorMessage);
       throw error;
     } finally {
@@ -63,7 +65,7 @@ export default function GitLabTab() {
 
   const handleDisconnect = async (): Promise<void> => {
     gitlabConnectionStore.disconnect();
-    toast.success('Disconnected from GitLab');
+    toast.success(t('Disconnected from GitLab'));
   };
 
   const handleRefreshStats = async (): Promise<void> => {
@@ -73,12 +75,12 @@ export default function GitLabTab() {
       const result = await gitlabConnectionStore.fetchStats(true);
 
       if (!result.success) {
-        throw new Error(result.error || 'Failed to fetch stats');
+        throw new Error(result.error || t('Failed to fetch stats'));
       }
 
-      toast.success('GitLab stats refreshed');
+      toast.success(t('GitLab stats refreshed'));
     } catch {
-      toast.error('Failed to refresh stats');
+      toast.error(t('Failed to refresh stats'));
     } finally {
       setIsLoadingStats(false);
     }
@@ -88,7 +90,7 @@ export default function GitLabTab() {
     if (!connection.token) {
       setConnectionTest({
         status: 'error',
-        message: 'No token available',
+        message: t('No token available'),
         timestamp: Date.now(),
       });
       return;
@@ -96,7 +98,7 @@ export default function GitLabTab() {
 
     setConnectionTest({
       status: 'testing',
-      message: 'Testing connection...',
+      message: t('Testing connection...'),
     });
 
     try {
@@ -109,20 +111,20 @@ export default function GitLabTab() {
       if (response.ok) {
         setConnectionTest({
           status: 'success',
-          message: 'Connection successful',
+          message: t('Connection successful'),
           timestamp: Date.now(),
         });
       } else {
         setConnectionTest({
           status: 'error',
-          message: `Connection failed: ${response.status}`,
+          message: t('Connection failed: {status}', { status: response.status }),
           timestamp: Date.now(),
         });
       }
     } catch {
       setConnectionTest({
         status: 'error',
-        message: 'Connection test failed',
+        message: t('Connection test failed'),
         timestamp: Date.now(),
       });
     }
@@ -141,22 +143,22 @@ export default function GitLabTab() {
 
     return [
       {
-        label: 'Total Projects',
+        label: tr('Total Projects'),
         value: connection.stats.projects?.length || 0,
         icon: 'i-ph:folder',
       },
       {
-        label: 'Public Projects',
+        label: tr('Public Projects'),
         value: connection.stats.publicProjects || 0,
         icon: 'i-ph:globe',
       },
       {
-        label: 'Private Projects',
+        label: tr('Private Projects'),
         value: connection.stats.privateProjects || 0,
         icon: 'i-ph:lock',
       },
     ];
-  }, [connection.stats]);
+  }, [connection.stats, tr]);
 
   // Prepare projects for resource list
   const projectResources = useMemo(() => {
@@ -167,7 +169,7 @@ export default function GitLabTab() {
     return connection.stats.projects.map((project: any) => ({
       id: project.id.toString(),
       name: project.name,
-      description: project.description || 'No description',
+      description: project.description || tr('No description'),
       status: project.archived ? 'archived' : project.visibility,
       statusVariant: (project.archived ? 'default' : project.visibility === 'public' ? 'success' : 'warning') as
         'default' | 'success' | 'warning',
@@ -175,13 +177,13 @@ export default function GitLabTab() {
       updatedAt: project.last_activity_at,
       metadata: project,
     }));
-  }, [connection.stats?.projects]);
+  }, [connection.stats?.projects, tr]);
 
   // Define actions for projects
   const projectActions = useMemo(
     () => [
       {
-        name: 'View Project',
+        name: tr('View Project'),
         icon: 'i-ph:eye',
         permissionId: 'view_project',
         action: async (resource: (typeof projectResources)[0]) => {
@@ -189,7 +191,7 @@ export default function GitLabTab() {
         },
       },
       {
-        name: 'View Issues',
+        name: tr('View Issues'),
         icon: 'i-ph:list-bullets',
         permissionId: 'view_issues',
         action: async (resource: (typeof projectResources)[0]) => {
@@ -197,7 +199,7 @@ export default function GitLabTab() {
         },
       },
       {
-        name: 'View Merge Requests',
+        name: tr('View Merge Requests'),
         icon: 'i-ph:git-merge',
         permissionId: 'view_mrs',
         action: async (resource: (typeof projectResources)[0]) => {
@@ -205,7 +207,7 @@ export default function GitLabTab() {
         },
       },
     ],
-    [],
+    [tr],
   );
 
   return (
@@ -217,7 +219,7 @@ export default function GitLabTab() {
         className="flex items-center justify-between"
       >
         <div>
-          <h2 className="text-lg font-medium text-bolt-elements-textPrimary">GitLab Integration</h2>
+          <h2 className="text-lg font-medium text-bolt-elements-textPrimary">{tr('GitLab Integration')}</h2>
         </div>
         <div className="flex items-center gap-2">
           <GitLabLogo />
@@ -225,7 +227,7 @@ export default function GitLabTab() {
       </motion.div>
 
       <p className="text-sm text-bolt-elements-textSecondary">
-        Connect your GitLab account to access projects and manage your repositories directly from bolt.diy
+        {tr('Connect your GitLab account to access projects and manage your repositories directly from bolt.diy')}
       </p>
 
       {/* Connection Card */}
@@ -249,14 +251,14 @@ export default function GitLabTab() {
         onDisconnect={handleDisconnect}
         onTestConnection={handleTestConnection}
         connectionTest={connectionTest}
-        tokenPlaceholder="Enter your GitLab Personal Access Token"
-        description="Generate a token from your GitLab account settings"
+        tokenPlaceholder={tr('Enter your GitLab Personal Access Token')}
+        description={tr('Generate a token from your GitLab account settings')}
       />
 
       {/* Stats Panel */}
       {connection.user && connection.stats && (
         <ServiceStatsPanel
-          title="Statistics"
+          title={tr('Statistics')}
           stats={stats}
           lastUpdated={connection.stats.lastUpdated}
           isExpanded={isStatsExpanded}
@@ -268,12 +270,12 @@ export default function GitLabTab() {
       {/* Projects List */}
       {connection.user && projectResources.length > 0 && (
         <ServiceResourceList
-          title="Projects"
+          title={tr('Projects')}
           resources={projectResources}
           actions={projectActions}
           isExpanded={isProjectsExpanded}
           onToggle={() => setIsProjectsExpanded(!isProjectsExpanded)}
-          emptyMessage="No projects found"
+          emptyMessage={tr('No projects found')}
           permissionEnabled={() => true}
         />
       )}
@@ -282,9 +284,9 @@ export default function GitLabTab() {
       {connection.user && (!connection.stats || projectResources.length === 0) && !isLoadingStats && (
         <div className="text-center py-12">
           <div className="i-ph:folder-open w-12 h-12 mx-auto mb-4 text-bolt-elements-textTertiary" />
-          <p className="text-bolt-elements-textSecondary">No projects found in your GitLab account</p>
+          <p className="text-bolt-elements-textSecondary">{tr('No projects found in your GitLab account')}</p>
           <Button variant="secondary" onClick={handleRefreshStats} className="mt-4">
-            Refresh Stats
+            {tr('Refresh Stats')}
           </Button>
         </div>
       )}

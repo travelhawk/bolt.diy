@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { computed, map } from 'nanostores';
 import { memo, useEffect, useRef, useState } from 'react';
 import { CodeBlock } from './CodeBlock';
+import { useT } from '~/lib/i18n';
 import type { ActionState } from '~/lib/runtime/action-runner';
 import { workbenchStore } from '~/lib/stores/workbench';
 import { classNames } from '~/utils/classNames';
@@ -17,6 +18,7 @@ interface ArtifactProps {
 const EMPTY_ACTIONS_STORE = map<Record<string, ActionState>>({});
 
 export const Artifact = memo(({ artifactId }: ArtifactProps) => {
+  const t = useT();
   const userToggledActions = useRef(false);
   const [showActions, setShowActions] = useState(false);
 
@@ -75,25 +77,25 @@ export const Artifact = memo(({ artifactId }: ArtifactProps) => {
 
   // Render terminal states for empty, failed, and cancelled setup artifacts.
   const setupTitles = {
-    failed: restored ? 'Project Restore Failed' : 'Project Setup Failed',
-    aborted: restored ? 'Project Restore Incomplete' : 'Project Setup Incomplete',
-    complete: restored ? 'Project Restored' : 'Project Created',
-    running: restored ? 'Restoring Project...' : 'Creating Project...',
+    failed: restored ? t('Project Restore Failed') : t('Project Setup Failed'),
+    aborted: restored ? t('Project Restore Incomplete') : t('Project Setup Incomplete'),
+    complete: restored ? t('Project Restored') : t('Project Created'),
+    running: restored ? t('Restoring Project...') : t('Creating Project...'),
   };
 
   const dynamicTitle = artifact.type === 'bundled' ? setupTitles[setupStatus] : artifact.title;
 
   const setupDescription = failed
-    ? 'One or more setup actions failed.'
+    ? t('One or more setup actions failed.')
     : interrupted
-      ? 'Project setup was interrupted.'
+      ? t('Project setup was interrupted.')
       : emptySetup
-        ? 'No setup actions were generated.'
+        ? t('No setup actions were generated.')
         : allActionFinished
           ? restored
-            ? 'Restore files from snapshot'
-            : 'Initial files created'
-          : 'Creating initial files';
+            ? t('Restore files from snapshot')
+            : t('Initial files created')
+          : t('Creating initial files');
 
   return (
     <>
@@ -112,7 +114,7 @@ export const Artifact = memo(({ artifactId }: ArtifactProps) => {
                 {dynamicTitle}
               </div>
               <div className="w-full w-full text-bolt-elements-textSecondary text-xs mt-0.5">
-                Click to open Workbench
+                {t('Click to open Workbench')}
               </div>
             </div>
           </button>
@@ -188,6 +190,8 @@ export function openArtifactInWorkbench(filePath: any) {
 }
 
 const ActionList = memo(({ actions }: ActionListProps) => {
+  const t = useT();
+
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
       <ul className="list-none space-y-2.5">
@@ -226,7 +230,7 @@ const ActionList = memo(({ actions }: ActionListProps) => {
                 </div>
                 {type === 'file' ? (
                   <div>
-                    Create{' '}
+                    {t('Create')}{' '}
                     <code
                       className="bg-bolt-elements-artifacts-inlineCode-background text-bolt-elements-artifacts-inlineCode-text px-1.5 py-1 rounded-md text-bolt-elements-item-contentAccent hover:underline cursor-pointer"
                       onClick={() => openArtifactInWorkbench(action.filePath)}
@@ -236,7 +240,7 @@ const ActionList = memo(({ actions }: ActionListProps) => {
                   </div>
                 ) : type === 'shell' ? (
                   <div className="flex items-center w-full min-h-[28px]">
-                    <span className="flex-1">Run command</span>
+                    <span className="flex-1">{t('Run command')}</span>
                   </div>
                 ) : type === 'start' ? (
                   <a
@@ -246,7 +250,7 @@ const ActionList = memo(({ actions }: ActionListProps) => {
                     }}
                     className="flex items-center w-full min-h-[28px]"
                   >
-                    <span className="flex-1">Start Application</span>
+                    <span className="flex-1">{t('Start Application')}</span>
                   </a>
                 ) : null}
               </div>

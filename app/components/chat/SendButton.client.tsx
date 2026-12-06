@@ -1,4 +1,5 @@
 import { AnimatePresence, cubicBezier, motion } from 'framer-motion';
+import { useT } from '~/lib/i18n';
 
 interface SendButtonProps {
   show: boolean;
@@ -11,6 +12,8 @@ interface SendButtonProps {
 const customEasingFn = cubicBezier(0.4, 0, 0.2, 1);
 
 export const SendButton = ({ show, isStreaming, disabled, onClick }: SendButtonProps) => {
+  const t = useT();
+
   return (
     <AnimatePresence>
       {show ? (
@@ -21,8 +24,8 @@ export const SendButton = ({ show, isStreaming, disabled, onClick }: SendButtonP
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 10 }}
           disabled={disabled}
-          aria-label={isStreaming ? 'Stop generation' : 'Send message'}
-          title={isStreaming ? 'Stop generation' : 'Send message'}
+          aria-label={isStreaming ? t('Stop generation') : t('Send message')}
+          title={isStreaming ? t('Stop generation') : t('Send message')}
           onClick={(event) => {
             event.preventDefault();
 

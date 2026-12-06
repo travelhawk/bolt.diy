@@ -2,6 +2,7 @@ import type { UIMessage } from 'ai';
 import React, { useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import { Button } from '~/components/ui/Button';
+import { useT } from '~/lib/i18n';
 import { logStore } from '~/lib/stores/logs';
 import { classNames } from '~/utils/classNames';
 
@@ -11,6 +12,7 @@ interface ImportZipButtonProps {
 }
 
 export const ImportZipButton: React.FC<ImportZipButtonProps> = ({ className, importChat }) => {
+  const t = useT();
   const [isLoading, setIsLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -23,7 +25,7 @@ export const ImportZipButton: React.FC<ImportZipButtonProps> = ({ className, imp
 
     setIsLoading(true);
 
-    const loadingToast = toast.loading(`Importing ${file.name}…`);
+    const loadingToast = toast.loading(t('Importing {name}…', { name: file.name }));
 
     try {
       const { createChatFromZip } = await import('~/utils/zipImport');
@@ -34,7 +36,11 @@ export const ImportZipButton: React.FC<ImportZipButtonProps> = ({ className, imp
           zipName: file.name,
           binaryCount: result.skippedBinary,
         });
-        toast.info(`Skipping ${result.skippedBinary} binary file${result.skippedBinary === 1 ? '' : 's'}`);
+        toast.info(
+          result.skippedBinary === 1
+            ? t('Skipping 1 binary file')
+            : t('Skipping {count} binary files', { count: result.skippedBinary }),
+        );
       }
 
       if (importChat) {
@@ -66,11 +72,11 @@ export const ImportZipButton: React.FC<ImportZipButtonProps> = ({ className, imp
         ignoredFileCount: result.skippedIgnored,
       });
 
-      toast.success('ZIP imported successfully');
+      toast.success(t('ZIP imported successfully'));
     } catch (error) {
       logStore.logError('Failed to import ZIP', error, { zipName: file.name });
       console.error('Failed to import ZIP:', error);
-      toast.error(error instanceof Error ? error.message : 'Failed to import ZIP');
+      toast.error(error instanceof Error ? error.message : t('Failed to import ZIP'));
     } finally {
       setIsLoading(false);
       toast.dismiss(loadingToast);
@@ -87,7 +93,7 @@ export const ImportZipButton: React.FC<ImportZipButtonProps> = ({ className, imp
       <input ref={inputRef} type="file" className="hidden" accept=".zip" onChange={handleFileChange} />
       <Button
         onClick={() => inputRef.current?.click()}
-        title="Import ZIP"
+        title={t('Import ZIP')}
         variant="default"
         size="lg"
         className={classNames(
@@ -102,7 +108,7 @@ export const ImportZipButton: React.FC<ImportZipButtonProps> = ({ className, imp
         disabled={isLoading}
       >
         <span className="i-ph:file-zip w-4 h-4" />
-        {isLoading ? 'Importing…' : 'Import ZIP'}
+        {isLoading ? t('Importing…') : t('Import ZIP')}
       </Button>
     </>
   );

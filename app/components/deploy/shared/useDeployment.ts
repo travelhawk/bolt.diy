@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { toast } from 'react-toastify';
 import type { BaseRepository, DeploymentService, DeploymentState } from './types';
+import { t } from '~/lib/i18n';
 import { logStore } from '~/lib/stores/logs';
 
 export function useDeployment<TRepo extends BaseRepository = BaseRepository>(
@@ -41,7 +42,7 @@ export function useDeployment<TRepo extends BaseRepository = BaseRepository>(
     async (token: string) => {
       if (!token) {
         logStore.logError(`No ${service.getServiceName()} token available`);
-        toast.error(`${service.getServiceName()} authentication required`);
+        toast.error(t('{service} authentication required', { service: service.getServiceName() }));
 
         return;
       }
@@ -54,7 +55,7 @@ export function useDeployment<TRepo extends BaseRepository = BaseRepository>(
       } catch (error) {
         console.error(`Failed to fetch ${service.getServiceName()} repositories:`, error);
         logStore.logError(`Failed to fetch ${service.getServiceName()} repositories`, { error });
-        toast.error('Failed to fetch recent repositories');
+        toast.error(t('Failed to fetch recent repositories'));
       } finally {
         updateState({ isFetchingRepos: false });
       }
@@ -84,12 +85,16 @@ export function useDeployment<TRepo extends BaseRepository = BaseRepository>(
       const connection = service.getConnection();
 
       if (!connection?.token || !connection?.user) {
-        toast.error(`Please connect your ${service.getServiceName()} account in Settings > Connections first`);
+        toast.error(
+          t('Please connect your {service} account in Settings > Connections first', {
+            service: service.getServiceName(),
+          }),
+        );
         return { success: false, error: 'Not connected' };
       }
 
       if (!state.repoName.trim()) {
-        toast.error('Repository name is required');
+        toast.error(t('Repository name is required'));
         return { success: false, error: 'Repository name required' };
       }
 
@@ -101,7 +106,10 @@ export function useDeployment<TRepo extends BaseRepository = BaseRepository>(
         // Warn if name was changed
         if (sanitizedName !== state.repoName && sanitizedName !== state.repoName.toLowerCase()) {
           toast.info(
-            `Repository name sanitized to "${sanitizedName}" to meet ${service.getServiceName()} requirements`,
+            t('Repository name sanitized to "{name}" to meet {service} requirements', {
+              name: sanitizedName,
+              service: service.getServiceName(),
+            }),
           );
         }
 
@@ -112,7 +120,10 @@ export function useDeployment<TRepo extends BaseRepository = BaseRepository>(
 
         if (existingRepo) {
           const confirmOverwrite = window.confirm(
-            `Repository "${sanitizedName}" already exists. Do you want to update it? This will add or modify files in the repository.`,
+            t(
+              'Repository "{name}" already exists. Do you want to update it? This will add or modify files in the repository.',
+              { name: sanitizedName },
+            ),
           );
 
           if (!confirmOverwrite) {
@@ -123,7 +134,7 @@ export function useDeployment<TRepo extends BaseRepository = BaseRepository>(
         } else {
           // Create new repository
           repo = await service.createRepository(sanitizedName, state.isPrivate, connection.token);
-          toast.success(`Repository "${sanitizedName}" created successfully!`);
+          toast.success(t('Repository "{name}" created successfully!', { name: sanitizedName }));
         }
 
         // Push files
@@ -143,7 +154,7 @@ export function useDeployment<TRepo extends BaseRepository = BaseRepository>(
         console.error('Deployment failed:', error);
         logStore.logError('Deployment failed', { error });
 
-        const errorMessage = error instanceof Error ? error.message : 'Deployment failed';
+        const errorMessage = error instanceof Error ? error.message : t('Deployment failed');
         toast.error(errorMessage);
 
         return { success: false, error: errorMessage };

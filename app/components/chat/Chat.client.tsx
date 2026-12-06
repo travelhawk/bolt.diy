@@ -27,6 +27,7 @@ import { getChatRequestFiles } from '~/lib/common/chatRequestFiles';
 import { STARTER_BUILD_FLAG } from '~/lib/common/starterBuild';
 import { useMessageParser, usePromptEnhancer, useShortcuts } from '~/lib/hooks';
 import { useSettings } from '~/lib/hooks/useSettings';
+import { t } from '~/lib/i18n';
 import { journeys } from '~/lib/performance/metrics';
 import { description, useChatHistory } from '~/lib/persistence';
 import { createMessage, getMessageParts, getMessageText, getToolName } from '~/lib/persistence/messageMigration';
@@ -111,7 +112,7 @@ export function Chat() {
         />
       ) : openingSavedChat ? (
         <div className="grid h-full place-items-center text-sm text-bolt-elements-textSecondary">
-          <span role="status">Opening chat…</span>
+          <span role="status">{t('Opening chat…')}</span>
         </div>
       ) : (
         <BaseChat showSidebar={false} />
@@ -554,7 +555,7 @@ export const ChatImpl = memo(
           .catch((error) => {
             if (workbenchStore.projectGeneration.get() === generation && chatId.get() === activeChatId) {
               logStore.logError('Failed to start the restored project', error);
-              toast.error('Could not start the restored project. See Bolt Terminal for details.');
+              toast.error(t('Could not start the restored project. See Bolt Terminal for details.'));
             }
           });
       }
@@ -827,9 +828,9 @@ export const ChatImpl = memo(
           if (template !== 'blank') {
             const temResp = await getTemplates(template, title).catch((e) => {
               if (e.message.includes('rate limit')) {
-                toast.warning('Rate limit exceeded. Skipping starter template\n Continuing with blank template');
+                toast.warning(t('Rate limit exceeded. Skipping starter template\n Continuing with blank template'));
               } else {
-                toast.warning('Failed to import starter template\n Continuing with blank template');
+                toast.warning(t('Failed to import starter template\n Continuing with blank template'));
               }
 
               return null;

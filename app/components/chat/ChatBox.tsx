@@ -16,6 +16,7 @@ import { SpeechRecognitionButton } from '~/components/chat/SpeechRecognition';
 import { getSendBlock, useParticipant } from '~/components/classroom/participant/classroom-chat';
 import { IconButton } from '~/components/ui/IconButton';
 import type { ElementInfo } from '~/components/workbench/Inspector';
+import { useT } from '~/lib/i18n';
 import { isGitHubConnected } from '~/lib/stores/githubConnection';
 import { isGitLabConnected } from '~/lib/stores/gitlabConnection';
 import { useMCPStore, type ConnectorId } from '~/lib/stores/mcp';
@@ -88,6 +89,7 @@ interface ChatBoxProps {
 }
 
 export const ChatBox: React.FC<ChatBoxProps> = (props) => {
+  const t = useT();
   const [isMcpToolsOpen, setIsMcpToolsOpen] = React.useState<boolean>();
   const [isDesignDialogOpen, setIsDesignDialogOpen] = React.useState<boolean>();
   const mcpToolsInitialized = useMCPStore((state) => state.isInitialized);
@@ -295,13 +297,13 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
             <code className="bg-accent-500 rounded-4px px-1.5 py-1 mr-0.5 text-white">
               {props?.selectedElement?.tagName}
             </code>
-            selected for inspection
+            {t('selected for inspection')}
           </div>
           <button
             className="bg-transparent text-accent-500 pointer-auto"
             onClick={() => props.setSelectedElement?.(null)}
           >
-            Clear
+            {t('Clear')}
           </button>
         </div>
       )}
@@ -379,7 +381,7 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
             maxHeight: props.TEXTAREA_MAX_HEIGHT,
           }}
           placeholder={
-            props.chatMode === 'discuss' ? 'What would you like to discuss?' : 'Describe what to build or change.'
+            props.chatMode === 'discuss' ? t('What would you like to discuss?') : t('Describe what to build or change.')
           }
           translate="no"
         />
@@ -458,7 +460,7 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
               <DropdownMenu.Trigger asChild>
                 <button
                   type="button"
-                  title={props.chatMode === 'discuss' ? 'Discuss Mode' : 'Agent Mode'}
+                  title={props.chatMode === 'discuss' ? t('Discuss Mode') : t('Agent Mode')}
                   className={classNames(
                     'transition-all flex items-center gap-1 rounded-md px-1.5 py-1 text-xs',
                     props.chatMode === 'discuss'
@@ -471,12 +473,12 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
                   {props.chatMode === 'discuss' ? (
                     <>
                       <div className="i-ph:chats text-lg" />
-                      <span>Discuss</span>
+                      <span>{t('Discuss')}</span>
                     </>
                   ) : (
                     <>
                       <div className="i-ph:robot text-lg" />
-                      <span>Agent</span>
+                      <span>{t('Agent')}</span>
                     </>
                   )}
                   <div className="i-ph:caret-down text-sm" />
@@ -509,8 +511,8 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
                   >
                     <div className="i-ph:robot text-lg" />
                     <div className="flex flex-col">
-                      <span>Agent</span>
-                      <span className="text-xs text-bolt-elements-textSecondary">Plans & uses tools</span>
+                      <span>{t('Agent')}</span>
+                      <span className="text-xs text-bolt-elements-textSecondary">{t('Plans & uses tools')}</span>
                     </div>
                   </DropdownMenu.Item>
                   <DropdownMenu.Item
@@ -530,15 +532,15 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
                   >
                     <div className="i-ph:chats text-lg" />
                     <div className="flex flex-col">
-                      <span>Discuss</span>
-                      <span className="text-xs text-bolt-elements-textSecondary">Chat without tools</span>
+                      <span>{t('Discuss')}</span>
+                      <span className="text-xs text-bolt-elements-textSecondary">{t('Chat without tools')}</span>
                     </div>
                   </DropdownMenu.Item>
                 </DropdownMenu.Content>
               </DropdownMenu.Portal>
             </DropdownMenu.Root>
             <IconButton
-              title="Model Settings"
+              title={t('Model Settings')}
               className={classNames('transition-all flex items-center gap-1', {
                 'bg-bolt-elements-item-backgroundAccent text-bolt-elements-item-contentAccent':
                   props.isModelSettingsCollapsed,
@@ -553,7 +555,7 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
                   {props.model && props.model.length > 25 ? `${props.model.slice(0, 22)}...` : props.model}
                 </span>
               ) : (
-                <span className="text-xs">Model Settings</span>
+                <span className="text-xs">{t('Model Settings')}</span>
               )}
               <div className={`i-ph:caret-${props.isModelSettingsCollapsed ? 'right' : 'down'} text-lg`} />
             </IconButton>
