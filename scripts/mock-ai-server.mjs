@@ -10,7 +10,7 @@
  *   AI_PROVIDER=openrouter OPENROUTER_BASE_URL=http://localhost:8787 OPEN_ROUTER_API_KEY=mock pnpm run dev
  *
  * Endpoints (also under /api/v1/...):
- *   GET  /models             model list with OpenRouter pricing (USD per token)
+ *   GET  /models             model list with OpenRouter pricing (USD per token) and input modalities
  *   POST /chat/completions   SSE stream (stream: true) or JSON; final usage chunk with `cost`
  *   POST /__mock/fail        switch failure mode at runtime: body {"mode":"ok"|"500"|"down"}
  *
@@ -43,8 +43,14 @@ let failMode = args.fail ?? process.env.MOCK_AI_FAIL ?? 'ok';
 
 const MODELS = [
   { id: 'mock/fast', name: 'Mock Fast', prompt: 0.0000002, completion: 0.0000008 },
-  { id: 'mock/strong', name: 'Mock Strong', prompt: 0.000003, completion: 0.000015 },
-  { id: 'anthropic/claude-sonnet-4.5', name: 'Claude Sonnet 4.5 (mock)', prompt: 0.000003, completion: 0.000015 },
+  { id: 'mock/strong', name: 'Mock Strong', prompt: 0.000003, completion: 0.000015, images: true },
+  {
+    id: 'anthropic/claude-sonnet-4.5',
+    name: 'Claude Sonnet 4.5 (mock)',
+    prompt: 0.000003,
+    completion: 0.000015,
+    images: true,
+  },
   { id: 'openai/gpt-5-mini', name: 'GPT-5 mini (mock)', prompt: 0.00000025, completion: 0.000002 },
 ];
 
@@ -191,7 +197,7 @@ const server = http.createServer(async (req, res) => {
           id: model.id,
           name: model.name,
           context_length: 128000,
-          architecture: { output_modalities: ['text'] },
+          architecture: { input_modalities: model.images ? ['text', 'image'] : ['text'], output_modalities: ['text'] },
           pricing: { prompt: String(model.prompt), completion: String(model.completion) },
         })),
       });

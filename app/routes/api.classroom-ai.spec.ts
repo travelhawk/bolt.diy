@@ -308,6 +308,154 @@ Bau eine Todo-App`,
       });
       expect(usageRows()).toEqual([]);
     });
+
+    describe('task images (FR-17)', () => {
+      const imageModels = (supportsA: boolean | undefined) => ({
+        models: [
+          { id: MODEL_A, label: 'Claude', description: 'stark', supportsImages: supportsA },
+          { id: MODEL_B, label: 'GPT mini', description: 'schnell und günstig', supportsImages: false },
+        ],
+        defaultModel: MODEL_A,
+      });
+
+      /** A data URL of `bytes` bytes that starts with a PNG signature. */
+      function pngDataUrl(bytes: number) {
+        const data = Buffer.alloc(bytes);
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(data);
+
+        return `data:image/png;base64,${data.toString('base64')}`;
+      }
+
+      function imageChat(model: string, images: string[]) {
+        return chatBody(
+          `[Model: ${model}]
+
+[Provider: CodeRaum]
+
+Bau das nach`,
+          {
+            messages: [
+              {
+                id: 'm1',
+                role: 'user',
+                parts: [
+                  {
+                    type: 'text',
+                    text: `[Model: ${model}]
+
+[Provider: CodeRaum]
+
+Bau das nach`,
+                  },
+                  ...images.map((url, index) => ({
+                    type: 'file',
+                    mediaType: 'image/png',
+                    filename: `${index}.png`,
+                    url,
+                  })),
+                ],
+              },
+            ],
+          },
+        );
+      }
+
+      it('passes three 3 MB images to a model that reads images', async () => {
+        useBackend(streamingModel(textParts('Ich sehe das Bild.', { providerMetadata: { gateway: { cost: 0.02 } } })));
+
+        const { room, anna } = setupRoom(imageModels(true));
+        const big = pngDataUrl(3 * 1024 * 1024);
+        const body = imageChat(MODEL_A, [big, big, big]);
+
+        expect(JSON.stringify(body).length).toBeGreaterThan(12 * 1024 * 1024);
+
+        const { status, text } = await postChat(body, participantCookie(anna.id, room.id));
+
+        expect(status).toBe(200);
+        expect(text).toContain('Ich sehe das Bild.');
+
+        const user = backend.doStreamCalls[0].prompt.find((message) => message.role === 'user');
+
+        const files = (user?.content as Array<{ type: string; mediaType?: string }>).filter(
+          (part) => part.type === 'file',
+        );
+
+        expect(files).toHaveLength(3);
+        expect(files.every((part) => part.mediaType === 'image/png')).toBe(true);
+      });
+
+      it('lets images through when image support is unknown', async () => {
+        useBackend(streamingModel());
+
+        const { room, anna } = setupRoom(imageModels(undefined));
+        const { status } = await postChat(imageChat(MODEL_A, [pngDataUrl(64)]), participantCookie(anna.id, room.id));
+
+        expect(status).toBe(200);
+        expect(createBackendModel).toHaveBeenCalledTimes(1);
+      });
+
+      it('rejects images for a text-only model in German, without calling the backend', async () => {
+        useBackend(streamingModel());
+
+        const { room, anna } = setupRoom(imageModels(true));
+
+        const { status, text } = await postChat(
+          imageChat(MODEL_B, [pngDataUrl(64)]),
+          participantCookie(anna.id, room.id),
+        );
+
+        expect(status).toBe(400);
+        expect(JSON.parse(text)).toMatchObject({
+          code: 'model_no_images',
+          message:
+            'Dieses Modell kann keine Bilder lesen. Bitte wähl ein Modell, das Bilder liest, oder entferne die Bilder.',
+        });
+        expect(createBackendModel).not.toHaveBeenCalled();
+        expect(usageRows()).toEqual([]);
+      });
+
+      it('drops images of earlier turns for a text-only model so the chat goes on', async () => {
+        useBackend(streamingModel());
+
+        const { room, anna } = setupRoom(imageModels(true));
+        const earlier = imageChat(MODEL_A, [pngDataUrl(64)]).messages[0];
+
+        const body = chatBody(
+          `[Model: ${MODEL_B}]
+
+[Provider: CodeRaum]
+
+Nur Text`,
+          {
+            messages: [
+              earlier,
+              { id: 'a1', role: 'assistant', parts: [{ type: 'text', text: 'ok' }] },
+              {
+                id: 'm2',
+                role: 'user',
+                parts: [
+                  {
+                    type: 'text',
+                    text: `[Model: ${MODEL_B}]
+
+[Provider: CodeRaum]
+
+Nur Text`,
+                  },
+                ],
+              },
+            ],
+          },
+        );
+
+        const { status } = await postChat(body, participantCookie(anna.id, room.id));
+
+        expect(status).toBe(200);
+
+        const prompt = JSON.stringify(backend.doStreamCalls[0].prompt);
+        expect(prompt).not.toContain('image/png');
+      });
+    });
   });
 
   describe('/api/enhancer', () => {

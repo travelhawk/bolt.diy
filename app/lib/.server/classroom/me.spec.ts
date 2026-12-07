@@ -58,4 +58,32 @@ describe('root loader data', () => {
       budget: { blockedBy: null },
     });
   });
+
+  it('tells participants per room model whether it reads images; unknown is false (FR-17)', () => {
+    const { room } = createRoom(
+      roomInput({
+        models: [
+          { id: 'a/vision', label: 'A', description: '', supportsImages: true },
+          { id: 'b/text', label: 'B', description: '', supportsImages: false },
+          { id: 'c/unknown', label: 'C', description: '' },
+        ],
+        defaultModel: 'a/vision',
+      }),
+    );
+
+    const { participant } = joinAsLeader(room.id);
+
+    const part = createParticipantCookie(new Request('http://localhost/'), {
+      participantId: participant.id,
+      roomId: room.id,
+    });
+
+    const data = getRootLoaderData(withCookies(part)).classroom;
+
+    expect(data?.mode === 'participant' && data.room.models.map((model) => [model.id, model.supportsImages])).toEqual([
+      ['a/vision', true],
+      ['b/text', false],
+      ['c/unknown', false],
+    ]);
+  });
 });

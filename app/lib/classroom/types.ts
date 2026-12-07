@@ -42,7 +42,7 @@ export interface ClassroomRoomInfo {
   id: string;
   slug: string;
   name: string;
-  models: RoomModel[];
+  models: ParticipantRoomModel[];
   defaultModel: string;
   endsAt: number;
   status: RoomStatus;

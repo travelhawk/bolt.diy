@@ -1,12 +1,14 @@
 import { runWithAiContext, type AiContext } from './context';
+import { modelNoImagesError } from './errors';
 import { requireRoomAiAccess } from './gate';
-import { getRequestedChatModel, rewriteChatMessages } from './messages';
+import { getRequestedChatModel, lastUserMessageHasImages, rewriteChatMessages, stripImages } from './messages';
 import { getCodeRaumProvider, toModelInfo } from './provider';
 import { readJsonBody } from '~/lib/.server/api/read-body';
 import { REQUEST_LIMITS } from '~/lib/.server/api/schemas';
 import { getParticipantSession } from '~/lib/.server/classroom/auth';
 import { isClassroomMode } from '~/lib/.server/classroom/config';
 import { errors, handleRouteError, jsonOk, toJsonResponse } from '~/lib/.server/classroom/errors';
+import { getCachedImageSupport } from '~/lib/.server/classroom/models';
 import { parseRoomModels } from '~/lib/.server/classroom/rooms';
 import { CODERAUM_PROVIDER_NAME } from '~/lib/modules/llm/providers/coderaum';
 
@@ -58,6 +60,28 @@ function forwardRequest(request: Request, body: unknown): Request {
     body: JSON.stringify(body),
     signal: request.signal,
   });
+}
+
+/**
+ * Images and the room model (FR-17). Only a model known to be text-only is
+ * restricted (stored flag, else the cached backend list); unknown passes, so
+ * a missing capability list never blocks a working model. A new message with
+ * images fails with a German error; images from earlier turns are dropped so
+ * the chat can go on with a text-only model.
+ */
+function applyImageSupport(ctx: AiContext, messages: unknown): unknown {
+  const stored = ctx.roomModels.find((entry) => entry.id === ctx.model)?.supportsImages;
+  const supportsImages = stored ?? getCachedImageSupport(ctx.model);
+
+  if (supportsImages !== false) {
+    return messages;
+  }
+
+  if (lastUserMessageHasImages(messages)) {
+    throw modelNoImagesError();
+  }
+
+  return stripImages(messages);
 }
 
 function rewriteBody(kind: AiRouteKind, body: Record<string, unknown>, model: string): Record<string, unknown> {
@@ -158,6 +182,11 @@ export function withClassroomAi<A extends RouteArgs>(
             : undefined;
 
       const ctx = requireRoomAiAccess(args.request, { kind, model: requested });
+
+      if (kind === 'chat') {
+        body.messages = applyImageSupport(ctx, body.messages);
+      }
+
       const request = forwardRequest(args.request, rewriteBody(kind, body, ctx.model));
 
       const response = await runWithAiContext(ctx, () => handler({ ...args, request }));

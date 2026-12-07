@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import {
   assetHeaders,
   bodyLimit,
+  bodyLimitFor,
+  CHAT_BODY_LIMIT,
   DEFAULT_BODY_LIMIT,
   envFlag,
   limitBody,
@@ -92,5 +94,18 @@ describe('serve.mjs helpers', () => {
     expect(envFlag('1')).toBe(true);
     expect(bodyLimit({})).toBe(DEFAULT_BODY_LIMIT);
     expect(bodyLimit({ SHARE_MAX_BYTES: String(20 * 1024 * 1024) })).toBe(40 * 1024 * 1024 + 64 * 1024);
+  });
+
+  it('raises the body limit for /api/chat only (3 task images of 3 MB as data URLs)', () => {
+    const threeImages = 3 * Math.ceil((3 * 1024 * 1024) / 3) * 4 + 3 * 64;
+
+    expect(CHAT_BODY_LIMIT).toBeGreaterThan(threeImages + 1024 * 1024);
+    expect(bodyLimitFor('/api/chat', DEFAULT_BODY_LIMIT)).toBe(CHAT_BODY_LIMIT);
+    expect(bodyLimitFor('/api/chat?x=1', DEFAULT_BODY_LIMIT)).toBe(CHAT_BODY_LIMIT);
+    expect(bodyLimitFor('/api/chat', 40 * 1024 * 1024)).toBe(40 * 1024 * 1024);
+
+    for (const path of ['/api/enhancer', '/api/llmcall', '/api/classroom/share', '/api/chatty', '/api/chat/x']) {
+      expect(bodyLimitFor(path, DEFAULT_BODY_LIMIT), path).toBe(DEFAULT_BODY_LIMIT);
+    }
   });
 });

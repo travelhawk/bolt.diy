@@ -87,3 +87,87 @@ export function rewriteChatMessages(messages: unknown, model: string): unknown {
     return { ...message, parts: rewriteParts([], model) };
   });
 }
+
+/* ---------- images (FR-17) ---------- */
+
+function isImagePart(part: unknown): boolean {
+  if (!isObject(part)) {
+    return false;
+  }
+
+  if (part.type === 'image') {
+    return true;
+  }
+
+  if (part.type !== 'file') {
+    return false;
+  }
+
+  const media = typeof part.mediaType === 'string' ? part.mediaType : part.mimeType;
+
+  if (typeof media === 'string') {
+    return media.toLowerCase().startsWith('image/');
+  }
+
+  return typeof part.url === 'string' && part.url.toLowerCase().startsWith('data:image/');
+}
+
+function isImageAttachment(attachment: unknown): boolean {
+  return (
+    isObject(attachment) &&
+    typeof attachment.contentType === 'string' &&
+    attachment.contentType.toLowerCase().startsWith('image/')
+  );
+}
+
+function messageHasImages(message: RawMessage): boolean {
+  return (
+    [message.parts, message.content].some((list) => Array.isArray(list) && list.some(isImagePart)) ||
+    (Array.isArray(message.experimental_attachments) && message.experimental_attachments.some(isImageAttachment))
+  );
+}
+
+/** True when the last user message carries an image (file part, image part or legacy attachment). */
+export function lastUserMessageHasImages(messages: unknown): boolean {
+  if (!Array.isArray(messages)) {
+    return false;
+  }
+
+  const lastUser = [...messages].reverse().find((message) => isObject(message) && message.role === 'user');
+
+  return lastUser ? messageHasImages(lastUser as RawMessage) : false;
+}
+
+/**
+ * Drop images from all messages, for a model that cannot read them. Lets a
+ * chat go on after switching from an image model to a text-only one.
+ */
+export function stripImages(messages: unknown): unknown {
+  if (!Array.isArray(messages)) {
+    return messages;
+  }
+
+  return messages.map((message) => {
+    if (!isObject(message) || !messageHasImages(message)) {
+      return message;
+    }
+
+    const next: RawMessage = { ...message };
+
+    for (const key of ['parts', 'content'] as const) {
+      const list = next[key];
+
+      if (Array.isArray(list)) {
+        next[key] = list.filter((part) => !isImagePart(part));
+      }
+    }
+
+    if (Array.isArray(next.experimental_attachments)) {
+      next.experimental_attachments = next.experimental_attachments.filter(
+        (attachment) => !isImageAttachment(attachment),
+      );
+    }
+
+    return next;
+  });
+}
