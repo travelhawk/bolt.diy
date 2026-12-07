@@ -168,7 +168,7 @@ export function JoinForm({
         disabled={busy}
         className={classNames(
           'flex h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium',
-          'bg-accent-700 text-white hover:bg-accent-800 transition-colors',
+          'bg-accent-700 text-accent-on hover:bg-accent-800 dark:bg-accent-500 dark:hover:bg-accent-600 transition-colors',
           'disabled:opacity-70 disabled:cursor-wait',
         )}
       >

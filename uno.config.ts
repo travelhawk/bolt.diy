@@ -34,19 +34,18 @@ const BASE_COLORS = {
     900: '#171717',
     950: '#0A0A0A',
   },
+  /*
+   * cmd one brand accent. The values live in app/styles/variables.scss as --cmd-accent-* (RGB channels):
+   * Tannengrün #0F4D3A at 500 on light ground, Mint #7FB39E at 500 on dark ground.
+   */
   accent: {
-    50: '#F8F5FF',
-    100: '#F0EBFF',
-    200: '#E1D6FF',
-    300: '#CEBEFF',
-    400: '#B69EFF',
-    500: '#9C7DFF',
-    600: '#8A5FFF',
-    700: '#7645E8',
-    800: '#6234BB',
-    900: '#502D93',
-    950: '#2D1959',
-  },
+    ...Object.fromEntries(
+      [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map((step) => [step, `rgb(var(--cmd-accent-${step}) / %alpha)`]),
+    ),
+
+    // Text and icons on an accent fill: white on Tannengrün, Tinte on Mint.
+    on: 'rgb(var(--cmd-on-accent) / %alpha)',
+  } as Record<string, string>,
   green: {
     50: '#F0FDF4',
     100: '#DCFCE7',
@@ -93,7 +92,12 @@ const COLOR_PRIMITIVES = {
     white: generateAlphaPalette(BASE_COLORS.white),
     gray: generateAlphaPalette(BASE_COLORS.gray[900]),
     red: generateAlphaPalette(BASE_COLORS.red[500]),
-    accent: generateAlphaPalette(BASE_COLORS.accent[500]),
+    accent: Object.fromEntries(
+      [1, 2, 3, 4, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((opacity) => [
+        opacity,
+        `rgb(var(--cmd-accent-500) / ${opacity / 100})`,
+      ]),
+    ) as Record<number, string>,
   },
 };
 
@@ -115,6 +119,12 @@ export default defineConfig({
   theme: {
     colors: {
       ...COLOR_PRIMITIVES,
+
+      // Upstream purple utility classes follow the brand accent.
+      purple: BASE_COLORS.accent,
+      violet: BASE_COLORS.accent,
+      indigo: BASE_COLORS.accent,
+      fuchsia: BASE_COLORS.accent,
       bolt: {
         elements: {
           borderColor: 'var(--bolt-elements-borderColor)',

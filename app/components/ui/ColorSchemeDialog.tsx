@@ -162,7 +162,7 @@ export const ColorSchemeDialog: React.FC<ColorSchemeDialogProps> = ({
               </div>
               {font.includes(f.key) && (
                 <div className="w-6 h-6 mx-auto bg-bolt-elements-item-contentAccent rounded-full flex items-center justify-center">
-                  <span className="i-ph:check text-white text-sm" />
+                  <span className="i-ph:check text-accent-on text-sm" />
                 </div>
               )}
             </div>

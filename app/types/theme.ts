@@ -1,5 +1,5 @@
 export const THEMES = [
-  { id: 'light', name: 'Light', mode: 'light', colors: ['#f8fafc', '#e2e8f0', '#2563eb'] },
+  { id: 'light', name: 'cmd one Light', mode: 'light', colors: ['#f4f5f6', '#ffffff', '#0f4d3a'] },
   { id: 'light-solarized', name: 'Solarized Light', mode: 'light', colors: ['#fdf6e3', '#eee8d5', '#268bd2'] },
   { id: 'light-nord', name: 'Nord Light', mode: 'light', colors: ['#eceff4', '#d8dee9', '#5e81ac'] },
   { id: 'light-monochrome', name: 'Monochrome', mode: 'light', colors: ['#f5f5f5', '#d4d4d4', '#525252'] },
@@ -16,6 +16,7 @@ export const THEMES = [
   { id: 'light-mint-breeze', name: 'Mint Breeze', mode: 'light', colors: ['#f1fbf7', '#d9f3e8', '#22a982'] },
   { id: 'light-lemonade', name: 'Lemonade', mode: 'light', colors: ['#fffdf0', '#fff2b8', '#d49a13'] },
   { id: 'light-lavender-fields', name: 'Lavender Fields', mode: 'light', colors: ['#faf7ff', '#ece3ff', '#8b5cf6'] },
+  { id: 'dark', name: 'cmd one Dark', mode: 'dark', colors: ['#16181a', '#262626', '#7fb39e'] },
   { id: 'dark-aurora', name: 'Aurora', mode: 'dark', colors: ['#111827', '#312e81', '#a78bfa'] },
   { id: 'dark-solarized', name: 'Solarized', mode: 'dark', colors: ['#002b36', '#073642', '#2aa198'] },
   { id: 'dark-nord', name: 'Nord', mode: 'dark', colors: ['#2e3440', '#3b4252', '#88c0d0'] },
@@ -36,9 +37,14 @@ export const THEMES = [
   { id: 'dark-one-dark-pro', name: 'One Dark Pro', mode: 'dark', colors: ['#21252b', '#282c34', '#61afef'] },
 ] as const;
 
-export type Theme = (typeof THEMES)[number]['id'] | 'dark';
+export type Theme = (typeof THEMES)[number]['id'];
 export type ThemeMode = 'light' | 'dark';
 
+// Primary buttons mix the accent at this strength. 85 keeps white icons on Tannengrün at AA.
+export const DEFAULT_ACCENT_INTENSITY = 85;
+
+// Lowest strength that keeps text on accent fills at AA. index.scss enforces the same floor.
+export const MIN_ACCENT_INTENSITY = 75;
 export function getThemeMode(theme: Theme | string): ThemeMode {
   return theme.startsWith('dark-') || theme === 'dark' ? 'dark' : 'light';
 }

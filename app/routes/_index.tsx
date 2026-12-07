@@ -4,7 +4,6 @@ import { BaseChat } from '~/components/chat/BaseChat';
 import { Chat } from '~/components/chat/Chat.client';
 import { Header } from '~/components/header/Header';
 import { FirstRunOnboarding } from '~/components/onboarding/FirstRunOnboarding';
-import BackgroundRays from '~/components/ui/BackgroundRays';
 import type { RootLoaderData } from '~/lib/.server/classroom/me';
 import { requireEditorSession } from '~/lib/.server/classroom/participant-pages';
 import { APP_NAME } from '~/lib/classroom/brand';
@@ -42,7 +41,6 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({ formMethod, default
 export default function Index() {
   return (
     <div className="flex flex-col h-full w-full bg-bolt-elements-background-depth-1">
-      <BackgroundRays />
       <Header />
       <ClientOnly fallback={<BaseChat />}>{() => <Chat />}</ClientOnly>
       <FirstRunOnboarding />

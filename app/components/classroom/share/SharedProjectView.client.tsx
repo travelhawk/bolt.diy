@@ -189,7 +189,7 @@ function SharedHeader({ project }: { project: SharedProject }) {
           <Button
             onClick={() => void remix()}
             disabled={isRemixing}
-            className="gap-1.5 bg-accent-700 text-white hover:bg-accent-800"
+            className="gap-1.5 bg-accent-700 text-accent-on hover:!bg-accent-800 dark:bg-accent-500 dark:hover:!bg-accent-600"
             size="sm"
           >
             <span className={isRemixing ? 'i-svg-spinners:90-ring-with-bg' : 'i-ph:git-fork'} aria-hidden="true" />

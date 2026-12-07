@@ -9,6 +9,6 @@ describe('BrandLogo', () => {
     const logo = screen.getByLabelText('cmd.diy');
     expect(logo.textContent).toBe('cmd.diy');
     expect(logo.className).toContain('text-2xl');
-    expect(screen.getByText('.diy').className).toContain('bg-clip-text');
+    expect(screen.getByText('.diy').className).toContain('text-bolt-elements-item-contentAccent');
   });
 });

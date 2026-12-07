@@ -17,7 +17,8 @@ body {
 html[data-accent-intensity] .bg-accent-500 {
   background-color: color-mix(
     in srgb,
-    var(--bolt-elements-button-primary-text) var(--interface-accent-strength),
+    /* Below 75 % the text on the fill fails WCAG AA. */
+    var(--bolt-elements-button-primary-text) max(75%, var(--interface-accent-strength)),
     transparent
   ) !important;
 }

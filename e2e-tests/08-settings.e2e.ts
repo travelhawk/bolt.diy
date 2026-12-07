@@ -48,7 +48,7 @@ test('opens Settings before loading the selected tab', async ({ readyPage: page 
   }
 });
 
-for (const theme of ['light', 'dark-dracula']) {
+for (const theme of ['light', 'dark', 'dark-dracula']) {
   test(`keeps the connector API key label readable in ${theme}`, async ({ readyPage: page }) => {
     await page.addInitScript((value) => localStorage.setItem('bolt_theme', value), theme);
     await page.route('**/api/github-user', (route) => route.fulfill({ status: 401, json: {} }));
