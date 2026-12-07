@@ -34,7 +34,7 @@ export default function SettingsTab() {
   const [interfaceOptions, setInterfaceOptions] = useState(() => {
     const saved = JSON.parse(localStorage.getItem('bolt_interface_options') || '{}');
     return {
-      accentIntensity: typeof saved.accentIntensity === 'number' ? saved.accentIntensity : 50,
+      accentIntensity: typeof saved.accentIntensity === 'number' ? saved.accentIntensity : 85,
       cornerRadius: ['sharp', 'soft', 'round'].includes(saved.cornerRadius) ? saved.cornerRadius : 'soft',
       compactMode: Boolean(saved.compactMode),
       animatedTransitions: saved.animatedTransitions !== false,

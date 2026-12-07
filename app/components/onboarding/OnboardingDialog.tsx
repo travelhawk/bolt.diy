@@ -178,7 +178,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
             {SETUP_STEPS.map(({ title }, index) => (
               <span
                 key={title}
-                className={`h-1 flex-1 rounded-full ${index <= step ? 'bg-[#8b5cf6]' : 'bg-[#393641]'}`}
+                className={`h-1 flex-1 rounded-full ${index <= step ? 'bg-accent-500' : 'bg-[#393641]'}`}
               />
             ))}
           </div>
@@ -198,7 +198,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
               autoFocus
               value={name}
               onChange={(event) => setName(event.target.value)}
-              className="w-full rounded-md border border-[#302e39] bg-[#121116] px-3 py-2 text-sm text-[#f4f1fa] outline-none focus:border-[#8b5cf6]"
+              className="w-full rounded-md border border-[#302e39] bg-[#121116] px-3 py-2 text-sm text-[#f4f1fa] outline-none focus:border-accent-500"
             />
             <div>
               <span className="mb-2 block text-sm font-medium">{tr('Choose an avatar')}</span>
@@ -210,7 +210,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
                     aria-label={tr('Use {name} avatar', { name: preset.name })}
                     aria-pressed={avatar === preset.src}
                     onClick={() => setAvatar(preset.src)}
-                    className={`h-14 w-14 overflow-hidden rounded-full border-2 ${avatar === preset.src ? 'border-[#8b5cf6] ring-2 ring-[#8b5cf6]/40' : 'border-[#393641]'}`}
+                    className={`h-14 w-14 overflow-hidden rounded-full border-2 ${avatar === preset.src ? 'border-accent-500 ring-2 ring-accent-500/40' : 'border-[#393641]'}`}
                   >
                     <img src={preset.src} alt="" className="h-full w-full object-cover" />
                   </button>
@@ -298,7 +298,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
               autoComplete="new-password"
               value={apiKey}
               onChange={(event) => setApiKey(event.target.value)}
-              className="w-full rounded-md border border-[#302e39] bg-[#121116] px-3 py-2 text-sm text-[#f4f1fa] outline-none focus:border-[#8b5cf6]"
+              className="w-full rounded-md border border-[#302e39] bg-[#121116] px-3 py-2 text-sm text-[#f4f1fa] outline-none focus:border-accent-500"
             />
           </div>
         )}
@@ -314,7 +314,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
               value={mcpText}
               onChange={(event) => setMcpText(event.target.value)}
               rows={9}
-              className="w-full resize-y rounded-md border border-[#302e39] bg-[#121116] px-3 py-2 font-mono text-xs text-[#f4f1fa] outline-none focus:border-[#8b5cf6]"
+              className="w-full resize-y rounded-md border border-[#302e39] bg-[#121116] px-3 py-2 font-mono text-xs text-[#f4f1fa] outline-none focus:border-accent-500"
             />
             {error && (
               <p role="alert" className="text-sm text-red-500">
@@ -362,7 +362,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
                   onChange={(event) =>
                     setInterfaceOptions({ ...interfaceOptions, accentIntensity: Number(event.target.value) })
                   }
-                  className="w-1/2 accent-[#8b5cf6]"
+                  className="w-1/2 accent-accent-500"
                 />
               </label>
             </div>
@@ -376,7 +376,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
                     type="button"
                     aria-pressed={interfaceOptions.cornerRadius === radius}
                     onClick={() => setInterfaceOptions({ ...interfaceOptions, cornerRadius: radius })}
-                    className={`appearance-none rounded-md px-2 py-1 text-xs capitalize ${interfaceOptions.cornerRadius === radius ? 'bg-[#8b5cf6] text-white' : 'bg-[#302e39] text-[#b8b3c2]'}`}
+                    className={`appearance-none rounded-md px-2 py-1 text-xs capitalize ${interfaceOptions.cornerRadius === radius ? 'bg-accent-500 text-white' : 'bg-[#302e39] text-[#b8b3c2]'}`}
                   >
                     {tr(radius)}
                   </button>
@@ -402,7 +402,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
                   type="checkbox"
                   checked={interfaceOptions[key]}
                   onChange={(event) => setInterfaceOptions({ ...interfaceOptions, [key]: event.target.checked })}
-                  className="h-4 w-4 accent-[#8b5cf6]"
+                  className="h-4 w-4 accent-accent-500"
                 />
               </label>
             ))}
@@ -415,7 +415,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
               <button
                 type="button"
                 onClick={() => setStep((current) => current - 1)}
-                className="appearance-none rounded-md border border-[#393641] bg-[#302e39] px-4 py-2 text-sm text-[#eeeaf5] hover:bg-[#3b3846] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8b5cf6]"
+                className="appearance-none rounded-md border border-[#393641] bg-[#302e39] px-4 py-2 text-sm text-[#eeeaf5] hover:bg-[#3b3846] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
               >
                 {tr('Back')}
               </button>
@@ -424,7 +424,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
               type="button"
               disabled={saving}
               onClick={() => void next()}
-              className="rounded-md bg-[#8b5cf6] px-4 py-2 text-sm font-medium text-white hover:bg-[#9a6bff] disabled:opacity-60"
+              className="rounded-md bg-accent-500 px-4 py-2 text-sm font-medium text-white hover:bg-accent-400 disabled:opacity-60"
             >
               {saving ? tr('Saving…') : step === 3 ? tr('Finish setup') : tr('Continue')}
             </button>

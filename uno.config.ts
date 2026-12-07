@@ -34,20 +34,13 @@ const BASE_COLORS = {
     900: '#171717',
     950: '#0A0A0A',
   },
-  // cmd one brand: Tannengrün #0F4D3A is the accent on light ground (500), Mint #7FB39E on dark ground (300).
-  accent: {
-    50: '#F0F7F4',
-    100: '#DCEEE6',
-    200: '#B9DECD',
-    300: '#7FB39E',
-    400: '#3F8A6F',
-    500: '#0F4D3A',
-    600: '#0C4232',
-    700: '#0A3629',
-    800: '#082B21',
-    900: '#061F18',
-    950: '#03120E',
-  },
+  /*
+   * cmd one brand accent. The values live in app/styles/variables.scss as --cmd-accent-* (RGB channels):
+   * Tannengrün #0F4D3A at 500 on light ground, Mint #7FB39E at 500 on dark ground.
+   */
+  accent: Object.fromEntries(
+    [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map((step) => [step, `rgb(var(--cmd-accent-${step}) / %alpha)`]),
+  ) as Record<number, string>,
   green: {
     50: '#F0FDF4',
     100: '#DCFCE7',
@@ -94,7 +87,12 @@ const COLOR_PRIMITIVES = {
     white: generateAlphaPalette(BASE_COLORS.white),
     gray: generateAlphaPalette(BASE_COLORS.gray[900]),
     red: generateAlphaPalette(BASE_COLORS.red[500]),
-    accent: generateAlphaPalette(BASE_COLORS.accent[500]),
+    accent: Object.fromEntries(
+      [1, 2, 3, 4, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((opacity) => [
+        opacity,
+        `rgb(var(--cmd-accent-500) / ${opacity / 100})`,
+      ]),
+    ) as Record<number, string>,
   },
 };
 
