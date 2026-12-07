@@ -34,18 +34,19 @@ const BASE_COLORS = {
     900: '#171717',
     950: '#0A0A0A',
   },
+  // cmd one brand: Tannengrün #0F4D3A is the accent on light ground (500), Mint #7FB39E on dark ground (300).
   accent: {
-    50: '#F8F5FF',
-    100: '#F0EBFF',
-    200: '#E1D6FF',
-    300: '#CEBEFF',
-    400: '#B69EFF',
-    500: '#9C7DFF',
-    600: '#8A5FFF',
-    700: '#7645E8',
-    800: '#6234BB',
-    900: '#502D93',
-    950: '#2D1959',
+    50: '#F0F7F4',
+    100: '#DCEEE6',
+    200: '#B9DECD',
+    300: '#7FB39E',
+    400: '#3F8A6F',
+    500: '#0F4D3A',
+    600: '#0C4232',
+    700: '#0A3629',
+    800: '#082B21',
+    900: '#061F18',
+    950: '#03120E',
   },
   green: {
     50: '#F0FDF4',
@@ -115,6 +116,12 @@ export default defineConfig({
   theme: {
     colors: {
       ...COLOR_PRIMITIVES,
+
+      // Upstream purple utility classes follow the brand accent.
+      purple: BASE_COLORS.accent,
+      violet: BASE_COLORS.accent,
+      indigo: BASE_COLORS.accent,
+      fuchsia: BASE_COLORS.accent,
       bolt: {
         elements: {
           borderColor: 'var(--bolt-elements-borderColor)',
