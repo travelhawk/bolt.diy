@@ -65,6 +65,16 @@ export function ShareDialog({
     // Tasks refresh in the background; only opening the dialog resets the choice.
   }, [open, defaultTitle, initialTaskId]);
 
+  /*
+   * A chosen task withdrawn while the dialog is open drops out of the list.
+   * Fall back to "Ohne Aufgabe", so the share goes out with what the select shows.
+   */
+  useEffect(() => {
+    if (state.step === 'confirm' && taskId && !tasks.some((task) => task.id === taskId)) {
+      setTaskId('');
+    }
+  }, [tasks, taskId, state.step]);
+
   useEffect(() => () => controllerRef.current?.abort(), []);
 
   const submit = async () => {

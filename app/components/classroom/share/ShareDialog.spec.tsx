@@ -171,6 +171,37 @@ describe('ShareDialog', () => {
     expect(await screen.findByText('Aufgabe: Ohne Aufgabe')).toBeInTheDocument();
   });
 
+  it('falls back to "Ohne Aufgabe" when the chosen task is withdrawn while the dialog is open', async () => {
+    const share = vi.fn(async () => ({
+      ok: true as const,
+      id: 'abc',
+      url: 'https://kurs.example/s/abc',
+      taskId: null,
+    }));
+
+    const props: ShareDialogProps = {
+      open: true,
+      onOpenChange: vi.fn(),
+      defaultTitle: 'Meine App',
+      collectFiles: vi.fn(async () => collected),
+      share,
+      tasks: TASKS,
+      initialTaskId: null,
+    };
+
+    const { rerender } = render(<ShareDialog {...props} />);
+
+    fireEvent.change(screen.getByLabelText('Aufgabe'), { target: { value: 't-2' } });
+    expect(screen.getByLabelText('Aufgabe')).toHaveValue('t-2');
+
+    // The next poll no longer lists t-2 (withdrawn by the leader).
+    rerender(<ShareDialog {...props} tasks={[TASKS[0]]} />);
+    expect(screen.getByLabelText('Aufgabe')).toHaveValue('');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Öffentlich teilen' }));
+    await waitFor(() => expect(share).toHaveBeenCalledWith(expect.objectContaining({ taskId: null })));
+  });
+
   it('starts with "Ohne Aufgabe" when no task was taken over', () => {
     setup(vi.fn(), undefined, { tasks: TASKS, initialTaskId: null });
 
