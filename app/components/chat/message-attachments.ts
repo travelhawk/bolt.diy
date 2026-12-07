@@ -32,7 +32,14 @@ export const createMessageParts = (text: string, images: string[] = []): AnyPart
  * Uploaded files now travel as `file` parts on the message itself, with a
  * complete data URL in `url` because the server calls new URL() on it.
  */
-export const filesToFileParts = async (files: File[]): Promise<AnyPart[]> => {
+export const filesToFileParts = async (allFiles: File[]): Promise<AnyPart[]> => {
+  /*
+   * Images already travel as file parts from `imageDataList`
+   * (createMessageParts). Sending them here too doubled every image and
+   * pushed messages with large images over the request size limit.
+   */
+  const files = allFiles.filter((file) => !file.type.startsWith('image/'));
+
   if (files.length === 0) {
     return [];
   }
