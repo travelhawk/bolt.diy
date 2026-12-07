@@ -147,9 +147,15 @@ export function TaskForm({
 
     let current = saved;
 
+    /*
+     * "Released at start" releases the task right away. With new images it is
+     * switched on only after they are saved, so nobody sees it without them.
+     */
+    const deferStart = input.startReleased && pending.length > 0 && !current?.startReleased;
+
     try {
       if (!current) {
-        current = await createTask(roomId, input);
+        current = await createTask(roomId, deferStart ? { ...input, startReleased: false } : input);
         setSaved(current);
       } else {
         const before = taskToForm(current);
@@ -163,7 +169,7 @@ export function TaskForm({
           patch.body = input.body;
         }
 
-        if (input.startReleased !== before.startReleased) {
+        if (input.startReleased !== before.startReleased && !deferStart) {
           patch.startReleased = input.startReleased;
         }
 
@@ -202,6 +208,17 @@ export function TaskForm({
       setFormError(t('The task is saved, but not all images. Check the images and save again.'));
 
       return;
+    }
+
+    if (deferStart) {
+      try {
+        setSaved(await updateTask(current.id, { startReleased: true }));
+      } catch (error) {
+        setBusy(false);
+        setFormError(errorMessage(error));
+
+        return;
+      }
     }
 
     setBusy(false);

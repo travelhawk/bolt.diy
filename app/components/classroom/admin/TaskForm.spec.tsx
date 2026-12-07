@@ -59,6 +59,11 @@ describe('TaskForm (FR-17)', () => {
         return imageResponse();
       }
 
+      if (url === '/api/classroom/admin/tasks/task-1' && init?.method === 'PATCH') {
+        const patch = JSON.parse(String(init.body));
+        return Response.json({ task: savedTask({ ...patch, status: patch.startReleased ? 'released' : 'draft' }) });
+      }
+
       return Response.json(
         { error: true, code: 'not_found', message: 'Nicht gefunden.', statusCode: 404 },
         { status: 404 },
@@ -117,7 +122,7 @@ describe('TaskForm (FR-17)', () => {
     expect(screen.queryByRole('button', { name: 'Bild hinzufügen' })).not.toBeInTheDocument();
   });
 
-  it('creates the task, then uploads each image as raw bytes', async () => {
+  it('creates the task, uploads each image as raw bytes, and releases it at start only after the images', async () => {
     const onSaved = vi.fn();
     render(<TaskForm roomId="room-1" onSaved={onSaved} onCancel={vi.fn()} />);
 
@@ -137,13 +142,54 @@ describe('TaskForm (FR-17)', () => {
     expect(JSON.parse(String(createInit.body))).toEqual({
       title: 'Wetter-App',
       body: 'Zeile 1\nZeile 2',
-      startReleased: true,
+      startReleased: false,
     });
 
     const [uploadUrl, uploadInit] = fetchMock.mock.calls[1] as [string, RequestInit];
     expect(uploadUrl).toBe('/api/classroom/admin/tasks/task-1/images');
     expect(uploadInit.method).toBe('POST');
     expect(uploadInit.body).toBe(file);
+
+    const [releaseUrl, releaseInit] = fetchMock.mock.calls[2] as [string, RequestInit];
+    expect(releaseUrl).toBe('/api/classroom/admin/tasks/task-1');
+    expect(releaseInit.method).toBe('PATCH');
+    expect(JSON.parse(String(releaseInit.body))).toEqual({ startReleased: true });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('creates a task released at start in one step when it has no images', async () => {
+    const onSaved = vi.fn();
+    render(<TaskForm roomId="room-1" onSaved={onSaved} onCancel={vi.fn()} />);
+
+    fireEvent.change(screen.getByLabelText('Titel'), { target: { value: 'Quiz' } });
+    fireEvent.change(screen.getByLabelText('Aufgabentext'), { target: { value: 'Text' } });
+    fireEvent.click(screen.getByLabelText(/Beim Start freigegeben/));
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))).toMatchObject({
+      startReleased: true,
+    });
+  });
+
+  it('keeps a task released at start unreleased while an image upload fails', async () => {
+    imageResponse = () =>
+      Response.json({ error: true, code: 'too_large', message: 'Zu groß.', statusCode: 413 }, { status: 413 });
+
+    const onSaved = vi.fn();
+    render(<TaskForm roomId="room-1" onSaved={onSaved} onCancel={vi.fn()} />);
+
+    fireEvent.change(screen.getByLabelText('Titel'), { target: { value: 'Wetter-App' } });
+    fireEvent.change(screen.getByLabelText('Aufgabentext'), { target: { value: 'Text' } });
+    fireEvent.click(screen.getByLabelText(/Beim Start freigegeben/));
+    chooseFiles([png()]);
+    await screen.findByRole('img', { name: 'Bild 1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    expect(await screen.findByText('Zu groß.')).toBeInTheDocument();
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === 'PATCH')).toBe(false);
   });
 
   it('shows the German server error for an image and does not create the task twice on retry', async () => {
