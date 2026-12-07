@@ -5,7 +5,8 @@ import { getDb, transaction } from './db';
 import { ClassroomError, errors } from './errors';
 import { logEvent, logWarn } from './log';
 import { recordJoinRoomFailure, reserveJoinAttempt } from './ratelimit';
-import type { AdminRoom, RoomModel, RoomStatus } from '~/lib/classroom/types';
+import { copyRoomTasks } from './tasks';
+import type { AdminRoom, BackendModel, RoomModel, RoomStatus } from '~/lib/classroom/types';
 import { t } from '~/lib/i18n/t';
 
 /*
@@ -290,7 +291,33 @@ function asTimestamp(value: unknown): number {
   return Number.NaN;
 }
 
-function normalizeModels(value: unknown, available: Map<string, string> | null): RoomModel[] {
+/** Backend models by id: a name, or name and image support (FR-17). */
+export type AvailableModels = Map<string, string | Pick<BackendModel, 'name' | 'supportsImages'>>;
+
+export function toAvailableModels(models: BackendModel[]): AvailableModels {
+  return new Map(models.map((model) => [model.id, { name: model.name, supportsImages: model.supportsImages }]));
+}
+
+function availableName(available: AvailableModels | null, id: string): string | undefined {
+  const entry = available?.get(id);
+  return typeof entry === 'string' ? entry : entry?.name;
+}
+
+/*
+ * Image support comes from the backend list when there is one. Without a list
+ * (duplicate, PATCH without models) the models are server data from the room
+ * row, so the stored flag is kept. Client input never sets it.
+ */
+function imageSupport(available: AvailableModels | null, id: string, stored: unknown): boolean | undefined {
+  if (available) {
+    const entry = available.get(id);
+    return typeof entry === 'object' ? entry.supportsImages : undefined;
+  }
+
+  return typeof stored === 'boolean' ? stored : undefined;
+}
+
+function normalizeModels(value: unknown, available: AvailableModels | null): RoomModel[] {
   if (!Array.isArray(value) || value.length < 1 || value.length > 3) {
     throw invalid('models', t('Please choose 1 to 3 models.'));
   }
@@ -318,14 +345,16 @@ function normalizeModels(value: unknown, available: Map<string, string> | null):
 
     seen.add(id);
 
-    const label = asText(raw?.label) || available?.get(id) || id;
+    const label = asText(raw?.label) || availableName(available, id) || id;
     const description = asText(raw?.description);
 
     if (label.length > 80 || description.length > 80) {
       throw invalid('models', t('Model names and descriptions may have at most 80 characters.'));
     }
 
-    return { id, label, description };
+    const supportsImages = imageSupport(available, id, raw?.supportsImages);
+
+    return supportsImages === undefined ? { id, label, description } : { id, label, description, supportsImages };
   });
 }
 
@@ -337,7 +366,7 @@ function normalizeModels(value: unknown, available: Map<string, string> | null):
  */
 export function validateRoomInput(
   input: Record<string, unknown>,
-  options: { availableModels: Map<string, string> | null; now?: number; checkEndsAt?: boolean },
+  options: { availableModels: AvailableModels | null; now?: number; checkEndsAt?: boolean },
 ): RoomInput {
   const now = options.now ?? Date.now();
   const name = asText(input.name);
@@ -572,7 +601,7 @@ export function closeRoom(id: string, now = Date.now()): RoomRow {
   return requireRoom(id);
 }
 
-/** Delete a room now. Participants, usage and shares go with it (FK cascade). */
+/** Delete a room now. Participants, usage, shares, tasks and task images go with it (FK cascade). */
 export function deleteRoom(id: string): void {
   requireRoom(id);
   getDb().prepare('DELETE FROM rooms WHERE id = ?').run(id);
@@ -580,7 +609,8 @@ export function deleteRoom(id: string): void {
 }
 
 /**
- * Copy all settings except password, link and data (FR-04). An end date in
+ * Copy all settings and the tasks, but not password, link and data (FR-04).
+ * Copied tasks are drafts unless released at start (FR-17). An end date in
  * the past moves forward by the original room's duration (1 h to 7 days).
  */
 export function duplicateRoom(
@@ -606,7 +636,12 @@ export function duplicateRoom(
     { availableModels: null, now },
   );
 
-  const result = createRoom(input, now);
+  const result = transaction(getDb(), () => {
+    const created = createRoom(input, now);
+    copyRoomTasks(source.id, created.room.id, now);
+
+    return created;
+  });
   logEvent('room_duplicated', { room: result.room.id, from: id });
 
   return result;

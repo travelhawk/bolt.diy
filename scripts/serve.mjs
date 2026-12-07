@@ -29,6 +29,7 @@ import { createRequestHandler, RouterContextProvider } from 'react-router';
 import {
   assetHeaders,
   bodyLimit,
+  bodyLimitFor,
   envFlag,
   limitBody,
   resolveAssetPath,
@@ -147,9 +148,10 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    const limit = bodyLimitFor(req.url, BODY_LIMIT);
     const declaredLength = Number(req.headers['content-length']);
 
-    if (Number.isFinite(declaredLength) && declaredLength > BODY_LIMIT) {
+    if (Number.isFinite(declaredLength) && declaredLength > limit) {
       sendError(res, 413, 'Die Anfrage ist zu groß.');
       req.resume();
 
@@ -170,7 +172,7 @@ const server = createServer(async (req, res) => {
     const request = new Request(`${proto}://${host}${req.url ?? '/'}`, {
       method: req.method,
       headers,
-      body: hasBody ? Readable.toWeb(Readable.from(limitBody(req, BODY_LIMIT), { objectMode: false })) : undefined,
+      body: hasBody ? Readable.toWeb(Readable.from(limitBody(req, limit), { objectMode: false })) : undefined,
       duplex: 'half',
       signal: controller.signal,
     });

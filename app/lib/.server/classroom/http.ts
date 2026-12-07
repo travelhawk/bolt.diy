@@ -76,3 +76,60 @@ export function requireParam(params: Record<string, string | undefined>, name: s
 export function methodNotAllowed(): ClassroomError {
   return new ClassroomError(405, 'method_not_allowed', 'Method not allowed');
 }
+
+/**
+ * Read a raw binary body. Throws `tooLarge()` as soon as more than `maxBytes`
+ * arrived (Content-Length is only a fast path, never trusted).
+ */
+export async function readBodyBytes(
+  request: Request,
+  maxBytes: number,
+  tooLarge: () => ClassroomError = errors.tooLarge,
+): Promise<Uint8Array> {
+  const declared = Number(request.headers.get('content-length'));
+
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw tooLarge();
+  }
+
+  if (!request.body) {
+    return new Uint8Array();
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+
+  let total = 0;
+
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+
+      if (done) {
+        break;
+      }
+
+      total += value.byteLength;
+
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw tooLarge();
+      }
+
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(total);
+
+  let offset = 0;
+
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return bytes;
+}

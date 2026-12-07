@@ -45,7 +45,7 @@ export function resolveDbPath(dataDir = getClassroomConfig().dataDir): string {
  * Migrations: index i brings the schema from user_version i to i + 1.
  * Never edit a shipped migration; append a new one.
  */
-const MIGRATIONS: string[] = [
+export const MIGRATIONS: string[] = [
   `
   CREATE TABLE rooms (
     id TEXT PRIMARY KEY,
@@ -106,6 +106,44 @@ const MIGRATIONS: string[] = [
     month TEXT PRIMARY KEY,
     cost_usd REAL NOT NULL DEFAULT 0
   );
+  `,
+
+  /*
+   * v2: room tasks (FR-17). Images live as BLOBs next to the task (at most
+   * 20 x 3 x 3 MB per room), so backup, restore and room deletion stay a
+   * single-file affair. rooms.tasks_version is the cheap change marker for
+   * participant polling.
+   */
+  `
+  CREATE TABLE tasks (
+    id TEXT PRIMARY KEY,
+    room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('draft', 'released')),
+    start_released INTEGER NOT NULL DEFAULT 0,
+    released_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX tasks_room ON tasks(room_id, position);
+
+  CREATE TABLE task_images (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+    mime TEXT NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    data BLOB NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX task_images_task ON task_images(task_id);
+
+  ALTER TABLE shares ADD COLUMN task_id TEXT REFERENCES tasks(id) ON DELETE SET NULL;
+  CREATE INDEX shares_task ON shares(task_id);
+
+  ALTER TABLE rooms ADD COLUMN tasks_version INTEGER NOT NULL DEFAULT 0;
   `,
 ];
 

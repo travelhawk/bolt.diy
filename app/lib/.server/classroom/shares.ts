@@ -3,6 +3,7 @@ import { randomId } from './auth';
 import { getDb } from './db';
 import { ClassroomError, errors } from './errors';
 import { logEvent, logWarn } from './log';
+import { findRoomTaskId } from './tasks';
 import type { SharedFiles, SharedProject, ShareSummary } from '~/lib/classroom/types';
 import { t } from '~/lib/i18n/t';
 
@@ -153,7 +154,10 @@ export function createShare(input: {
   maxBytes: number;
   roomMaxBytes?: number;
   now?: number;
-}): { id: string; sizeBytes: number } {
+
+  /** Task of the same room (FR-17); unknown or foreign ids are stored as "without task". */
+  taskId?: unknown;
+}): { id: string; sizeBytes: number; taskId: string | null } {
   const title = normalizeShareTitle(input.title);
   const { files, sizeBytes } = validateShareFiles(input.files, input.maxBytes);
   const roomMaxBytes = input.roomMaxBytes ?? getShareRoomMaxBytes();
@@ -165,16 +169,17 @@ export function createShare(input: {
 
   const id = randomId(16);
   const gz = gzipSync(Buffer.from(JSON.stringify(files), 'utf8'));
+  const taskId = findRoomTaskId(input.roomId, input.taskId);
 
   getDb()
     .prepare(
-      `INSERT INTO shares (id, room_id, participant_id, title, files_gz, size_bytes, created_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, NULL)`,
+      `INSERT INTO shares (id, room_id, participant_id, title, files_gz, size_bytes, created_at, deleted_at, task_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
     )
-    .run(id, input.roomId, input.participantId, title, gz, sizeBytes, input.now ?? Date.now());
+    .run(id, input.roomId, input.participantId, title, gz, sizeBytes, input.now ?? Date.now(), taskId);
   logEvent('share_created', { room: input.roomId, share: id, bytes: sizeBytes });
 
-  return { id, sizeBytes };
+  return { id, sizeBytes, taskId };
 }
 
 interface ShareRow {
@@ -187,6 +192,8 @@ interface ShareRow {
   created_at: number;
   author_name: string | null;
   room_slug: string;
+  task_id?: string | null;
+  task_title?: string | null;
 }
 
 const AUTHOR_FALLBACK = '';
@@ -234,18 +241,44 @@ export function requireShare(id: string) {
   return share;
 }
 
+/** Gallery filter (FR-13, FR-17): all, one task, or shares without task. */
+export type ShareTaskFilter = { kind: 'all' } | { kind: 'none' } | { kind: 'task'; taskId: string };
+
+/** `?task=` query value: missing/empty = all, `none` = without task, else a task id. */
+export function parseShareTaskFilter(value: string | null): ShareTaskFilter {
+  const text = value?.trim() ?? '';
+
+  if (!text) {
+    return { kind: 'all' };
+  }
+
+  return text === 'none' ? { kind: 'none' } : { kind: 'task', taskId: text };
+}
+
 /** Gallery list for a room (newest first, without files). */
-export function listRoomShares(roomId: string, origin: string, publicUrl?: string): ShareSummary[] {
+export function listRoomShares(
+  roomId: string,
+  origin: string,
+  publicUrl?: string,
+  filter: ShareTaskFilter = { kind: 'all' },
+): ShareSummary[] {
+  const taskClause =
+    filter.kind === 'none' ? 'AND s.task_id IS NULL' : filter.kind === 'task' ? 'AND s.task_id = ?' : '';
+
+  const args = filter.kind === 'task' ? [roomId, filter.taskId] : [roomId];
+
   const rows = getDb()
     .prepare(
-      `SELECT s.id, s.room_id, s.participant_id, s.title, s.size_bytes, s.created_at, p.name AS author_name, r.slug AS room_slug
+      `SELECT s.id, s.room_id, s.participant_id, s.title, s.size_bytes, s.created_at, s.task_id,
+         p.name AS author_name, r.slug AS room_slug, t.title AS task_title
        FROM shares s
        JOIN rooms r ON r.id = s.room_id
        LEFT JOIN participants p ON p.id = s.participant_id
-       WHERE s.room_id = ? AND s.deleted_at IS NULL
+       LEFT JOIN tasks t ON t.id = s.task_id
+       WHERE s.room_id = ? AND s.deleted_at IS NULL ${taskClause}
        ORDER BY s.created_at DESC, s.rowid DESC`,
     )
-    .all(roomId) as unknown as ShareRow[];
+    .all(...args) as unknown as ShareRow[];
 
   return rows.map((row) => ({
     id: row.id,
@@ -255,6 +288,8 @@ export function listRoomShares(roomId: string, origin: string, publicUrl?: strin
     participantId: row.participant_id,
     sizeBytes: row.size_bytes,
     url: shareUrl(row.id, origin, publicUrl),
+    taskId: row.task_id ?? null,
+    taskTitle: row.task_title ?? null,
   }));
 }
 

@@ -33,6 +33,15 @@ export function modelRejectedError(): ClassroomError {
   );
 }
 
+/** The chosen model cannot read images, but the message carries some (FR-17). */
+export function modelNoImagesError(): ClassroomError {
+  return new ClassroomError(
+    400,
+    'model_no_images',
+    t('This model cannot read images. Please choose a model that reads images or remove the images.'),
+  );
+}
+
 export function contextTooLongError(): ClassroomError {
   return new ClassroomError(
     400,

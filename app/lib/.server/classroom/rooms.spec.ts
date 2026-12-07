@@ -18,6 +18,7 @@ import {
   setRoomPassword,
   slugify,
   toAdminRoom,
+  toAvailableModels,
   validateRoomInput,
 } from './rooms';
 import { createShare } from './shares';
@@ -47,6 +48,35 @@ function validationError(overrides: Record<string, unknown>) {
 }
 
 describe('room validation (FR-04)', () => {
+  it('stores image support from the backend list, never from client input (FR-17)', () => {
+    const available = toAvailableModels([
+      { id: 'openai/gpt-5-mini', name: 'GPT-5 mini', inputPerMTok: 0, outputPerMTok: 0, supportsImages: false },
+      { id: 'anthropic/claude-sonnet-4.5', name: 'Claude', inputPerMTok: 0, outputPerMTok: 0, supportsImages: true },
+      { id: 'mistral/small', name: 'Mistral', inputPerMTok: 0, outputPerMTok: 0 },
+    ]);
+
+    const input = validateRoomInput(
+      validInput({
+        models: [
+          { id: 'openai/gpt-5-mini', supportsImages: true },
+          'anthropic/claude-sonnet-4.5',
+          { id: 'mistral/small', supportsImages: true },
+        ],
+      }),
+      { availableModels: available },
+    );
+
+    expect(input.models.map((model) => [model.id, model.supportsImages])).toEqual([
+      ['openai/gpt-5-mini', false],
+      ['anthropic/claude-sonnet-4.5', true],
+      ['mistral/small', undefined],
+    ]);
+
+    // Without a backend list (duplicate, PATCH without models) the stored room data is kept.
+    const kept = validateRoomInput(validInput({ models: input.models }), { availableModels: null });
+    expect(kept.models.map((model) => model.supportsImages)).toEqual([false, true, undefined]);
+  });
+
   it('accepts a valid room and fills labels and default model', () => {
     const input = validateRoomInput(validInput(), { availableModels: MODELS });
 

@@ -7,8 +7,9 @@ import { t } from '~/lib/i18n/t';
 
 /*
  * Model list of the configured AI backend, with prices in USD per million
- * tokens. Cached for one hour per backend. Used by the admin room form
- * (FR-04 validation) and by cost estimation in the AI path.
+ * tokens and image support. Cached for one hour per backend. Used by the
+ * admin room form (FR-04 validation), by cost estimation in the AI path and
+ * for "can this model read images" (FR-17).
  */
 
 export const MODEL_CACHE_MS = 60 * 60 * 1000;
@@ -31,6 +32,78 @@ function perMTok(value: unknown): number {
   return Number.isFinite(number) && number > 0 ? number * 1_000_000 : 0;
 }
 
+function includesImage(value: unknown): boolean {
+  return Array.isArray(value) && value.some((entry) => typeof entry === 'string' && entry.toLowerCase() === 'image');
+}
+
+/**
+ * Image input from model metadata: OpenRouter `architecture.input_modalities`,
+ * Vercel AI Gateway `tags` ("vision"), or a plain `input_modalities` /
+ * `modalities.input`. Undefined when the entry says nothing about it.
+ */
+export function readImageSupport(entry: unknown): boolean | undefined {
+  if (typeof entry !== 'object' || entry === null) {
+    return undefined;
+  }
+
+  const model = entry as {
+    architecture?: { input_modalities?: unknown };
+    input_modalities?: unknown;
+    modalities?: { input?: unknown };
+    tags?: unknown;
+  };
+
+  const modalities = model.architecture?.input_modalities ?? model.input_modalities ?? model.modalities?.input;
+
+  if (Array.isArray(modalities)) {
+    return includesImage(modalities);
+  }
+
+  if (Array.isArray(model.tags)) {
+    return model.tags.some((tag) => typeof tag === 'string' && ['vision', 'image-input'].includes(tag.toLowerCase()));
+  }
+
+  return undefined;
+}
+
+const DEFAULT_GATEWAY_BASE_URL = 'https://ai-gateway.vercel.sh/v3/ai';
+
+/**
+ * Image support per model from the gateway's public model list (/v1/models,
+ * free). The SDK's /config call drops capability fields. Best effort: any
+ * failure means "unknown" for all models, never a failed model list.
+ */
+async function fetchGatewayImageSupport(config: ClassroomConfig): Promise<Map<string, boolean>> {
+  const result = new Map<string, boolean>();
+
+  try {
+    const origin = new URL(config.aiGatewayBaseUrl ?? DEFAULT_GATEWAY_BASE_URL).origin;
+
+    const response = await fetchWithTimeout(MODEL_LIST_TIMEOUT_MS)(`${origin}/v1/models`, {
+      headers: config.aiGatewayApiKey ? { Authorization: `Bearer ${config.aiGatewayApiKey}` } : {},
+    });
+
+    if (!response.ok) {
+      return result;
+    }
+
+    const body = (await response.json()) as { data?: unknown };
+
+    for (const entry of Array.isArray(body.data) ? body.data : []) {
+      const id = (entry as { id?: unknown })?.id;
+      const supports = readImageSupport(entry);
+
+      if (typeof id === 'string' && supports !== undefined) {
+        result.set(id, supports);
+      }
+    }
+  } catch (error) {
+    logError('models_capabilities_failed', error);
+  }
+
+  return result;
+}
+
 async function fetchGatewayModels(config: ClassroomConfig): Promise<BackendModel[]> {
   const gateway = createGateway({
     apiKey: config.aiGatewayApiKey,
@@ -38,16 +111,21 @@ async function fetchGatewayModels(config: ClassroomConfig): Promise<BackendModel
     fetch: fetchWithTimeout(MODEL_LIST_TIMEOUT_MS),
   });
 
-  const { models } = await gateway.getAvailableModels();
+  const [{ models }, images] = await Promise.all([gateway.getAvailableModels(), fetchGatewayImageSupport(config)]);
 
   return models
     .filter((model) => !model.modelType || model.modelType === 'language')
-    .map((model) => ({
-      id: model.id,
-      name: model.name || model.id,
-      inputPerMTok: perMTok(model.pricing?.input),
-      outputPerMTok: perMTok(model.pricing?.output),
-    }));
+    .map((model) => {
+      const supportsImages = images.get(model.id);
+
+      return {
+        id: model.id,
+        name: model.name || model.id,
+        inputPerMTok: perMTok(model.pricing?.input),
+        outputPerMTok: perMTok(model.pricing?.output),
+        ...(supportsImages === undefined ? {} : { supportsImages }),
+      };
+    });
 }
 
 async function fetchOpenRouterModels(config: ClassroomConfig): Promise<BackendModel[]> {
@@ -69,12 +147,17 @@ async function fetchOpenRouterModels(config: ClassroomConfig): Promise<BackendMo
       (model): model is { id: string; name?: unknown; pricing?: { prompt?: unknown; completion?: unknown } } =>
         typeof model.id === 'string',
     )
-    .map((model) => ({
-      id: model.id,
-      name: typeof model.name === 'string' && model.name ? model.name : model.id,
-      inputPerMTok: perMTok(model.pricing?.prompt),
-      outputPerMTok: perMTok(model.pricing?.completion),
-    }));
+    .map((model) => {
+      const supportsImages = readImageSupport(model);
+
+      return {
+        id: model.id,
+        name: typeof model.name === 'string' && model.name ? model.name : model.id,
+        inputPerMTok: perMTok(model.pricing?.prompt),
+        outputPerMTok: perMTok(model.pricing?.completion),
+        ...(supportsImages === undefined ? {} : { supportsImages }),
+      };
+    });
 }
 
 async function fetchOllamaModels(config: ClassroomConfig): Promise<BackendModel[]> {
@@ -151,6 +234,14 @@ export async function getModelPricing(modelId: string): Promise<BackendModel | u
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Image support of a model from the cached list, without a network call.
+ * Undefined when the list is not cached or says nothing (FR-17).
+ */
+export function getCachedImageSupport(modelId: string): boolean | undefined {
+  return cache?.models.find((model) => model.id === modelId)?.supportsImages;
 }
 
 export function clearModelCache() {

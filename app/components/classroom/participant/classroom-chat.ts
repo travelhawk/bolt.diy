@@ -285,6 +285,25 @@ export function mapClassroomError(info: ErrorInfo): LlmErrorAlertType {
     );
   }
 
+  if (code === 'model_no_images') {
+    return alert(
+      'unknown',
+      t('Model cannot read images'),
+      t('This model cannot read images. Please choose a model that reads images or remove the images.'),
+    );
+  }
+
+  if (code === 'too_large' || status === 413) {
+    return {
+      type: 'error',
+      title: t('Message too large'),
+      description: t(
+        'The chat is too large to send, often because of images. Remove images or start a new chat and take over the task again.',
+      ),
+      errorType: 'unknown',
+    };
+  }
+
   if (code === 'model_not_allowed') {
     return alert(
       'unknown',

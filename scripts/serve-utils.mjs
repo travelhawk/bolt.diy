@@ -15,12 +15,32 @@ export function envFlag(value, fallback = true) {
   return !['0', 'off', 'false', 'no'].includes(String(value).trim().toLowerCase());
 }
 
+/**
+ * Chat requests may carry up to 3 task images of 3 MB as data URLs (~12 MB,
+ * FR-17) next to the chat history. Matches the app's own chat limit
+ * (REQUEST_LIMITS.MAX_CHAT_BODY_BYTES); only /api/chat gets it.
+ */
+export const CHAT_BODY_LIMIT = 16 * 1024 * 1024;
+
 /** Body limit: 15 MB, or enough for a shared project of SHARE_MAX_BYTES (JSON overhead). */
 export function bodyLimit(env = process.env) {
   const share = Number(env.SHARE_MAX_BYTES);
   const shareLimit = Number.isFinite(share) && share > 0 ? share * 2 + 64 * 1024 : 0;
 
   return Math.max(DEFAULT_BODY_LIMIT, shareLimit);
+}
+
+/** Body limit for one request path: the chat endpoint gets CHAT_BODY_LIMIT, everything else `base`. */
+export function bodyLimitFor(url, base) {
+  let pathname = '';
+
+  try {
+    pathname = new URL(url ?? '/', 'http://localhost').pathname.replace(/\/+$/, '');
+  } catch {
+    return base;
+  }
+
+  return pathname === '/api/chat' ? Math.max(base, CHAT_BODY_LIMIT) : base;
 }
 
 function firstHeader(value) {

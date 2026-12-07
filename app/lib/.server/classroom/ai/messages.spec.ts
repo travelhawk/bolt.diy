@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { getRequestedChatModel, rewriteChatMessages, withRoomPrefix } from './messages';
+import {
+  getRequestedChatModel,
+  lastUserMessageHasImages,
+  rewriteChatMessages,
+  stripImages,
+  withRoomPrefix,
+} from './messages';
 import { extractPropertiesFromMessage } from '~/lib/.server/llm/utils';
 
 const MODEL = 'anthropic/claude-sonnet-4.5';
@@ -54,5 +60,46 @@ describe('classroom message rewriting', () => {
 
     expect(rewritten[1]).toBe(assistant);
     expect(rewritten[4].parts[1]).toEqual({ type: 'file', url: 'data:image/png;base64,AA' });
+  });
+
+  it('finds images in the last user message in every shape (FR-17)', () => {
+    const image = { type: 'file', mediaType: 'image/png', url: 'data:image/png;base64,AA' };
+    const pdf = { type: 'file', mediaType: 'application/pdf', url: 'data:application/pdf;base64,AA' };
+
+    expect(lastUserMessageHasImages([{ role: 'user', parts: [{ type: 'text', text: 'x' }, image] }])).toBe(true);
+    expect(
+      lastUserMessageHasImages([{ role: 'user', parts: [{ type: 'file', url: 'data:image/webp;base64,A' }] }]),
+    ).toBe(true);
+    expect(lastUserMessageHasImages([{ role: 'user', content: [{ type: 'image', image: 'AA' }] }])).toBe(true);
+    expect(
+      lastUserMessageHasImages([
+        { role: 'user', content: 'x', experimental_attachments: [{ contentType: 'image/jpeg', url: 'data:' }] },
+      ]),
+    ).toBe(true);
+    expect(lastUserMessageHasImages([{ role: 'user', parts: [pdf] }])).toBe(false);
+    expect(
+      lastUserMessageHasImages([
+        { role: 'user', parts: [image] },
+        { role: 'user', parts: [{ type: 'text', text: 'ohne Bild' }] },
+      ]),
+    ).toBe(false);
+    expect(lastUserMessageHasImages('nope')).toBe(false);
+  });
+
+  it('drops images from all messages and keeps everything else', () => {
+    const text = { type: 'text', text: 'Bau das nach' };
+    const image = { type: 'file', mediaType: 'image/png', url: 'data:image/png;base64,AA' };
+    const pdf = { type: 'file', mediaType: 'application/pdf', url: 'data:application/pdf;base64,AA' };
+    const plain = { role: 'assistant', parts: [{ type: 'text', text: 'ok' }] };
+
+    const stripped = stripImages([
+      { role: 'user', parts: [text, image, pdf] },
+      plain,
+      { role: 'user', content: 'x', experimental_attachments: [{ contentType: 'image/png', url: 'data:' }] },
+    ]) as any[];
+
+    expect(stripped[0].parts).toEqual([text, pdf]);
+    expect(stripped[1]).toBe(plain);
+    expect(stripped[2].experimental_attachments).toEqual([]);
   });
 });

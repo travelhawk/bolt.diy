@@ -278,8 +278,8 @@ export const deClassroom: Record<string, string> = {
     'Danach kann niemand mehr beitreten und die KI ist für alle im Raum gesperrt. Geteilte Links bleiben sichtbar.',
   'Delete room': 'Raum löschen',
   'Delete room for good?': 'Raum endgültig löschen?',
-  'This removes the room, all participant names, the usage data and all shared projects. Shared links then show “not found”. This cannot be undone.':
-    'Das entfernt den Raum, alle Teilnehmernamen, die Verbrauchsdaten und alle geteilten Projekte. Geteilte Links zeigen danach „nicht gefunden“. Das lässt sich nicht rückgängig machen.',
+  'This removes the room, all participant names, the usage data, all shared projects and all tasks with their images. Shared links then show “not found”. This cannot be undone.':
+    'Das entfernt den Raum, alle Teilnehmernamen, die Verbrauchsdaten, alle geteilten Projekte und alle Aufgaben mit ihren Bildern. Geteilte Links zeigen danach „nicht gefunden“. Das lässt sich nicht rückgängig machen.',
   'Room deleted': 'Raum gelöscht',
   Ends: 'Endet',
   'Closed since': 'Geschlossen seit',
@@ -328,4 +328,82 @@ export const deClassroom: Record<string, string> = {
     'Der Speicher für geteilte Projekte in diesem Raum ist voll (max. {size}). Bitte die Leitung, alte geteilte Projekte zu löschen.',
   'Only GitHub and GitLab repositories can be loaded here.':
     'Hier lassen sich nur Repositorys von GitHub und GitLab laden.',
+
+  // Classroom: room tasks (FR-17), server errors
+  'Task not found.': 'Aufgabe nicht gefunden.',
+  'Image not found.': 'Bild nicht gefunden.',
+  'A room can have at most {count} tasks.': 'Ein Raum kann höchstens {count} Aufgaben haben.',
+  'A task can have at most {count} images.': 'Eine Aufgabe kann höchstens {count} Bilder haben.',
+  'The image is too large (max. 3 MB).': 'Das Bild ist zu groß (max. 3 MB).',
+  'Only PNG, JPG or WebP images are allowed.': 'Erlaubt sind nur Bilder im Format PNG, JPG oder WebP.',
+  'Please choose an image.': 'Bitte wähl ein Bild aus.',
+  'Please enter a title with 1 to 80 characters.': 'Bitte gib einen Titel mit 1 bis 80 Zeichen ein.',
+  'Please enter a task text with 1 to 4,000 characters.': 'Bitte gib einen Aufgabentext mit 1 bis 4.000 Zeichen ein.',
+  'This model cannot read images. Please choose a model that reads images or remove the images.':
+    'Dieses Modell kann keine Bilder lesen. Bitte wähl ein Modell, das Bilder liest, oder entferne die Bilder.',
+
+  // Classroom: room tasks (FR-17), admin
+  Tasks: 'Aufgaben',
+  Task: 'Aufgabe',
+  'Task {number}': 'Aufgabe {number}',
+  'Task {number}: {title}': 'Aufgabe {number}: {title}',
+  'New task': 'Neue Aufgabe',
+  'Edit task': 'Aufgabe bearbeiten',
+  'Task text': 'Aufgabentext',
+  Images: 'Bilder',
+  'Image {number}': 'Bild {number}',
+  'Add image': 'Bild hinzufügen',
+  'Remove {name}': '{name} entfernen',
+  'PNG, JPG or WebP, max. 3 MB each, up to 3': 'PNG, JPG oder WebP, je max. 3 MB, bis zu 3',
+  'Released at start': 'Beim Start freigegeben',
+  'Visible as soon as people join. Also applies to copies of this room.':
+    'Sichtbar, sobald jemand beitritt. Gilt auch für Kopien dieses Raums.',
+  'The task is saved, but not all images. Check the images and save again.':
+    'Die Aufgabe ist gespeichert, aber nicht alle Bilder. Prüf die Bilder und speichere noch einmal.',
+  'Task saved': 'Aufgabe gespeichert',
+  'Drafts are only visible to you. Released tasks appear for everyone in the room.':
+    'Entwürfe siehst nur du. Freigegebene Aufgaben sehen alle im Raum.',
+  'No tasks yet. Prepare them here and release them later.':
+    'Noch keine Aufgaben. Bereite sie hier vor und gib sie später frei.',
+  Released: 'Freigegeben',
+  Draft: 'Entwurf',
+  Current: 'Aktuell',
+  '{count} shared': '{count} geteilt',
+  Release: 'Freigeben',
+  'Task released': 'Aufgabe freigegeben',
+  'Show as current': 'Als aktuell zeigen',
+  Withdraw: 'Zurückziehen',
+  'Task withdrawn': 'Aufgabe zurückgezogen',
+  Edit: 'Bearbeiten',
+  'Delete task?': 'Aufgabe löschen?',
+  '“{title}” and its images will be removed. Shared projects for it then count as “Without task”.':
+    '„{title}“ und ihre Bilder werden entfernt. Geteilte Projekte dazu gelten danach als „Ohne Aufgabe“.',
+  'Task deleted': 'Aufgabe gelöscht',
+  'Room created, but not all task images could be copied. Check the tasks.':
+    'Raum angelegt, aber nicht alle Aufgabenbilder ließen sich kopieren. Prüf die Aufgaben.',
+  '{count} tasks are copied. Only tasks marked “released at start” are released, the others stay drafts.':
+    '{count} Aufgaben werden übernommen. Nur Aufgaben mit „Beim Start freigegeben“ sind freigegeben, die anderen bleiben Entwürfe.',
+  'After creating the room, prepare tasks in the “Tasks” tab. They stay drafts until you release them.':
+    'Nach dem Anlegen bereitest du im Tab „Aufgaben“ die Aufgaben vor. Sie bleiben Entwürfe, bis du sie freigibst.',
+  'Current task': 'Aktuelle Aufgabe',
+  'Without task': 'Ohne Aufgabe',
+  'No shared projects for this filter.': 'Keine geteilten Projekte für diesen Filter.',
+
+  // Classroom: room tasks (FR-17), participants
+  'New task: {title}': 'Neue Aufgabe: {title}',
+  'Tasks, {count} new': 'Aufgaben, {count} neu',
+  'The tasks could not be loaded.': 'Die Aufgaben ließen sich nicht laden.',
+  'No tasks yet. New tasks from the leader appear here.':
+    'Noch keine Aufgaben. Neue Aufgaben der Leitung erscheinen hier.',
+  'Image {number} of {title}': 'Bild {number} zu {title}',
+  'Take over into chat': 'In den Chat übernehmen',
+  'The selected model cannot read images. Only the text was taken over.':
+    'Das gewählte Modell kann keine Bilder lesen. Nur der Text wurde übernommen.',
+  'Some task images could not be loaded. The text was taken over.':
+    'Einige Aufgabenbilder ließen sich nicht laden. Der Text wurde übernommen.',
+  'Task: {title}': 'Aufgabe: {title}',
+  'Model cannot read images': 'Modell liest keine Bilder',
+  'Message too large': 'Nachricht zu groß',
+  'The chat is too large to send, often because of images. Remove images or start a new chat and take over the task again.':
+    'Der Chat ist zu groß zum Senden, oft wegen Bildern. Entferne Bilder oder starte einen neuen Chat und übernimm die Aufgabe noch einmal.',
 };

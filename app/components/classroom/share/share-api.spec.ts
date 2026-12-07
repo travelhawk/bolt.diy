@@ -23,14 +23,28 @@ describe('postShare', () => {
   });
 
   it('posts title and files and returns the link', async () => {
-    const fetchMock = mockFetch(Response.json({ id: 'abc', url: 'https://x/s/abc' }, { status: 201 }));
+    const fetchMock = mockFetch(Response.json({ id: 'abc', url: 'https://x/s/abc', taskId: null }, { status: 201 }));
 
-    await expect(postShare({ title: 'App', files })).resolves.toEqual({ ok: true, id: 'abc', url: 'https://x/s/abc' });
+    await expect(postShare({ title: 'App', files })).resolves.toEqual({
+      ok: true,
+      id: 'abc',
+      url: 'https://x/s/abc',
+      taskId: null,
+    });
 
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('/api/classroom/share');
     expect(init.method).toBe('POST');
-    expect(JSON.parse(init.body as string)).toEqual({ title: 'App', files });
+    expect(JSON.parse(init.body as string)).toEqual({ title: 'App', files, taskId: null });
+  });
+
+  it('sends the chosen task and returns the stored one (FR-17)', async () => {
+    const fetchMock = mockFetch(Response.json({ id: 'abc', url: 'https://x/s/abc', taskId: 't-2' }, { status: 201 }));
+
+    await expect(postShare({ title: 'App', files, taskId: 't-2' })).resolves.toMatchObject({ taskId: 't-2' });
+
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({ title: 'App', files, taskId: 't-2' });
   });
 
   it('keeps the route message for too-large projects', async () => {

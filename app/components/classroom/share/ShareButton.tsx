@@ -1,10 +1,11 @@
 import { useStore } from '@nanostores/react';
 import { useCallback, useMemo, useState } from 'react';
-import { ShareDialog } from './ShareDialog';
+import { ShareDialog, type ShareTaskOption } from './ShareDialog';
 import { collectShareFiles, hasShareableFiles } from './collect-files';
+import { getTakenTask, roomTasksStore } from '~/components/classroom/participant/room-tasks';
 import { useClassroom } from '~/lib/classroom/hooks';
 import { useT } from '~/lib/i18n';
-import { description } from '~/lib/persistence/useChatHistory';
+import { chatId, description } from '~/lib/persistence/useChatHistory';
 import { streamingState } from '~/lib/stores/streaming';
 import { workbenchStore } from '~/lib/stores/workbench';
 import { webcontainer } from '~/lib/webcontainer';
@@ -19,6 +20,8 @@ export function ShareButton() {
   const files = useStore(workbenchStore.files);
   const isStreaming = useStore(streamingState);
   const projectTitle = useStore(description);
+  const currentChatId = useStore(chatId);
+  const roomTasks = useStore(roomTasksStore);
   const [open, setOpen] = useState(false);
 
   const canShare = useMemo(() => hasShareableFiles(files), [files]);
@@ -37,6 +40,18 @@ export function ShareButton() {
 
   const defaultTitle = projectTitle?.trim() || workbenchStore.firstArtifact?.title || '';
 
+  /*
+   * FR-17: preselect the task last taken over in this project. A task that was
+   * withdrawn since then keeps its assignment, so it stays selectable. A task
+   * taken over in another room is ignored.
+   */
+  const taken = open ? getTakenTask(currentChatId, classroom.room.id) : null;
+  const taskOptions: ShareTaskOption[] = roomTasks.tasks.map((task) => ({ id: task.id, title: task.title }));
+
+  if (taken && !taskOptions.some((task) => task.id === taken.id)) {
+    taskOptions.push(taken);
+  }
+
   return (
     <>
       <div className="flex border border-bolt-elements-borderColor rounded-md overflow-hidden text-sm">
@@ -51,7 +66,14 @@ export function ShareButton() {
           <span>{t('Share')}</span>
         </button>
       </div>
-      <ShareDialog open={open} onOpenChange={setOpen} defaultTitle={defaultTitle} collectFiles={collectFiles} />
+      <ShareDialog
+        open={open}
+        onOpenChange={setOpen}
+        defaultTitle={defaultTitle}
+        collectFiles={collectFiles}
+        tasks={taskOptions}
+        initialTaskId={taken?.id ?? null}
+      />
     </>
   );
 }

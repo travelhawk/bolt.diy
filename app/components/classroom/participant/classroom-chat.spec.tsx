@@ -50,6 +50,34 @@ describe('mapClassroomError', () => {
       'Die KI ist gerade nicht erreichbar. Bitte versuch es gleich noch einmal.',
     );
   });
+
+  it('asks for another model when the model cannot read images (FR-17)', () => {
+    expect(
+      mapClassroomError({ statusCode: 400, code: 'model_no_images', message: 'Dieses Modell liest keine Bilder.' }),
+    ).toMatchObject({
+      type: 'error',
+      errorType: 'unknown',
+      title: 'Modell liest keine Bilder',
+      description: 'Dieses Modell liest keine Bilder.',
+    });
+    expect(mapClassroomError({ statusCode: 400, code: 'model_no_images' }).description).toBe(
+      'Dieses Modell kann keine Bilder lesen. Bitte wähl ein Modell, das Bilder liest, oder entferne die Bilder.',
+    );
+  });
+
+  it.each([
+    [{ statusCode: 413, code: 'too_large', message: 'Die Anfrage ist zu groß.' }],
+    [{ statusCode: 413 }],
+    [{ statusCode: 413, message: 'Payload Too Large' }],
+  ])('explains a too large message for %o (FR-17)', (info) => {
+    expect(mapClassroomError(info)).toEqual({
+      type: 'error',
+      errorType: 'unknown',
+      title: 'Nachricht zu groß',
+      description:
+        'Der Chat ist zu groß zum Senden, oft wegen Bildern. Entferne Bilder oder starte einen neuen Chat und übernimm die Aufgabe noch einmal.',
+    });
+  });
 });
 
 describe('LlmErrorAlert in classroom mode', () => {

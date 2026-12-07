@@ -1,7 +1,7 @@
 # cmd.diy (bolt.diy Kurs-Edition) — Product Specification
 
-- Version: 1.0
-- Datum: 2026-12-06
+- Version: 1.1 (FR-17 Aufgaben ergänzt am 07.12.2026)
+- Datum: 2026-12-07
 - Status: **Approved for implementation**
 - Basis: Fork `travelhawk/bolt.diy`, Branch `feat/self-host-no-cloudflare`. Ein eigenes Repo folgt später.
 - Name: "cmd.diy" (festgelegt am 06.12.2026, vorher Arbeitsname "Code-Raum").
@@ -40,6 +40,7 @@
 - Anzeige des Restbudgets
 - Teilen per öffentlichem Link, Ansicht nur zum Lesen, Remix
 - Raum-Galerie mit Vollbild-Ansicht
+- Aufgaben mit Text und Bildern, die die Leitung vorbereitet und im Termin freigibt
 - Verbrauchsübersicht für Admins
 - Automatische Löschung nach Frist
 - Deutsche Oberfläche und deutsche KI-Antworten als Standard, Englisch als Reserve
@@ -54,6 +55,7 @@
 - Übersetzung der versteckten Experten-Einstellungen von bolt.diy
 - Kommerzielle Nutzung, zum Beispiel bezahlte Schulungen oder Kundenprojekte
 - Garantie, dass der lokale Betrieb in jedem WLAN funktioniert
+- Musterlösungen, Abgaben mit Bewertung, Timer pro Aufgabe und Abstimmungen
 
 ## Nutzerwege und UX
 
@@ -63,12 +65,21 @@
 2. Sie legt einen Raum an oder dupliziert einen bestehenden.
 3. Sie sieht den QR-Code, den Link und das Passwort.
 4. Eine Beamer-Ansicht zeigt den QR-Code und das Passwort groß an.
+5. Sie legt Aufgaben im Voraus an. Eine Aufgabe kann schon beim Start freigegeben sein.
 
 **Teilnehmende treten bei**
 
 1. Sie scannen den QR-Code und landen auf der Beitrittsseite des Raums.
 2. Sie geben Passwort und Namen ein und kommen in den Editor.
 3. Oben sehen sie den Raumnamen, die Modellauswahl und das Restbudget.
+
+**Aufgaben im Termin**
+
+1. Die Leitung gibt eine Aufgabe frei. Sie erscheint bei allen im Raum, ohne Neuladen.
+2. Teilnehmende sehen einen kurzen Hinweis "Neue Aufgabe" und die Aufgabe in einer Leiste im Editor. Ihre Arbeit wird nicht unterbrochen.
+3. "In den Chat übernehmen" schreibt den Text ins Eingabefeld und hängt die Bilder an. Die Person kann vor dem Senden noch ändern.
+4. Die Beamer-Ansicht zeigt die aktuelle Aufgabe neben QR-Code und Passwort.
+5. Wer danach teilt, dessen Projekt ist der Aufgabe zugeordnet. Die Leitung filtert die Galerie nach Aufgabe.
 
 **Arbeiten**
 
@@ -128,7 +139,7 @@ Ein Raum hat folgende Felder:
 - Standardmodell
 - Enddatum
 
-"Duplizieren" übernimmt alle Felder außer Passwort, Link und Daten. Die Felder werden geprüft: Budgets größer 0, Budget pro Person nicht größer als das Gesamtbudget, mindestens ein Modell, Enddatum in der Zukunft.
+"Duplizieren" übernimmt alle Felder und die Aufgaben (FR-17), aber nicht Passwort, Link und Daten. Die Aufgaben der Kopie sind Entwürfe, außer denen, die im Original beim Start freigegeben sind. Die Felder werden geprüft: Budgets größer 0, Budget pro Person nicht größer als das Gesamtbudget, mindestens ein Modell, Enddatum in der Zukunft.
 
 - Ein duplizierter Raum hat ein neues Passwort und einen neuen Link. Das alte Passwort öffnet ihn nicht.
 - Mehrere Räume können gleichzeitig aktiv sein.
@@ -141,14 +152,14 @@ Ein Raum durchläuft diese Status:
 - **Geschlossen:** am Enddatum oder per Klick. Ab dann sind kein Beitritt und keine KI-Anfragen mehr möglich. Geteilte Links bleiben sichtbar.
 - **Gelöscht:** automatisch 30 Tage nach dem Schließen, oder sofort per Admin nach Bestätigung.
 
-Beim Löschen werden Teilnehmernamen, Verbrauchsdaten und geteilte Projekte des Raums entfernt.
+Beim Löschen werden Teilnehmernamen, Verbrauchsdaten, geteilte Projekte und Aufgaben mit ihren Bildern entfernt.
 
 - Ist ein Raum geschlossen, scheitert jeder Beitritt und jede KI-Anfrage mit einer verständlichen Meldung.
 - 30 Tage nach dem Schließen liefern geteilte Links "nicht gefunden".
 
 ### FR-06 QR-Code und Beamer-Ansicht (Muss)
 
-Jeder Raum hat einen Beitrittslink. Daraus wird ein QR-Code. Eine Vollbild-Ansicht zeigt QR-Code, Link und Passwort lesbar für den Beamer.
+Jeder Raum hat einen Beitrittslink. Daraus wird ein QR-Code. Eine Vollbild-Ansicht zeigt QR-Code, Link und Passwort lesbar für den Beamer. Ist eine Aufgabe freigegeben, zeigt sie auch die aktuelle Aufgabe (FR-17).
 
 - Ein Scan mit einer Handy-Kamera öffnet die Beitrittsseite des richtigen Raums.
 
@@ -214,6 +225,7 @@ Raum-Mitglieder mit gültiger Sitzung können einen geteilten Stand in ihren Arb
 Die Leitung sieht alle geteilten Projekte eines Raums mit Name der Person, Titel und Zeit. Mit einem Klick öffnet sich ein Projekt im Vollbild. Die Leitung kann einzelne geteilte Projekte löschen. Danach liefert der Link "nicht gefunden".
 
 - Ein neu geteiltes Projekt erscheint ohne manuelles Neuladen spätestens nach 10 Sekunden in der Galerie.
+- Die Galerie lässt sich nach Aufgabe filtern, dazu "Ohne Aufgabe" (FR-17).
 
 ### FR-14 Verbrauchsübersicht (Muss)
 
@@ -239,10 +251,43 @@ Für Teilnehmende bleiben diese Funktionen erhalten:
 
 Die Kosten dafür laufen nicht über die Plattform.
 
+### FR-17 Aufgaben (Muss)
+
+Die Leitung legt pro Raum Aufgaben an und gibt sie im Termin frei. Eine Aufgabe hat:
+
+- Titel, 1 bis 80 Zeichen
+- Text, 1 bis 4.000 Zeichen, Zeilenumbrüche bleiben erhalten
+- 0 bis 3 Bilder: PNG, JPG oder WebP, je höchstens 3 MB
+- Status: **Entwurf** (nur die Leitung sieht sie) oder **freigegeben** (alle im Raum sehen sie)
+- Option "beim Start freigegeben"
+
+Regeln:
+
+- Ein Raum hat höchstens 20 Aufgaben. Die Reihenfolge ist die Reihenfolge des Anlegens.
+- Die Leitung kann Aufgaben jederzeit anlegen, bearbeiten, freigeben, zurückziehen und löschen. Das gilt auch während des Termins. Änderungen an einer freigegebenen Aufgabe sehen alle.
+- Die **aktuelle Aufgabe** ist die zuletzt freigegebene, die noch freigegeben ist.
+- Nur Raum-Mitglieder mit gültiger Sitzung und die Leitung sehen Aufgaben und Bilder. Geteilte Links zeigen keine Aufgaben.
+- Teilnehmende sehen freigegebene Aufgaben in einer Leiste im Editor, die neueste oben. Kommt eine neue dazu, erscheint ein Hinweis "Neue Aufgabe". Die laufende Arbeit wird nicht unterbrochen.
+- "In den Chat übernehmen" setzt Titel und Text ins Eingabefeld und hängt die Bilder an. Es wird nichts automatisch gesendet.
+- Kann das gewählte Modell keine Bilder lesen, wird nur der Text übernommen, mit einem Hinweis.
+- Bilder in Anfragen kosten Tokens und laufen normal über die Budgets aus FR-09.
+- **Zuordnung beim Teilen:** Ein geteiltes Projekt wird der Aufgabe zugeordnet, die die Person in diesem Projekt zuletzt übernommen hat. Im Teilen-Dialog ist sie vorausgewählt und lässt sich ändern, auch auf "Ohne Aufgabe".
+- Wird eine Aufgabe gelöscht, gelten ihre geteilten Projekte als "Ohne Aufgabe". Beim Zurückziehen bleibt die Zuordnung.
+
+Akzeptanz:
+
+- **Gegeben** ein Raum mit einer Aufgabe "beim Start freigegeben", **wenn** jemand beitritt, **dann** sieht die Person die Aufgabe sofort im Editor.
+- **Gegeben** Teilnehmende im Editor, **wenn** die Leitung einen Entwurf freigibt, **dann** sehen alle die Aufgabe spätestens nach 10 Sekunden, ohne Neuladen. Ein Entwurf ist für Teilnehmende nie sichtbar, auch nicht über die API.
+- **Gegeben** eine Aufgabe mit 2 Bildern und ein Modell mit Bildern, **wenn** die Person "In den Chat übernehmen" klickt, **dann** stehen Text und beide Bilder im Eingabefeld, und nichts ist gesendet.
+- Ein Bild über 3 MB oder in einem anderen Format wird mit einer deutschen Meldung abgelehnt. Das gilt auch, wenn nur die Dateiendung gefälscht ist.
+- **Gegeben** eine Person hat Aufgabe 2 übernommen, **wenn** sie teilt, **dann** ist Aufgabe 2 vorausgewählt, und der Galerie-Filter "Aufgabe 2" zeigt das Projekt.
+- Die Beamer-Ansicht zeigt die aktuelle Aufgabe mit Bild. Ohne freigegebene Aufgabe zeigt sie nur QR-Code und Passwort.
+- Nach dem Löschen eines Raums liefern seine Aufgabenbilder "nicht gefunden".
+
 ## Querschnitts- und nicht-funktionale Anforderungen
 
 - **NFR-01 Sicherheit:** Gateway-Key, Admin-Passwort und Raum-Passwörter liegen nur auf dem Server. Passwörter werden nicht im Klartext gespeichert. Admin- und Raum-APIs prüfen die Sitzung auf dem Server. Login und Beitritt sind gegen Durchprobieren gebremst. Geteilte Projekte laufen in der Vorschau isoliert und haben keinen Zugriff auf Sitzungen der Plattform.
-- **NFR-02 Datenschutz:** Es werden nur Name als Freitext, Verbrauch und geteilte Projekte gespeichert. Es gibt kein Tracking von Teilnehmenden durch die Plattform. Die Löschung erfolgt nach FR-05. Für Prompts gelten die Bedingungen von Gateway und Modellanbieter. Die Betriebsanleitung weist darauf hin. Rechtliche Konformität ist nicht zugesagt, sie wäre gesondert zu prüfen.
+- **NFR-02 Datenschutz:** Es werden nur Name als Freitext, Verbrauch, geteilte Projekte und die Aufgaben der Leitung gespeichert. Es gibt kein Tracking von Teilnehmenden durch die Plattform. Die Löschung erfolgt nach FR-05. Für Prompts gelten die Bedingungen von Gateway und Modellanbieter. Die Betriebsanleitung weist darauf hin. Rechtliche Konformität ist nicht zugesagt, sie wäre gesondert zu prüfen.
 - **NFR-03 Kosten:** Keine Konfiguration erlaubt Kosten über dem globalen Monatsbudget, abgesehen von der Toleranz aus FR-09. Der Server selbst läuft auf einem kleinen VPS mit etwa 2 vCPU und 2 bis 4 GB RAM.
 - **NFR-04 Last:** 40 gleichzeitige Teilnehmende in einem Raum, plus parallel ein zweiter Raum, laufen ohne Fehler, die vom Server kommen.
 - **NFR-05 Zuverlässigkeit:** Räume, Verbrauch und geteilte Projekte überstehen einen Neustart des Containers über ein persistentes Volume. Die Anleitung beschreibt Backup und Restore der Daten.
@@ -265,6 +310,7 @@ Die Kosten dafür laufen nicht über die Plattform.
 - Ein Raum gilt für einen Termin. Es gibt "Duplizieren". Daten werden 30 Tage nach dem Schließen gelöscht.
 - Die Oberfläche ist Deutsch mit Englisch als Reserve. Der höhere Merge-Aufwand ist akzeptiert.
 - Die Arbeit startet im Fork `travelhawk/bolt.diy`.
+- Aufgaben (FR-17): vorbereiten und im Termin freigeben, Bilder bis 3 MB, Zuordnung geteilter Projekte zur Aufgabe (bestätigt am 07.12.2026).
 
 **An den Coding-Agenten delegiert (mit Leitplanken)**
 
@@ -273,6 +319,7 @@ Die Kosten dafür laufen nicht über die Plattform.
 - Reverse-Proxy: Caddy oder gleichwertig mit automatischem HTTPS
 - Art der Kostenerfassung pro Anfrage, innerhalb von FR-09
 - Größengrenze für geteilte Projekte und Vorschlagswerte für Budgets
+- Wie die App erkennt, ob ein Modell Bilder lesen kann. Leitplanke: Eine Anfrage scheitert nie ohne deutsche Meldung.
 
 **Annahmen**
 
@@ -281,7 +328,6 @@ Die Kosten dafür laufen nicht über die Plattform.
 
 **Offen, aber kein Blocker**
 
-- Endgültiger Produktname
 - Zeitpunkt und Name des eigenen Repos
 
 **Kompatibilität:** Der bestehende Node-Server ohne Cloudflare aus Commit `9994799` bleibt die Grundlage. Beim Aktualisieren auf upstream `main` darf er nicht verloren gehen.

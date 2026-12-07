@@ -51,8 +51,11 @@ async function readError(response: Response): Promise<{ code: string; message: s
 export async function postShare(input: {
   title: string;
   files: SharedFiles;
+
+  /** Task the project belongs to (FR-17); null = "Ohne Aufgabe". */
+  taskId?: string | null;
   signal?: AbortSignal;
-}): Promise<ApiResult<{ id: string; url: string }>> {
+}): Promise<ApiResult<{ id: string; url: string; taskId: string | null }>> {
   let response: Response;
 
   try {
@@ -60,7 +63,7 @@ export async function postShare(input: {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: input.title, files: input.files }),
+      body: JSON.stringify({ title: input.title, files: input.files, taskId: input.taskId ?? null }),
       signal: input.signal,
     });
   } catch {
@@ -76,9 +79,9 @@ export async function postShare(input: {
     return { ok: false, status: response.status, ...(await readError(response)) };
   }
 
-  const data = (await response.json()) as { id: string; url: string };
+  const data = (await response.json()) as { id: string; url: string; taskId?: string | null };
 
-  return { ok: true, id: data.id, url: data.url };
+  return { ok: true, id: data.id, url: data.url, taskId: data.taskId ?? null };
 }
 
 export async function fetchSharedProject(

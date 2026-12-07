@@ -6,7 +6,11 @@ import { consumeShare } from '~/lib/.server/classroom/ratelimit';
 import { getRoomStatus } from '~/lib/.server/classroom/rooms';
 import { createShare, shareUrl, tooLargeError } from '~/lib/.server/classroom/shares';
 
-/** POST /api/classroom/share {title, files} -> {id, url} (FR-11). Only while the room is open. */
+/**
+ * POST /api/classroom/share {title, files, taskId?} -> {id, url, taskId} (FR-11, FR-17). Only while the room is open.
+ * A taskId that is not a task of the participant's room (deleted meanwhile, foreign, malformed) is stored as
+ * "without task" instead of failing the share; the response says what was stored.
+ */
 export const action = classroomRoute(
   async ({ request }) => {
     const { participant, room } = requireParticipant(request);
@@ -29,15 +33,16 @@ export const action = classroomRoute(
       throw error;
     });
 
-    const { id } = createShare({
+    const { id, taskId } = createShare({
       roomId: room.id,
       participantId: participant.id,
       title: body.title,
       files: body.files,
       maxBytes: shareMaxBytes,
+      taskId: body.taskId,
     });
 
-    return jsonOk({ id, url: shareUrl(id, getOrigin(request)) }, { status: 201 });
+    return jsonOk({ id, url: shareUrl(id, getOrigin(request)), taskId }, { status: 201 });
   },
   { methods: ['POST'] },
 );

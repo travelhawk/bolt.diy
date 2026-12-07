@@ -25,8 +25,8 @@ export function participantSession(overrides: Partial<ParticipantSession['room']
       slug: 'code-night',
       name: 'Code Night',
       models: [
-        { id: 'anthropic/claude-sonnet-4.5', label: 'Claude Sonnet', description: 'stark' },
-        { id: 'google/gemini-flash', label: 'Gemini Flash', description: 'schnell und günstig' },
+        { id: 'anthropic/claude-sonnet-4.5', label: 'Claude Sonnet', description: 'stark', supportsImages: true },
+        { id: 'google/gemini-flash', label: 'Gemini Flash', description: 'schnell und günstig', supportsImages: false },
       ],
       defaultModel: 'anthropic/claude-sonnet-4.5',
       endsAt: Date.now() + 60 * 60 * 1000,

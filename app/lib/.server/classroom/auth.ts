@@ -368,6 +368,9 @@ export interface RoomRow {
   ends_at: number;
   closed_at: number | null;
   created_at: number;
+
+  /** Change marker for room tasks (FR-17), bumped on every task or image change. */
+  tasks_version?: number;
 }
 
 export interface ParticipantRow {
