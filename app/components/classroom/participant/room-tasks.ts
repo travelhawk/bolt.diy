@@ -122,13 +122,26 @@ export function getTakenTask(chatId: string | undefined): TakenTask | null {
   return chatId ? readTaken(chatId) : pendingTaken;
 }
 
+function currentPathname(): string {
+  return typeof window === 'undefined' ? '' : window.location.pathname;
+}
+
 /**
- * Follow the chat id: a new chat gets its id with the first message; a task
- * taken over before that belongs to it. Leaving to another new chat drops it.
+ * Follow the chat id: a new chat gets its id with the first message, while
+ * the page still shows the start URL; a task taken over before that belongs
+ * to it. An existing project opened from the history gets its id on its own
+ * /chat/ URL; it keeps its own task and the pending one is dropped, as when
+ * leaving to another new chat.
  */
-export function onChatIdChange(previous: string | undefined, next: string | undefined): void {
+export function onChatIdChange(
+  previous: string | undefined,
+  next: string | undefined,
+  pathname: string = currentPathname(),
+): void {
   if (!previous && next && pendingTaken) {
-    if (!readTaken(next)) {
+    const created = !pathname.startsWith('/chat/');
+
+    if (created && !readTaken(next)) {
       writeTaken(next, pendingTaken);
     }
 

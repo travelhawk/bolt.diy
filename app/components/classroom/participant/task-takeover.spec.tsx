@@ -187,6 +187,24 @@ describe('task takeover into the chat (FR-17)', () => {
     expect(getTakenTask('chat-1')).toEqual({ id: 't-2', title: 'Wetter-App' });
   });
 
+  it('does not give a task taken over on "/" to an existing project opened from the history', async () => {
+    render(<ChatHarness model={FLASH} />);
+
+    act(() => requestTaskTakeover(TASK));
+    await waitFor(() => expect(getTakenTask(undefined)).toEqual({ id: 't-2', title: 'Wetter-App' }));
+
+    try {
+      // The sidebar link changes the URL first; then the chat history loads the project and sets its id.
+      window.history.pushState({}, '', '/chat/old-project');
+      act(() => chatIdStore.set('old-project'));
+
+      expect(getTakenTask('old-project')).toBeNull();
+      expect(getTakenTask(undefined)).toBeNull();
+    } finally {
+      window.history.replaceState({}, '', '/');
+    }
+  });
+
   it('keeps text that was already typed', () => {
     expect(mergeInput('', 'A\n\nB')).toBe('A\n\nB');
     expect(mergeInput('Meine Idee  ', 'A\n\nB')).toBe('Meine Idee\n\nA\n\nB');
