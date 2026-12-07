@@ -59,7 +59,7 @@ describe('root loader data', () => {
     });
   });
 
-  it('tells participants per room model whether it reads images; unknown is false (FR-17)', () => {
+  it('tells participants per room model whether it reads images; unknown stays unknown (FR-17)', () => {
     const { room } = createRoom(
       roomInput({
         models: [
@@ -80,10 +80,12 @@ describe('root loader data', () => {
 
     const data = getRootLoaderData(withCookies(part)).classroom;
 
+    // No stored flag and an empty model cache (fresh start): unknown, not false.
     expect(data?.mode === 'participant' && data.room.models.map((model) => [model.id, model.supportsImages])).toEqual([
       ['a/vision', true],
       ['b/text', false],
-      ['c/unknown', false],
+      ['c/unknown', undefined],
     ]);
+    expect(data?.mode === 'participant' && 'supportsImages' in data.room.models[2]).toBe(false);
   });
 });

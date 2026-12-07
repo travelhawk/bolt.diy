@@ -8,14 +8,16 @@ import type { ClassroomMe, ParticipantRoomModel, RoomModel } from '~/lib/classro
 import { setLocale, type Locale } from '~/lib/i18n/t';
 
 /**
- * Room models for participants with resolved image support (FR-17): the flag
- * stored with the room, else the cached backend list, else false.
+ * Room models for participants with image support (FR-17): the flag stored
+ * with the room, else the cached backend list. Unknown stays unknown (no
+ * field), so the client follows the server rule in ai/routes.ts and only
+ * holds back images for a model known to be text-only.
  */
 export function toParticipantModels(models: RoomModel[]): ParticipantRoomModel[] {
-  return models.map((model) => ({
-    ...model,
-    supportsImages: model.supportsImages ?? getCachedImageSupport(model.id) ?? false,
-  }));
+  return models.map(({ supportsImages: stored, ...model }) => {
+    const supportsImages = stored ?? getCachedImageSupport(model.id);
+    return supportsImages === undefined ? model : { ...model, supportsImages };
+  });
 }
 
 /** Payload of GET /api/classroom/me and the root loader's `classroom` field. */

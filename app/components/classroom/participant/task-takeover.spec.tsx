@@ -146,7 +146,7 @@ describe('task takeover into the chat (FR-17)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('treats a model with unknown image support as text-only', async () => {
+  it('treats a model outside the room as text-only', async () => {
     classroomStore.set(
       participantSession({ models: [{ id: SONNET, label: 'Sonnet', description: '', supportsImages: false }] }),
     );
@@ -156,6 +156,16 @@ describe('task takeover into the chat (FR-17)', () => {
 
     await waitFor(() => expect(toastInfo).toHaveBeenCalledTimes(1));
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('attaches the images when the room model has unknown image support, like the server', async () => {
+    classroomStore.set(participantSession({ models: [{ id: SONNET, label: 'Sonnet', description: '' }] }));
+    render(<ChatHarness model={SONNET} />);
+
+    act(() => requestTaskTakeover(TASK));
+
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(2));
+    expect(toastInfo).not.toHaveBeenCalled();
   });
 
   it('does not attach the same images twice', async () => {

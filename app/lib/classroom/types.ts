@@ -17,9 +17,13 @@ export interface RoomModel {
   supportsImages?: boolean;
 }
 
-/** Room model as participants get it: image support resolved, unknown = false. */
+/**
+ * Room model as participants get it: image support from the room, else the
+ * server's model list. Missing = unknown; the client then attaches images,
+ * the same rule as the server, which only blocks a model known to be text-only.
+ */
 export interface ParticipantRoomModel extends RoomModel {
-  supportsImages: boolean;
+  supportsImages?: boolean;
 }
 
 export interface BudgetLine {

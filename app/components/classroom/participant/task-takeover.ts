@@ -44,9 +44,14 @@ export function mergeInput(current: string, text: string): string {
   return `${current.replace(/\s+$/, '')}\n\n${text}`;
 }
 
-/** Image support of the chosen model; unknown counts as "no" (FR-17). */
+/**
+ * Image support of the chosen room model (FR-17). Only a model known to be
+ * text-only gets no images, the same rule as the server; unknown support
+ * attaches them. A model outside the room gets none.
+ */
 export function modelReadsImages(session: ParticipantSession | null, modelId: string): boolean {
-  return session?.room.models.find((model) => model.id === modelId)?.supportsImages === true;
+  const model = session?.room.models.find((entry) => entry.id === modelId);
+  return model !== undefined && model.supportsImages !== false;
 }
 
 const EXTENSIONS: Record<TaskImage['mime'], string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
