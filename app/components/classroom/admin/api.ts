@@ -30,7 +30,7 @@ function redirectToLogin() {
 
 export async function adminRequest<T>(
   path: string,
-  options: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+  options: { method?: string; body?: unknown; rawBody?: Blob; signal?: AbortSignal } = {},
 ): Promise<T> {
   let response: Response;
 
@@ -40,7 +40,9 @@ export async function adminRequest<T>(
       credentials: 'same-origin',
       cache: 'no-store',
       headers: options.body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+
+      // `rawBody` sends a file as it is (task images; the server reads the type from the bytes).
+      body: options.rawBody ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
       signal: options.signal,
     });
   } catch (error) {

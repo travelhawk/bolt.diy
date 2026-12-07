@@ -5,6 +5,7 @@ import { AdminShell, cardClass, ErrorState, LoadingState, primaryButtonClass, St
 import { Gallery } from './Gallery';
 import { RoomAccess } from './RoomAccess';
 import { RoomForm } from './RoomForm';
+import { TaskManager } from './TaskManager';
 import { UsageTable } from './UsageTable';
 import { adminRequest, errorMessage } from './api';
 import { formToPayload, percentOf, roomToForm, type RoomFormValues } from './room-form';
@@ -18,7 +19,7 @@ import { classNames } from '~/utils/classNames';
 
 type Pending = 'close' | 'delete' | null;
 
-/** /admin/rooms/:id: access, edit, usage and gallery of one room. */
+/** /admin/rooms/:id: access, tasks, edit, usage and gallery of one room. */
 export function RoomDetail({ roomId }: { roomId: string }) {
   const tr = useT();
   const navigate = useNavigate();
@@ -132,12 +133,16 @@ export function RoomDetail({ roomId }: { roomId: string }) {
       <Tabs value={tab} onValueChange={setTab} className="mt-6">
         <TabsList className="mb-4 flex w-full justify-start overflow-x-auto sm:w-auto sm:inline-flex">
           <TabsTrigger value="access">{tr('Access')}</TabsTrigger>
+          <TabsTrigger value="tasks">{tr('Tasks')}</TabsTrigger>
           <TabsTrigger value="gallery">{tr('Gallery')}</TabsTrigger>
           <TabsTrigger value="usage">{tr('Usage')}</TabsTrigger>
           <TabsTrigger value="edit">{tr('Settings')}</TabsTrigger>
         </TabsList>
         <TabsContent value="access">
           <RoomAccess room={room} onPassword={(password) => setRoom({ ...room, password })} />
+        </TabsContent>
+        <TabsContent value="tasks">
+          <TaskManager roomId={room.id} />
         </TabsContent>
         <TabsContent value="gallery">
           <Gallery roomId={room.id} />
@@ -193,7 +198,7 @@ export function RoomDetail({ roomId }: { roomId: string }) {
         onClose={() => setPending(null)}
         title={tr('Delete room for good?')}
         description={tr(
-          'This removes the room, all participant names, the usage data and all shared projects. Shared links then show “not found”. This cannot be undone.',
+          'This removes the room, all participant names, the usage data, all shared projects and all tasks with their images. Shared links then show “not found”. This cannot be undone.',
         )}
         confirmLabel={tr('Delete room')}
         cancelLabel={tr('Cancel')}
