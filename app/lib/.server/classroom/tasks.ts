@@ -473,10 +473,15 @@ export function validateTaskList(value: unknown): TaskInput[] {
   });
 }
 
-/** Change title, text or the start flag. Changing the flag never changes the status. */
+/**
+ * Change title, text or the start flag. Turning the flag on for a task that
+ * was never released releases it, the same as creating it with the flag (the
+ * room already runs). Otherwise the status stays.
+ */
 export function updateTask(id: string, patch: Partial<TaskInput>, now = Date.now()): AdminTask {
   const task = requireTask(id);
   const db = getDb();
+  const releaseNow = patch.startReleased === true && task.start_released === 0 && task.released_at === null;
 
   transaction(db, () => {
     db.prepare('UPDATE tasks SET title = ?, body = ?, start_released = ?, updated_at = ? WHERE id = ?').run(
@@ -486,10 +491,19 @@ export function updateTask(id: string, patch: Partial<TaskInput>, now = Date.now
       now,
       id,
     );
+
+    if (releaseNow) {
+      db.prepare("UPDATE tasks SET status = 'released', released_at = ? WHERE id = ?").run(now, id);
+    }
+
     bumpVersion(task.room_id);
   });
 
   logEvent('task_updated', { room: task.room_id, task: id });
+
+  if (releaseNow) {
+    logEvent('task_released', { room: task.room_id, task: id });
+  }
 
   return getAdminTask(id);
 }

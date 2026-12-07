@@ -173,11 +173,28 @@ describe('tasks', () => {
     const created = createTask(room.id, task('Alt'));
     const before = getTasksMarker(room.id);
 
-    const updated = updateTask(created.id, { title: 'Neu', startReleased: true }, 5000);
+    const updated = updateTask(created.id, { title: 'Neu', body: 'Neuer Text' }, 5000);
 
-    expect(updated).toMatchObject({ title: 'Neu', status: 'draft', startReleased: true, updatedAt: 5000 });
+    expect(updated).toMatchObject({ title: 'Neu', body: 'Neuer Text', status: 'draft', updatedAt: 5000 });
     expect(getTasksMarker(room.id)).not.toBe(before);
     expect(getTasksMarker(room.id)).toMatch(new RegExp(`^${room.id}\\.\\d+$`));
+  });
+
+  it('releases a draft that never was out when "released at start" is turned on later, like on create', () => {
+    const room = setup();
+    const draft = createTask(room.id, task('Entwurf'));
+
+    expect(updateTask(draft.id, { startReleased: true }, 5000)).toMatchObject({
+      status: 'released',
+      startReleased: true,
+      releasedAt: 5000,
+    });
+    expect(listReleasedTasks(room.id).map((entry) => entry.id)).toEqual([draft.id]);
+
+    // A withdrawn task stays withdrawn: turning the flag off and on again does not release it.
+    withdrawTask(draft.id, 6000);
+    updateTask(draft.id, { startReleased: false }, 7000);
+    expect(updateTask(draft.id, { startReleased: true }, 8000)).toMatchObject({ status: 'draft', releasedAt: 5000 });
   });
 
   it('stores up to 3 images and serves them only to the right viewers', () => {
