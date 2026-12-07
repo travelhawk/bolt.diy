@@ -41,6 +41,7 @@ const DOM_TESTS = [
   'app/components/chat/ChatBox.spec.tsx',
   'app/components/chat/ImportFolderButton.spec.tsx',
   'app/components/chat/ImportZipButton.spec.tsx',
+  'app/components/chat/message-attachments.spec.ts',
   'app/components/chat/ModelSelector.classroom.spec.tsx',
   'app/components/classroom/participant/BudgetBar.spec.tsx',
   'app/components/classroom/participant/classroom-chat.spec.tsx',
