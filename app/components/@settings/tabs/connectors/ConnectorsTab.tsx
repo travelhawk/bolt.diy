@@ -7,8 +7,10 @@ import GitLabTab from '~/components/@settings/tabs/gitlab/GitLabTab';
 import NetlifyTab from '~/components/@settings/tabs/netlify/NetlifyTab';
 import SupabaseTab from '~/components/@settings/tabs/supabase/SupabaseTab';
 import VercelTab from '~/components/@settings/tabs/vercel/VercelTab';
+import { useClassroomMode } from '~/components/classroom/participant/classroom-chat';
 import { Dialog, DialogDescription, DialogRoot, DialogTitle, DialogButton } from '~/components/ui/Dialog';
 import { Switch } from '~/components/ui/Switch';
+import { t, useT } from '~/lib/i18n';
 import { activateConnector, type ConnectorActivationId } from '~/lib/services/connectorActivation';
 import { useMCPStore, type ConnectorId } from '~/lib/stores/mcp';
 import { classNames } from '~/utils/classNames';
@@ -83,42 +85,42 @@ const CONNECTORS: Connector[] = [
   {
     id: 'github',
     name: 'GitHub',
-    description: 'Connect your GitHub account for repository management and version control',
+    description: 'Browse GitHub repositories and their issues.',
     icon: <GitHubIcon />,
     category: 'source-control',
   },
   {
     id: 'gitlab',
     name: 'GitLab',
-    description: 'Integrate with GitLab for code hosting and CI/CD pipelines',
+    description: 'Browse GitLab projects and their merge requests.',
     icon: <GitLabIcon />,
     category: 'source-control',
   },
   {
     id: 'vercel',
     name: 'Vercel',
-    description: 'Deploy and manage your projects on Vercel platform',
+    description: 'Deploy projects to Vercel.',
     icon: <VercelIcon />,
     category: 'deployment',
   },
   {
     id: 'netlify',
     name: 'Netlify',
-    description: 'Deploy and manage your sites on Netlify',
+    description: 'Deploy sites to Netlify.',
     icon: <NetlifyIcon />,
     category: 'deployment',
   },
   {
     id: 'supabase',
     name: 'Supabase',
-    description: 'Connect to Supabase for database, auth, and storage',
+    description: 'Access your Supabase projects.',
     icon: <SupabaseIcon />,
     category: 'database',
   },
   {
     id: 'browser-use-cloud',
     name: 'Browser Use Cloud',
-    description: 'Run hosted browser tasks and inspect websites from your chat',
+    description: 'Run browser tasks from chat.',
     icon: <div className="i-ph:globe-hemisphere-west w-5 h-5" />,
     category: 'browser-automation',
   },
@@ -132,6 +134,7 @@ const CATEGORY_LABELS = {
 };
 
 export default function ConnectorsTab() {
+  const tr = useT();
   const [selectedConnector, setSelectedConnector] = useState<ConnectorType | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [credentialConnector, setCredentialConnector] = useState<Connector | null>(null);
@@ -142,6 +145,13 @@ export default function ConnectorsTab() {
   const isInitialized = useMCPStore((state) => state.isInitialized);
   const initialize = useMCPStore((state) => state.initialize);
   const setConnectorEnabled = useMCPStore((state) => state.setConnectorEnabled);
+
+  // Code-Raum: Browser Use Cloud is an MCP server; MCP is off on a classroom server.
+  const classroomMode = useClassroomMode();
+
+  const visibleConnectors = classroomMode
+    ? CONNECTORS.filter((connector) => connector.id !== 'browser-use-cloud')
+    : CONNECTORS;
 
   useEffect(() => {
     if (!isInitialized) {
@@ -160,7 +170,7 @@ export default function ConnectorsTab() {
 
     if (!enabled) {
       setConnectorEnabled(settingsId, false);
-      toast.info(`${connector.name} is off.`);
+      toast.info(t('{name} is off.', { name: connector.name }));
 
       return;
     }
@@ -170,11 +180,11 @@ export default function ConnectorsTab() {
     try {
       await activateConnector(getActivationId(connector));
       setConnectorEnabled(settingsId, true);
-      toast.success(`${connector.name} is on. You can configure it here or open its configure page.`);
+      toast.success(t('{name} is on.', { name: connector.name }));
     } catch (error) {
       setCredentialConnector(connector);
       setApiKey('');
-      setCredentialError(error instanceof Error ? error.message : 'Enter a valid API key to enable this connector.');
+      setCredentialError(error instanceof Error ? error.message : t('Enter a valid API key to enable this connector.'));
     } finally {
       setIsActivating(false);
     }
@@ -191,12 +201,12 @@ export default function ConnectorsTab() {
     try {
       await activateConnector(getActivationId(credentialConnector), apiKey);
       setConnectorEnabled(getSettingsId(credentialConnector), true);
-      toast.success(`${credentialConnector.name} is on. You can now configure it on its connector page.`);
+      toast.success(t('{name} is on.', { name: credentialConnector.name }));
       setCredentialConnector(null);
       setApiKey('');
     } catch (error) {
       setCredentialError(
-        error instanceof Error ? error.message : 'That API key could not be validated. The connector remains off.',
+        error instanceof Error ? error.message : t('That API key could not be validated. The connector remains off.'),
       );
     } finally {
       setIsActivating(false);
@@ -206,7 +216,7 @@ export default function ConnectorsTab() {
   const closeCredentialDialog = () => {
     if (!isActivating) {
       if (credentialConnector) {
-        toast.info(`${credentialConnector.name} remains off until a valid API key is entered.`);
+        toast.info(t('{name} remains off until a valid API key is entered.', { name: credentialConnector.name }));
       }
 
       setCredentialConnector(null);
@@ -216,7 +226,7 @@ export default function ConnectorsTab() {
   };
 
   // Group connectors by category
-  const connectorsByCategory = CONNECTORS.reduce(
+  const connectorsByCategory = visibleConnectors.reduce(
     (acc, connector) => {
       if (!acc[connector.category]) {
         acc[connector.category] = [];
@@ -246,7 +256,7 @@ export default function ConnectorsTab() {
       case 'supabase':
         return <SupabaseTab />;
       case 'browser-use-cloud':
-        return <BrowserUseCloudTab />;
+        return classroomMode ? null : <BrowserUseCloudTab />;
       default:
         return null;
     }
@@ -260,7 +270,7 @@ export default function ConnectorsTab() {
           className="flex appearance-none items-center gap-2 border-0 bg-transparent text-sm text-bolt-elements-textSecondary transition-colors hover:text-bolt-elements-textPrimary"
         >
           <div className="i-ph:arrow-left w-4 h-4" />
-          Back to Connectors
+          {tr('Back to Connectors')}
         </button>
         {renderConnectorContent()}
       </div>
@@ -273,10 +283,10 @@ export default function ConnectorsTab() {
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
         <div className="flex items-center gap-3 mb-2">
           <div className="i-ph:plug w-6 h-6 text-bolt-elements-item-contentAccent" />
-          <h2 className="text-lg font-medium text-bolt-elements-textPrimary">Connectors</h2>
+          <h2 className="text-lg font-medium text-bolt-elements-textPrimary">{tr('Connectors')}</h2>
         </div>
         <p className="text-sm text-bolt-elements-textSecondary">
-          Connect and manage your development tools and services in one place
+          {tr('Turn connectors on or off and update their credentials.')}
         </p>
       </motion.div>
 
@@ -291,7 +301,7 @@ export default function ConnectorsTab() {
               : 'border-bolt-elements-borderColor bg-transparent text-bolt-elements-textSecondary hover:border-bolt-elements-borderColorActive hover:text-bolt-elements-textPrimary',
           )}
         >
-          All
+          {tr('All')}
         </button>
         {Object.keys(connectorsByCategory).map((category) => (
           <button
@@ -304,7 +314,7 @@ export default function ConnectorsTab() {
                 : 'border-bolt-elements-borderColor bg-transparent text-bolt-elements-textSecondary hover:border-bolt-elements-borderColorActive hover:text-bolt-elements-textPrimary',
             )}
           >
-            {CATEGORY_LABELS[category as keyof typeof CATEGORY_LABELS]}
+            {tr(CATEGORY_LABELS[category as keyof typeof CATEGORY_LABELS])}
           </button>
         ))}
       </div>
@@ -321,7 +331,7 @@ export default function ConnectorsTab() {
             <div key={category} className="space-y-4">
               {!selectedCategory && (
                 <h3 className="text-sm font-medium text-bolt-elements-textPrimary">
-                  {CATEGORY_LABELS[category as keyof typeof CATEGORY_LABELS]}
+                  {tr(CATEGORY_LABELS[category as keyof typeof CATEGORY_LABELS])}
                 </h3>
               )}
               <div className="space-y-3">
@@ -340,20 +350,24 @@ export default function ConnectorsTab() {
                       <div className="mb-1 flex flex-wrap items-center gap-2">
                         <h4 className="text-sm font-semibold text-bolt-elements-textPrimary">{connector.name}</h4>
                         <span className="rounded-full bg-bolt-elements-background-depth-3 px-2 py-0.5 text-[11px] text-bolt-elements-textSecondary">
-                          {CATEGORY_LABELS[connector.category]}
+                          {tr(CATEGORY_LABELS[connector.category])}
                         </span>
                       </div>
-                      <p className="text-sm text-bolt-elements-textSecondary">{connector.description}</p>
+                      <p className="text-sm text-bolt-elements-textSecondary">{tr(connector.description)}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-4">
                       <div className="flex items-center gap-2">
                         <span className="text-xs text-bolt-elements-textSecondary">
-                          {connectorEnabled[getSettingsId(connector)] ? 'On' : 'Off'}
+                          {connectorEnabled[getSettingsId(connector)] ? tr('On') : tr('Off')}
                         </span>
                         <Switch
                           checked={connectorEnabled[getSettingsId(connector)]}
                           disabled={!isInitialized || isActivating}
-                          aria-label={`${connectorEnabled[getSettingsId(connector)] ? 'Turn off' : 'Turn on'} ${connector.name}`}
+                          aria-label={
+                            connectorEnabled[getSettingsId(connector)]
+                              ? tr('Turn off {name}', { name: connector.name })
+                              : tr('Turn on {name}', { name: connector.name })
+                          }
                           onCheckedChange={(enabled) => void handleConnectorToggle(connector, enabled)}
                         />
                       </div>
@@ -362,7 +376,7 @@ export default function ConnectorsTab() {
                         onClick={() => setSelectedConnector(connector.id)}
                         className="flex items-center gap-2 rounded-md border border-bolt-elements-borderColor bg-bolt-elements-background-depth-3 px-3 py-1.5 text-sm font-medium text-bolt-elements-textSecondary transition-colors hover:border-bolt-elements-borderColorActive hover:bg-bolt-elements-background-depth-1 hover:text-bolt-elements-textPrimary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50"
                       >
-                        Configure <span aria-hidden="true">→</span>
+                        {tr('Configure')}
                       </button>
                     </div>
                   </motion.div>
@@ -375,14 +389,16 @@ export default function ConnectorsTab() {
 
       <DialogRoot open={!!credentialConnector} onOpenChange={(open) => !open && closeCredentialDialog()}>
         {credentialConnector && (
-          <Dialog className="max-w-[min(520px,calc(100vw-2rem))] p-6" showCloseButton onClose={closeCredentialDialog}>
-            <DialogTitle>Enable {credentialConnector.name}</DialogTitle>
+          <Dialog className="max-w-[min(520px,calc(100vw-2rem))] p-6">
+            <DialogTitle>{tr('Enable {name}', { name: credentialConnector.name })}</DialogTitle>
             <DialogDescription>
-              Enter a valid API key to turn this connector on. If validation fails, it stays off. After it is enabled,
-              use the Configure page for its remaining settings.
+              {tr('Enter the API key to turn on this connector. Use Configure to change its other settings.')}
             </DialogDescription>
-            <label className="mt-5 block text-sm font-medium" htmlFor="connector-api-key">
-              {credentialConnector.name} API key
+            <label
+              className="mt-5 block text-sm font-medium text-bolt-elements-textPrimary"
+              htmlFor="connector-api-key"
+            >
+              {tr('{name} API key', { name: credentialConnector.name })}
             </label>
             <input
               id="connector-api-key"
@@ -390,8 +406,8 @@ export default function ConnectorsTab() {
               autoComplete="new-password"
               value={apiKey}
               onChange={(event) => setApiKey(event.target.value)}
-              placeholder="Paste your API key"
-              className="mt-2 w-full rounded-md border border-bolt-elements-borderColor bg-bolt-elements-background-depth-1 px-3 py-2 text-sm text-bolt-elements-textPrimary outline-none focus:border-bolt-elements-borderColorActive"
+              placeholder={tr('Paste your API key')}
+              className="mt-2 w-full rounded-md border border-bolt-elements-borderColor bg-bolt-elements-background-depth-1 px-3 py-2 text-sm text-bolt-elements-textPrimary placeholder:text-bolt-elements-textSecondary focus:outline-none focus:ring-2 focus:ring-bolt-elements-borderColorActive"
             />
             {credentialError && (
               <p role="alert" className="mt-2 text-sm text-bolt-elements-icon-error">
@@ -400,10 +416,10 @@ export default function ConnectorsTab() {
             )}
             <div className="mt-5 flex justify-end gap-2">
               <DialogButton type="secondary" onClick={closeCredentialDialog} disabled={isActivating}>
-                Cancel
+                {tr('Cancel')}
               </DialogButton>
               <DialogButton type="primary" onClick={() => void handleCredentialSubmit()} disabled={isActivating}>
-                {isActivating ? 'Checking…' : 'Validate and turn on'}
+                {isActivating ? tr('Checking…') : tr('Validate and turn on')}
               </DialogButton>
             </div>
           </Dialog>

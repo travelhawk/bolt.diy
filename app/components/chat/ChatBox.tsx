@@ -4,30 +4,47 @@ import React from 'react';
 import { ClientOnly } from 'remix-utils/client-only';
 import { APIKeyManager } from './APIKeyManager';
 import { AttachmentMenu } from './AttachmentMenu';
-import styles from './BaseChat.module.scss';
 import FilePreview from './FilePreview';
-import { McpTools } from './MCPTools';
 import { ScreenshotStateManager } from './ScreenshotStateManager';
 import { SendButton } from './SendButton.client';
 import { SupabaseConnection } from './SupabaseConnection';
+import { TerminalContextAttachments } from './TerminalContextAttachments';
 import { ToolAccessMenu } from './ToolAccessMenu';
 import { ModelSelector } from '~/components/chat/ModelSelector';
 import { SpeechRecognitionButton } from '~/components/chat/SpeechRecognition';
-import { ColorSchemeDialog } from '~/components/ui/ColorSchemeDialog';
+import {
+  getSendBlock,
+  useParticipant,
+  useRefreshWhileBlocked,
+} from '~/components/classroom/participant/classroom-chat';
 import { IconButton } from '~/components/ui/IconButton';
-import { ExpoQrModal } from '~/components/workbench/ExpoQrModal';
 import type { ElementInfo } from '~/components/workbench/Inspector';
+import { useT } from '~/lib/i18n';
 import { isGitHubConnected } from '~/lib/stores/githubConnection';
 import { isGitLabConnected } from '~/lib/stores/gitlabConnection';
 import { useMCPStore, type ConnectorId } from '~/lib/stores/mcp';
 import { netlifyConnection } from '~/lib/stores/netlify';
 import { LOCAL_PROVIDERS } from '~/lib/stores/settings';
-import { supabaseConnection } from '~/lib/stores/supabase';
+import {
+  checkSupabaseServerCredential,
+  supabaseConnection,
+  supabaseServerCredentialAvailable,
+} from '~/lib/stores/supabase';
+import { terminalContextAttachments } from '~/lib/stores/terminalContext';
 import { vercelConnection } from '~/lib/stores/vercel';
 import type { DesignScheme } from '~/types/design-scheme';
 import type { ProviderInfo } from '~/types/model';
 import { classNames } from '~/utils/classNames';
 import { PROVIDER_LIST } from '~/utils/constants';
+
+const ExpoQrModal = React.lazy(() =>
+  import('~/components/workbench/ExpoQrModal').then((module) => ({ default: module.ExpoQrModal })),
+);
+const ColorSchemeDialog = React.lazy(() =>
+  import('~/components/ui/ColorSchemeDialog').then((module) => ({ default: module.ColorSchemeDialog })),
+);
+
+const McpTools = React.lazy(() => import('./MCPTools').then((module) => ({ default: module.McpTools })));
 
 interface ChatBoxProps {
   isModelSettingsCollapsed: boolean;
@@ -75,19 +92,28 @@ interface ChatBoxProps {
 }
 
 export const ChatBox: React.FC<ChatBoxProps> = (props) => {
-  const [isMcpToolsOpen, setIsMcpToolsOpen] = React.useState(false);
+  const t = useT();
+  const [isMcpToolsOpen, setIsMcpToolsOpen] = React.useState<boolean>();
+  const [isDesignDialogOpen, setIsDesignDialogOpen] = React.useState<boolean>();
   const mcpToolsInitialized = useMCPStore((state) => state.isInitialized);
   const mcpSettings = useMCPStore((state) => state.settings);
+  const attachedTerminalContexts = useStore(terminalContextAttachments);
   const setWebSearchEnabled = useMCPStore((state) => state.setWebSearchEnabled);
   const setConnectorEnabled = useMCPStore((state) => state.setConnectorEnabled);
   const serverTools = useMCPStore((state) => state.serverTools);
   const supabaseConnectionState = useStore(supabaseConnection);
   const supabaseConnected = !!supabaseConnectionState.isConnected;
+  const supabaseServerAvailable = useStore(supabaseServerCredentialAvailable);
   const githubConnected = useStore(isGitHubConnected);
   const gitlabConnected = useStore(isGitLabConnected);
   const vercelConnected = !!useStore(vercelConnection).user;
   const netlifyConnected = !!useStore(netlifyConnection).user;
   const browserUseCloudAvailable = serverTools['browser-use-cloud']?.status === 'available';
+
+  // Code-Raum: no own API keys; AI off (send disabled) when the budget is empty or the room is closed.
+  const participant = useParticipant();
+  const sendBlock = getSendBlock(participant);
+  useRefreshWhileBlocked(sendBlock !== null);
 
   const connectors = (
     [
@@ -114,7 +140,7 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
         id: 'supabase',
         name: 'Supabase',
         icon: <img className="w-4 h-4" height="16" width="16" src="https://cdn.simpleicons.org/supabase" alt="" />,
-        available: supabaseConnected,
+        available: supabaseConnected || supabaseServerAvailable === true,
       },
       {
         id: 'browserUseCloud',
@@ -125,19 +151,29 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
     ] as { id: ConnectorId; name: string; icon: React.ReactNode; available: boolean }[]
   )
     .filter((connector) => connector.available)
+    .filter(
+      (connector) =>
+        !participant || (connector.id !== 'browserUseCloud' && (connector.id !== 'supabase' || supabaseConnected)),
+    )
     .map(({ available: _available, ...connector }) => ({
       ...connector,
       enabled: mcpSettings.connectorEnabled[connector.id],
     }));
 
   React.useEffect(() => {
+    if (mcpSettings.connectorEnabled.supabase && !supabaseConnected && supabaseServerAvailable === undefined) {
+      void checkSupabaseServerCredential();
+    }
+
     const availability: Record<ConnectorId, boolean> = {
       github: githubConnected,
       gitlab: gitlabConnected,
       vercel: vercelConnected,
       netlify: netlifyConnected,
-      supabase: supabaseConnected,
-      browserUseCloud: browserUseCloudAvailable,
+
+      // Keep the saved toggle while a server-only credential is being checked.
+      supabase: supabaseConnected || (supabaseServerAvailable !== false && !participant),
+      browserUseCloud: browserUseCloudAvailable && !participant, // Code-Raum: no server credentials for participants
     };
 
     for (const [connector, available] of Object.entries(availability) as [ConnectorId, boolean][]) {
@@ -155,6 +191,8 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
     mcpSettings.connectorEnabled,
     setConnectorEnabled,
     supabaseConnected,
+    supabaseServerAvailable,
+    participant,
   ]);
 
   return (
@@ -169,32 +207,6 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
          */
       )}
     >
-      <svg className={classNames(styles.PromptEffectContainer)}>
-        <defs>
-          <linearGradient
-            id="line-gradient"
-            x1="20%"
-            y1="0%"
-            x2="-14%"
-            y2="10%"
-            gradientUnits="userSpaceOnUse"
-            gradientTransform="rotate(-45)"
-          >
-            <stop offset="0%" stopColor="#b44aff" stopOpacity="0%"></stop>
-            <stop offset="40%" stopColor="#b44aff" stopOpacity="80%"></stop>
-            <stop offset="50%" stopColor="#b44aff" stopOpacity="80%"></stop>
-            <stop offset="100%" stopColor="#b44aff" stopOpacity="0%"></stop>
-          </linearGradient>
-          <linearGradient id="shine-gradient">
-            <stop offset="0%" stopColor="white" stopOpacity="0%"></stop>
-            <stop offset="40%" stopColor="#ffffff" stopOpacity="80%"></stop>
-            <stop offset="50%" stopColor="#ffffff" stopOpacity="80%"></stop>
-            <stop offset="100%" stopColor="white" stopOpacity="0%"></stop>
-          </linearGradient>
-        </defs>
-        <rect className={classNames(styles.PromptEffectLine)} pathLength="100" strokeLinecap="round"></rect>
-        <rect className={classNames(styles.PromptShine)} x="48" y="24" width="70" height="1"></rect>
-      </svg>
       <div>
         <ClientOnly>
           {() => (
@@ -210,7 +222,8 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
                 apiKeys={props.apiKeys}
                 modelLoading={props.isModelLoading}
               />
-              {(props.providerList || []).length > 0 &&
+              {!participant &&
+                (props.providerList || []).length > 0 &&
                 props.provider &&
                 !LOCAL_PROVIDERS.includes(props.provider.name) && (
                   <APIKeyManager
@@ -233,6 +246,7 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
           props.setImageDataList?.(props.imageDataList.filter((_, i) => i !== index));
         }}
       />
+      <TerminalContextAttachments />
       <ClientOnly>
         {() => (
           <ScreenshotStateManager
@@ -243,19 +257,31 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
           />
         )}
       </ClientOnly>
+      {sendBlock && (
+        <div
+          role="status"
+          data-testid="classroom-send-block"
+          className="mb-2 flex items-start gap-2 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400"
+        >
+          <span
+            className={sendBlock.reason === 'room_closed' ? 'i-ph:lock shrink-0 mt-0.5' : 'i-ph:wallet shrink-0 mt-0.5'}
+          />
+          <span>{sendBlock.message}</span>
+        </div>
+      )}
       {props.selectedElement && (
         <div className="flex mx-1.5 gap-2 items-center justify-between rounded-lg rounded-b-none border border-b-none border-bolt-elements-borderColor text-bolt-elements-textPrimary flex py-1 px-2.5 font-medium text-xs">
           <div className="flex gap-2 items-center lowercase">
-            <code className="bg-accent-500 rounded-4px px-1.5 py-1 mr-0.5 text-white">
+            <code className="bg-accent-500 rounded-4px px-1.5 py-1 mr-0.5 text-accent-on">
               {props?.selectedElement?.tagName}
             </code>
-            selected for inspection
+            {t('selected for inspection')}
           </div>
           <button
             className="bg-transparent text-accent-500 pointer-auto"
             onClick={() => props.setSelectedElement?.(null)}
           >
-            Clear
+            {t('Clear')}
           </button>
         </div>
       )}
@@ -264,6 +290,7 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
       >
         <textarea
           ref={props.textareaRef}
+          disabled={!props.handleInputChange}
           className={classNames(
             'w-full pl-4 pt-4 pr-16 outline-none resize-none text-bolt-elements-textPrimary placeholder-bolt-elements-textTertiary bg-transparent text-sm',
             'transition-all duration-200',
@@ -300,25 +327,27 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
             });
           }}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              if (event.shiftKey) {
-                return;
-              }
-
-              event.preventDefault();
-
-              if (props.isStreaming) {
-                props.handleStop?.();
-                return;
-              }
-
-              // ignore if using input method engine
-              if (event.nativeEvent.isComposing) {
-                return;
-              }
-
-              props.handleSendMessage?.(event);
+            if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) {
+              return;
             }
+
+            event.preventDefault();
+
+            if (props.isStreaming) {
+              props.handleStop?.();
+              return;
+            }
+
+            if (props.enhancingPrompt) {
+              props.handleStop?.();
+              return;
+            }
+
+            if (sendBlock) {
+              return;
+            }
+
+            props.handleSendMessage?.(event);
           }}
           value={props.input}
           onChange={(event) => {
@@ -329,22 +358,30 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
             minHeight: props.TEXTAREA_MIN_HEIGHT,
             maxHeight: props.TEXTAREA_MAX_HEIGHT,
           }}
-          placeholder={props.chatMode === 'build' ? 'How can Bolt help you today?' : 'What would you like to discuss?'}
+          placeholder={
+            props.chatMode === 'discuss' ? t('What would you like to discuss?') : t('Describe what to build or change.')
+          }
           translate="no"
         />
         <ClientOnly>
           {() => (
             <SendButton
-              show={props.input.length > 0 || props.isStreaming || props.uploadedFiles.length > 0}
-              isStreaming={props.isStreaming}
-              disabled={!props.providerList || props.providerList.length === 0}
+              show={
+                props.input.length > 0 ||
+                props.isStreaming ||
+                props.enhancingPrompt ||
+                props.uploadedFiles.length > 0 ||
+                attachedTerminalContexts.length > 0
+              }
+              isStreaming={props.isStreaming || props.enhancingPrompt}
+              disabled={!props.providerList || props.providerList.length === 0 || (!!sendBlock && !props.isStreaming)}
               onClick={(event) => {
-                if (props.isStreaming) {
+                if (props.isStreaming || props.enhancingPrompt) {
                   props.handleStop?.();
                   return;
                 }
 
-                if (props.input.length > 0 || props.uploadedFiles.length > 0) {
+                if (props.input.length > 0 || props.uploadedFiles.length > 0 || attachedTerminalContexts.length > 0) {
                   props.handleSendMessage?.(event);
                 }
               }}
@@ -357,14 +394,7 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
               {() => (
                 <AttachmentMenu
                   onAttachFile={() => props.handleFileUpload()} // Opens image file picker (image/* only)
-                  onOpenDesignDialog={() => {
-                    /*
-                     * Trigger the design dialog by programmatically clicking the hidden button
-                     * This is a workaround since ColorSchemeDialog manages its own state
-                     */
-                    const designButton = document.querySelector('[title="Design Palette"]') as HTMLButtonElement;
-                    designButton?.click();
-                  }}
+                  onOpenDesignDialog={() => setIsDesignDialogOpen(true)}
                   onEnhancePrompt={() => {
                     props.enhancePrompt?.();
                   }}
@@ -375,22 +405,40 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
                   webSearchEnabled={mcpSettings.webSearchEnabled}
                   onWebSearchEnabledChange={setWebSearchEnabled}
                   enhancingPrompt={props.enhancingPrompt}
-                  isEnhanceDisabled={props.input.length === 0 || props.enhancingPrompt}
+                  isEnhanceDisabled={props.input.length === 0 || props.enhancingPrompt || !!sendBlock}
                 />
               )}
             </ClientOnly>
+            <SpeechRecognitionButton
+              isListening={props.isListening}
+              onStart={props.startListening}
+              onStop={props.stopListening}
+              disabled={props.isStreaming}
+            />
             <ClientOnly>{() => <ToolAccessMenu />}</ClientOnly>
-            {/* Hidden components for programmatic access from menu */}
             <div className="hidden">
-              <ColorSchemeDialog designScheme={props.designScheme} setDesignScheme={props.setDesignScheme} />
               <SupabaseConnection />
             </div>
-            <McpTools open={isMcpToolsOpen} onOpenChange={setIsMcpToolsOpen} />
+            {isDesignDialogOpen !== undefined && (
+              <React.Suspense fallback={null}>
+                <ColorSchemeDialog
+                  open={isDesignDialogOpen}
+                  onOpenChange={setIsDesignDialogOpen}
+                  designScheme={props.designScheme}
+                  setDesignScheme={props.setDesignScheme}
+                />
+              </React.Suspense>
+            )}
+            {isMcpToolsOpen !== undefined && (
+              <React.Suspense fallback={null}>
+                <McpTools open={isMcpToolsOpen} onOpenChange={setIsMcpToolsOpen} />
+              </React.Suspense>
+            )}
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild>
                 <button
                   type="button"
-                  title={props.chatMode === 'discuss' ? 'Discuss Mode' : 'Agent Mode'}
+                  title={props.chatMode === 'discuss' ? t('Discuss Mode') : t('Agent Mode')}
                   className={classNames(
                     'transition-all flex items-center gap-1 rounded-md px-1.5 py-1 text-xs',
                     props.chatMode === 'discuss'
@@ -403,12 +451,12 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
                   {props.chatMode === 'discuss' ? (
                     <>
                       <div className="i-ph:chats text-lg" />
-                      <span>Discuss</span>
+                      <span>{t('Discuss')}</span>
                     </>
                   ) : (
                     <>
                       <div className="i-ph:robot text-lg" />
-                      <span>Agent</span>
+                      <span>{t('Agent')}</span>
                     </>
                   )}
                   <div className="i-ph:caret-down text-sm" />
@@ -441,15 +489,17 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
                   >
                     <div className="i-ph:robot text-lg" />
                     <div className="flex flex-col">
-                      <span>Agent</span>
-                      <span className="text-xs text-bolt-elements-textSecondary">Plans & uses tools</span>
+                      <span>{t('Agent')}</span>
+                      <span className="text-xs text-bolt-elements-textSecondary">{t('Plans & uses tools')}</span>
                     </div>
                   </DropdownMenu.Item>
                   <DropdownMenu.Item
+                    disabled={!props.chatStarted}
                     className={classNames(
-                      'flex items-center gap-2 px-3 py-2 rounded-md text-sm cursor-pointer',
-                      'text-bolt-elements-textPrimary',
-                      'hover:bg-bolt-elements-item-backgroundActive',
+                      'flex items-center gap-2 px-3 py-2 rounded-md text-sm',
+                      props.chatStarted
+                        ? 'text-bolt-elements-textPrimary hover:bg-bolt-elements-item-backgroundActive cursor-pointer'
+                        : 'text-bolt-elements-textTertiary opacity-50 cursor-not-allowed',
                       'focus:outline-none',
                       props.chatMode === 'discuss' && 'bg-bolt-elements-item-backgroundAccent',
                     )}
@@ -460,21 +510,15 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
                   >
                     <div className="i-ph:chats text-lg" />
                     <div className="flex flex-col">
-                      <span>Discuss</span>
-                      <span className="text-xs text-bolt-elements-textSecondary">Chat without tools</span>
+                      <span>{t('Discuss')}</span>
+                      <span className="text-xs text-bolt-elements-textSecondary">{t('Chat without tools')}</span>
                     </div>
                   </DropdownMenu.Item>
                 </DropdownMenu.Content>
               </DropdownMenu.Portal>
             </DropdownMenu.Root>
-            <SpeechRecognitionButton
-              isListening={props.isListening}
-              onStart={props.startListening}
-              onStop={props.stopListening}
-              disabled={props.isStreaming}
-            />
             <IconButton
-              title="Model Settings"
+              title={t('Model Settings')}
               className={classNames('transition-all flex items-center gap-1', {
                 'bg-bolt-elements-item-backgroundAccent text-bolt-elements-item-contentAccent':
                   props.isModelSettingsCollapsed,
@@ -484,17 +528,21 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
               onClick={() => props.setIsModelSettingsCollapsed(!props.isModelSettingsCollapsed)}
               disabled={!props.providerList || props.providerList.length === 0}
             >
-              <div className={`i-ph:caret-${props.isModelSettingsCollapsed ? 'right' : 'down'} text-lg`} />
               {props.isModelSettingsCollapsed ? (
                 <span className="text-xs" title={props.model}>
                   {props.model && props.model.length > 25 ? `${props.model.slice(0, 22)}...` : props.model}
                 </span>
               ) : (
-                <span />
+                <span className="text-xs">{t('Model Settings')}</span>
               )}
+              <div className={`i-ph:caret-${props.isModelSettingsCollapsed ? 'right' : 'down'} text-lg`} />
             </IconButton>
           </div>
-          <ExpoQrModal open={props.qrModalOpen} onClose={() => props.setQrModalOpen(false)} />
+          {props.qrModalOpen && (
+            <React.Suspense fallback={null}>
+              <ExpoQrModal open={props.qrModalOpen} onClose={() => props.setQrModalOpen(false)} />
+            </React.Suspense>
+          )}
         </div>
       </div>
     </div>

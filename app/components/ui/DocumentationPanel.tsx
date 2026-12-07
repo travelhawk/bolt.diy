@@ -1,6 +1,7 @@
 import { useStore } from '@nanostores/react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { ExternalLink, X } from 'lucide-react';
+import { useT } from '~/lib/i18n';
 import { themeStore } from '~/lib/stores/theme';
 import { getThemeMode } from '~/types/theme';
 
@@ -14,6 +15,7 @@ interface DocumentationPanelProps {
 }
 
 export function DocumentationPanel({ open, onClose }: DocumentationPanelProps) {
+  const t = useT();
   const theme = useStore(themeStore);
   const documentationUrl = `${DOCUMENTATION_URL}?theme=${getThemeMode(theme)}`;
 
@@ -28,9 +30,9 @@ export function DocumentationPanel({ open, onClose }: DocumentationPanelProps) {
                 <div className="i-ph:book-open-text h-5 w-5" />
               </div>
               <div className="min-w-0">
-                <Dialog.Title className="truncate text-sm font-semibold">bolt.diy Manual</Dialog.Title>
+                <Dialog.Title className="truncate text-sm font-semibold">{t('bolt.diy Manual')}</Dialog.Title>
                 <Dialog.Description className="truncate text-xs text-bolt-elements-textSecondary">
-                  Product documentation and guides
+                  {t('Product documentation and guides')}
                 </Dialog.Description>
               </div>
             </div>
@@ -43,12 +45,12 @@ export function DocumentationPanel({ open, onClose }: DocumentationPanelProps) {
                 className="inline-flex items-center gap-2 rounded-lg border border-bolt-elements-borderColor px-3 py-2 text-xs font-medium text-bolt-elements-textSecondary transition-colors hover:bg-bolt-elements-background-depth-2 hover:text-bolt-elements-textPrimary"
               >
                 <ExternalLink className="h-4 w-4" />
-                <span className="hidden sm:inline">Open in new tab</span>
+                <span className="hidden sm:inline">{t('Open in new tab')}</span>
               </a>
               <Dialog.Close asChild>
                 <button
                   type="button"
-                  aria-label="Close documentation"
+                  aria-label={t('Close documentation')}
                   className="flex h-9 w-9 items-center justify-center rounded-lg text-bolt-elements-textSecondary transition-colors hover:bg-bolt-elements-background-depth-2 hover:text-bolt-elements-textPrimary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
                 >
                   <X className="h-5 w-5" />
@@ -59,7 +61,7 @@ export function DocumentationPanel({ open, onClose }: DocumentationPanelProps) {
 
           <iframe
             {...credentiallessIframeAttributes}
-            title="bolt.diy documentation"
+            title={t('bolt.diy documentation')}
             src={open ? documentationUrl : 'about:blank'}
             className="min-h-0 w-full flex-1 border-0 bg-bolt-elements-background-depth-1"
             referrerPolicy="strict-origin-when-cross-origin"

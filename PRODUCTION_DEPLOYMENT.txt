@@ -1,0 +1,171 @@
+Self-Hosted Production Deployment (No Cloudflare Required)
+===========================================================
+
+Code-Raum (classroom edition): the current, maintained guides are
+
+- docs/coderaum/BETRIEB.md  (German: server with Docker + Caddy, automatic
+  HTTPS, .env, backup/restore of the data volume, updates, logs, privacy)
+- docs/coderaum/LOKAL.md    (German: local backup on a laptop)
+
+Short version:
+
+    cp .env.example .env      # DOMAIN, ADMIN_PASSWORD, AI_GATEWAY_API_KEY
+    docker compose up -d --build
+
+docker-compose.yaml starts `app-prod` (no published port) and `caddy`
+(ports 80/443, Let's Encrypt). Data lives in the Docker volume `coderaum-data`.
+The notes below are the generic bolt.diy self-hosting notes.
+
+This guide covers running bolt.diy on your own infrastructure behind your own
+reverse proxy with zero Cloudflare involvement.
+
+Runtime Overview
+----------------
+
+The production container runs a plain Node.js HTTP server:
+
+- Image build: `pnpm run build:node` produces the React Router client bundle
+  (`build/client`) plus a Node.js server bundle (`build/server/index.js`).
+  This is the same architecture the Electron desktop app uses in production.
+- Container start: `pnpm run start:node` -> `node scripts/serve.mjs`, which
+  serves the static assets and executes the app's server routes
+  (`/api/chat`, `/api/health`, ...) in Node.
+
+No Cloudflare Pages, no Cloudflare Workers, no Wrangler runtime is involved.
+Cloudflare is only used if you choose the optional hosted deployment path
+(`pnpm run deploy`, which targets Cloudflare Workers); self-hosting never
+touches it.
+
+1. Host Requirements (Recommended)
+
+- CPU: 8 vCPU
+- RAM: 16 GB minimum (32 GB preferred for heavy usage)
+- Disk: 100 GB SSD/NVMe
+- OS: Ubuntu 22.04/24.04 LTS or Debian 12
+- Docker Engine + Docker Compose plugin
+
+If you run local models (Ollama), add a GPU-capable host and install the
+NVIDIA Container Toolkit.
+
+2. Required Inputs (What You Need to Plug In)
+
+- A domain/subdomain (for example bolt.example.com)
+- TLS certificates (Let's Encrypt via reverse proxy)
+- API keys for providers you use (OPENAI_API_KEY, ANTHROPIC_API_KEY, ...)
+- Optional local model endpoint (OLLAMA_API_BASE_URL)
+
+3. Environment Setup
+
+Create and edit your runtime env file:
+
+    cp .env.example .env.local
+
+Set at least:
+
+- OPENAI_API_KEY (or your preferred provider)
+- VITE_LOG_LEVEL=info
+- DEFAULT_NUM_CTX=32768 (tune by model/provider)
+
+Do not commit .env.local. The compose file treats .env and .env.local as
+optional, so a fresh checkout works with just .env.local.
+
+4. Build and Run (Production)
+
+    # Build the production image
+    pnpm run dockerbuild:prod
+
+    # If the build fails with OOM (exit 137), increase Docker memory and/or set:
+    # docker build --build-arg NODE_BUILD_MEMORY=4096 -t bolt-ai:production -t bolt-ai:latest --target bolt-ai-production .
+
+    # Start app + Caddy (no compose profile needed)
+    docker compose up -d
+
+    # View logs
+    docker compose logs -f app-prod
+
+Health endpoint (served by the Node server):
+
+    curl -fsS https://<your-domain>/api/health
+    # {"status":"healthy","db":"ok","timestamp":"..."}
+
+5. Reverse Proxy
+
+Run bolt.diy internally on 127.0.0.1:5173 and expose only the proxy publicly.
+The Node server handles WebSocket/SSE-style streaming itself, but enable the
+upgrade headers in the proxy for long-running streams.
+
+Ready-to-use files in this repository:
+
+- Nginx: deploy/reverse-proxy/nginx/bolt.conf
+- Caddy: deploy/reverse-proxy/caddy/Caddyfile
+- Caddy for docker-compose (used by default): deploy/caddy/Caddyfile
+
+Nginx example (see bolt.conf for the full file):
+
+    location / {
+      proxy_pass http://127.0.0.1:5173;
+      proxy_http_version 1.1;
+      proxy_set_header Host $host;
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection "upgrade";
+    }
+
+Caddy example (see Caddyfile for the full file):
+
+    bolt.example.com {
+      reverse_proxy 127.0.0.1:5173
+      request_body {
+        max_size 25MB
+      }
+    }
+
+6. Production Hardening Checklist
+
+- Use docker compose up -d (app-prod + caddy), not the development profile
+- Keep only required API keys in .env.local
+- Put the container behind a TLS reverse proxy
+- Enable an automatic restart policy in your orchestrator/systemd
+- Monitor:
+  - container health (/api/health)
+  - CPU/RAM
+  - disk usage
+  - reverse proxy 4xx/5xx logs
+- Pin the image tag per release instead of latest in stricter environments
+
+7. Performance and Stability Tips
+
+- Use a close-region VM to your users
+- Keep VITE_LOG_LEVEL=info or warn in production
+- If using Ollama remotely, place it on a low-latency network path or the same
+  host (localhost URLs are rewritten to host.docker.internal automatically)
+- Scale vertically first (RAM/CPU), then horizontally via multiple app
+  instances behind a load balancer
+
+8. Update Procedure
+
+    git pull
+    docker compose up -d --build
+
+9. Troubleshooting
+
+- Slow startup: check first build pull/install time and available RAM
+- Disconnects behind proxy: ensure WebSocket upgrade headers are enabled
+- Model/API errors: verify the corresponding env var is present inside the
+  container
+- "Server build not found" in logs: the image was built without the Node
+  build; rebuild with `pnpm run dockerbuild:prod` (Dockerfile runs
+  `pnpm run build:node`)
+- Healthcheck failing: inspect logs with `docker compose logs -f app-prod`
+
+Note on the static preview server
+---------------------------------
+
+The upstream `pnpm run start` / `pnpm run dockerstart` scripts run
+`vite preview`, which serves only the static client bundle and does not
+execute the React Router server routes. For a fully functional self-host
+(chat, API routes, health endpoint), use the Node server path described
+above (`build:node` + `start:node`), which is what the Docker production
+image is wired to in this repository.

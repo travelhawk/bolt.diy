@@ -1,61 +1,28 @@
 import { useStore } from '@nanostores/react';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { toast } from 'react-toastify';
 import type { ElementInfo } from './Inspector';
 import { InspectorPanel } from './InspectorPanel';
 import { PortDropdown } from './PortDropdown';
 import { ScreenshotSelector } from './ScreenshotSelector';
+import { ResizeHandle, usePreviewResize } from './preview-resize';
+import { openPreviewWindow, WINDOW_SIZES, type WindowSize } from './preview-window';
+import { usePreviewInspector } from './usePreviewInspector';
 import { IconButton } from '~/components/ui/IconButton';
 import { ExpoQrModal } from '~/components/workbench/ExpoQrModal';
+import { useT } from '~/lib/i18n';
 import { expoUrlAtom } from '~/lib/stores/qrCodeStore';
 import { workbenchStore } from '~/lib/stores/workbench';
-
-type ResizeSide = 'left' | 'right' | null;
 
 interface PreviewProps {
   selectedElement?: ElementInfo | null;
   setSelectedElement?: (element: ElementInfo | null) => void;
+
+  /** View only: hides the screenshot, inspector and new-window tools. */
+  readOnly?: boolean;
 }
 
-interface WindowSize {
-  name: string;
-  width: number;
-  height: number;
-  icon: string;
-  hasFrame?: boolean;
-  frameType?: 'mobile' | 'tablet' | 'laptop' | 'desktop';
-}
-
-const WINDOW_SIZES: WindowSize[] = [
-  { name: 'iPhone SE', width: 375, height: 667, icon: 'i-ph:device-mobile', hasFrame: true, frameType: 'mobile' },
-  { name: 'iPhone 12/13', width: 390, height: 844, icon: 'i-ph:device-mobile', hasFrame: true, frameType: 'mobile' },
-  {
-    name: 'iPhone 12/13 Pro Max',
-    width: 428,
-    height: 926,
-    icon: 'i-ph:device-mobile',
-    hasFrame: true,
-    frameType: 'mobile',
-  },
-  { name: 'iPad Mini', width: 768, height: 1024, icon: 'i-ph:device-tablet', hasFrame: true, frameType: 'tablet' },
-  { name: 'iPad Air', width: 820, height: 1180, icon: 'i-ph:device-tablet', hasFrame: true, frameType: 'tablet' },
-  { name: 'iPad Pro 11"', width: 834, height: 1194, icon: 'i-ph:device-tablet', hasFrame: true, frameType: 'tablet' },
-  {
-    name: 'iPad Pro 12.9"',
-    width: 1024,
-    height: 1366,
-    icon: 'i-ph:device-tablet',
-    hasFrame: true,
-    frameType: 'tablet',
-  },
-  { name: 'Small Laptop', width: 1280, height: 800, icon: 'i-ph:laptop', hasFrame: true, frameType: 'laptop' },
-  { name: 'Laptop', width: 1366, height: 768, icon: 'i-ph:laptop', hasFrame: true, frameType: 'laptop' },
-  { name: 'Large Laptop', width: 1440, height: 900, icon: 'i-ph:laptop', hasFrame: true, frameType: 'laptop' },
-  { name: 'Desktop', width: 1920, height: 1080, icon: 'i-ph:monitor', hasFrame: true, frameType: 'desktop' },
-  { name: '4K Display', width: 3840, height: 2160, icon: 'i-ph:monitor', hasFrame: true, frameType: 'desktop' },
-];
-
-export const Preview = memo(({ selectedElement, setSelectedElement }: PreviewProps) => {
+export const Preview = memo(({ selectedElement, setSelectedElement, readOnly = false }: PreviewProps) => {
+  const t = useT();
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -68,27 +35,9 @@ export const Preview = memo(({ selectedElement, setSelectedElement }: PreviewPro
   const [displayPath, setDisplayPath] = useState('/');
   const [iframeUrl, setIframeUrl] = useState<string | undefined>();
   const [isSelectionMode, setIsSelectionMode] = useState(false);
-  const [isInspectorMode, setIsInspectorMode] = useState(false);
-  const [selectedInspectorElement, setSelectedInspectorElement] = useState<ElementInfo | null>(null);
-  const [inspectorEdits, setInspectorEdits] = useState<Record<string, string>>({});
-  const [inspectorUndoStack, setInspectorUndoStack] = useState<Array<{ property: string; value: string }>>([]);
-  const inspectorOriginalRef = useRef<{ styles: Record<string, string>; textContent: string } | null>(null);
   const [isPreviewPaused, setIsPreviewPaused] = useState(false);
   const [isDeviceModeOn, setIsDeviceModeOn] = useState(false);
-  const [widthPercent, setWidthPercent] = useState<number>(37.5);
-  const [currentWidth, setCurrentWidth] = useState<number>(0);
-
-  const resizingState = useRef({
-    isResizing: false,
-    side: null as ResizeSide,
-    startX: 0,
-    startWidthPercent: 37.5,
-    windowWidth: window.innerWidth,
-    pointerId: null as number | null,
-  });
-
-  // Reduce scaling factor to make resizing less sensitive
-  const SCALING_FACTOR = 1;
+  const { widthPercent, currentWidth, isResizing, startResizing } = usePreviewResize(containerRef, isDeviceModeOn);
 
   const [isWindowSizeDropdownOpen, setIsWindowSizeDropdownOpen] = useState(false);
   const [selectedWindowSize, setSelectedWindowSize] = useState<WindowSize>(WINDOW_SIZES[0]);
@@ -155,408 +104,8 @@ export const Preview = memo(({ selectedElement, setSelectedElement }: PreviewPro
     setIsDeviceModeOn((prev) => !prev);
   };
 
-  const startResizing = (e: React.PointerEvent, side: ResizeSide) => {
-    if (!isDeviceModeOn) {
-      return;
-    }
-
-    const target = e.currentTarget as HTMLElement;
-    target.setPointerCapture(e.pointerId);
-
-    document.body.style.userSelect = 'none';
-    document.body.style.cursor = 'ew-resize';
-
-    resizingState.current = {
-      isResizing: true,
-      side,
-      startX: e.clientX,
-      startWidthPercent: widthPercent,
-      windowWidth: window.innerWidth,
-      pointerId: e.pointerId,
-    };
-  };
-
-  const ResizeHandle = ({ side }: { side: ResizeSide }) => {
-    if (!side) {
-      return null;
-    }
-
-    return (
-      <div
-        className={`resize-handle-${side}`}
-        onPointerDown={(e) => startResizing(e, side)}
-        style={{
-          position: 'absolute',
-          top: 0,
-          ...(side === 'left' ? { left: 0, marginLeft: '-7px' } : { right: 0, marginRight: '-7px' }),
-          width: '15px',
-          height: '100%',
-          cursor: 'ew-resize',
-          background: 'var(--bolt-elements-background-depth-4, rgba(0,0,0,.3))',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          transition: 'background 0.2s',
-          userSelect: 'none',
-          touchAction: 'none',
-          zIndex: 10,
-        }}
-        onMouseOver={(e) =>
-          (e.currentTarget.style.background = 'var(--bolt-elements-background-depth-4, rgba(0,0,0,.3))')
-        }
-        onMouseOut={(e) =>
-          (e.currentTarget.style.background = 'var(--bolt-elements-background-depth-3, rgba(0,0,0,.15))')
-        }
-        title="Drag to resize width"
-      >
-        <GripIcon />
-      </div>
-    );
-  };
-
-  useEffect(() => {
-    // Skip if not in device mode
-    if (!isDeviceModeOn) {
-      return;
-    }
-
-    const handlePointerMove = (e: PointerEvent) => {
-      const state = resizingState.current;
-
-      if (!state.isResizing || e.pointerId !== state.pointerId) {
-        return;
-      }
-
-      const dx = e.clientX - state.startX;
-      const dxPercent = (dx / state.windowWidth) * 100 * SCALING_FACTOR;
-
-      let newWidthPercent = state.startWidthPercent;
-
-      if (state.side === 'right') {
-        newWidthPercent = state.startWidthPercent + dxPercent;
-      } else if (state.side === 'left') {
-        newWidthPercent = state.startWidthPercent - dxPercent;
-      }
-
-      // Limit width percentage between 10% and 90%
-      newWidthPercent = Math.max(10, Math.min(newWidthPercent, 90));
-
-      // Force a synchronous update to ensure the UI reflects the change immediately
-      setWidthPercent(newWidthPercent);
-
-      // Calculate and update the actual pixel width
-      if (containerRef.current) {
-        const containerWidth = containerRef.current.clientWidth;
-        const newWidth = Math.round((containerWidth * newWidthPercent) / 100);
-        setCurrentWidth(newWidth);
-
-        // Apply the width directly to the container for immediate feedback
-        const previewContainer = containerRef.current.querySelector('div[style*="width"]');
-
-        if (previewContainer) {
-          (previewContainer as HTMLElement).style.width = `${newWidthPercent}%`;
-        }
-      }
-    };
-
-    const handlePointerUp = (e: PointerEvent) => {
-      const state = resizingState.current;
-
-      if (!state.isResizing || e.pointerId !== state.pointerId) {
-        return;
-      }
-
-      // Find all resize handles
-      const handles = document.querySelectorAll('.resize-handle-left, .resize-handle-right');
-
-      // Release pointer capture from any handle that has it
-      handles.forEach((handle) => {
-        if ((handle as HTMLElement).hasPointerCapture?.(e.pointerId)) {
-          (handle as HTMLElement).releasePointerCapture(e.pointerId);
-        }
-      });
-
-      // Reset state
-      resizingState.current = {
-        ...resizingState.current,
-        isResizing: false,
-        side: null,
-        pointerId: null,
-      };
-
-      document.body.style.userSelect = '';
-      document.body.style.cursor = '';
-    };
-
-    // Add event listeners
-    document.addEventListener('pointermove', handlePointerMove, { passive: false });
-    document.addEventListener('pointerup', handlePointerUp);
-    document.addEventListener('pointercancel', handlePointerUp);
-
-    // Define cleanup function
-    function cleanupResizeListeners() {
-      document.removeEventListener('pointermove', handlePointerMove);
-      document.removeEventListener('pointerup', handlePointerUp);
-      document.removeEventListener('pointercancel', handlePointerUp);
-
-      // Release any lingering pointer captures
-      if (resizingState.current.pointerId !== null) {
-        const handles = document.querySelectorAll('.resize-handle-left, .resize-handle-right');
-        handles.forEach((handle) => {
-          if ((handle as HTMLElement).hasPointerCapture?.(resizingState.current.pointerId!)) {
-            (handle as HTMLElement).releasePointerCapture(resizingState.current.pointerId!);
-          }
-        });
-
-        // Reset state
-        resizingState.current = {
-          ...resizingState.current,
-          isResizing: false,
-          side: null,
-          pointerId: null,
-        };
-
-        document.body.style.userSelect = '';
-        document.body.style.cursor = '';
-      }
-    }
-
-    // Return the cleanup function
-    // eslint-disable-next-line consistent-return
-    return cleanupResizeListeners;
-  }, [isDeviceModeOn, SCALING_FACTOR]);
-
-  useEffect(() => {
-    const handleWindowResize = () => {
-      // Update the window width in the resizing state
-      resizingState.current.windowWidth = window.innerWidth;
-
-      // Update the current width in pixels
-      if (containerRef.current && isDeviceModeOn) {
-        const containerWidth = containerRef.current.clientWidth;
-        setCurrentWidth(Math.round((containerWidth * widthPercent) / 100));
-      }
-    };
-
-    window.addEventListener('resize', handleWindowResize);
-
-    // Initial calculation of current width
-    if (containerRef.current && isDeviceModeOn) {
-      const containerWidth = containerRef.current.clientWidth;
-      setCurrentWidth(Math.round((containerWidth * widthPercent) / 100));
-    }
-
-    return () => {
-      window.removeEventListener('resize', handleWindowResize);
-    };
-  }, [isDeviceModeOn, widthPercent]);
-
-  // Update current width when device mode is toggled
-  useEffect(() => {
-    if (containerRef.current && isDeviceModeOn) {
-      const containerWidth = containerRef.current.clientWidth;
-      setCurrentWidth(Math.round((containerWidth * widthPercent) / 100));
-    }
-  }, [isDeviceModeOn]);
-
-  const GripIcon = () => (
-    <div
-      style={{
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        height: '100%',
-        pointerEvents: 'none',
-      }}
-    >
-      <div
-        style={{
-          color: 'var(--bolt-elements-textSecondary, rgba(0,0,0,0.5))',
-          fontSize: '10px',
-          lineHeight: '5px',
-          userSelect: 'none',
-          marginLeft: '1px',
-        }}
-      >
-        ••• •••
-      </div>
-    </div>
-  );
-
-  const openInNewWindow = (size: WindowSize) => {
-    if (activePreview?.baseUrl) {
-      const match = activePreview.baseUrl.match(/^https?:\/\/([^.]+)\.local-credentialless\.webcontainer-api\.io/);
-
-      if (match) {
-        const previewId = match[1];
-        const previewUrl = `/webcontainer/preview/${previewId}`;
-
-        // Adjust dimensions for landscape mode if applicable
-        let width = size.width;
-        let height = size.height;
-
-        if (isLandscape && (size.frameType === 'mobile' || size.frameType === 'tablet')) {
-          // Swap width and height for landscape mode
-          width = size.height;
-          height = size.width;
-        }
-
-        // Create a window with device frame if enabled
-        if (showDeviceFrame && size.hasFrame) {
-          // Calculate frame dimensions
-          const frameWidth = size.frameType === 'mobile' ? (isLandscape ? 120 : 40) : 60; // Width padding on each side
-          const frameHeight = size.frameType === 'mobile' ? (isLandscape ? 80 : 80) : isLandscape ? 60 : 100; // Height padding on top and bottom
-
-          // Create a window with the correct dimensions first
-          const newWindow = window.open(
-            '',
-            '_blank',
-            `width=${width + frameWidth},height=${height + frameHeight + 40},menubar=no,toolbar=no,location=no,status=no`,
-          );
-
-          if (!newWindow) {
-            console.error('Failed to open new window');
-            return;
-          }
-
-          // Create the HTML content for the frame
-          const frameColor = getFrameColor();
-          const frameRadius = size.frameType === 'mobile' ? '36px' : '20px';
-
-          const framePadding =
-            size.frameType === 'mobile'
-              ? isLandscape
-                ? '40px 60px'
-                : '40px 20px'
-              : isLandscape
-                ? '30px 50px'
-                : '50px 30px';
-
-          // Position notch and home button based on orientation
-          const notchTop = isLandscape ? '50%' : '20px';
-          const notchLeft = isLandscape ? '30px' : '50%';
-          const notchTransform = isLandscape ? 'translateY(-50%)' : 'translateX(-50%)';
-          const notchWidth = isLandscape ? '8px' : size.frameType === 'mobile' ? '60px' : '80px';
-          const notchHeight = isLandscape ? (size.frameType === 'mobile' ? '60px' : '80px') : '8px';
-
-          const homeBottom = isLandscape ? '50%' : '15px';
-          const homeRight = isLandscape ? '30px' : '50%';
-          const homeTransform = isLandscape ? 'translateY(50%)' : 'translateX(50%)';
-          const homeWidth = isLandscape ? '4px' : '40px';
-          const homeHeight = isLandscape ? '40px' : '4px';
-
-          // Create HTML content for the wrapper page
-          const htmlContent = `
-            <!DOCTYPE html>
-            <html>
-            <head>
-              <meta charset="utf-8">
-              <title>${size.name} Preview</title>
-              <style>
-                body {
-                  margin: 0;
-                  padding: 0;
-                  display: flex;
-                  justify-content: center;
-                  align-items: center;
-                  height: 100vh;
-                  background: #f0f0f0;
-                  overflow: hidden;
-                  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-                }
-                
-                .device-container {
-                  position: relative;
-                }
-                
-                .device-name {
-                  position: absolute;
-                  top: -30px;
-                  left: 0;
-                  right: 0;
-                  text-align: center;
-                  font-size: 14px;
-                  color: #333;
-                }
-                
-                .device-frame {
-                  position: relative;
-                  border-radius: ${frameRadius};
-                  background: ${frameColor};
-                  padding: ${framePadding};
-                  box-shadow: 0 10px 30px rgba(0,0,0,0.2);
-                  overflow: hidden;
-                }
-                
-                /* Notch */
-                .device-frame:before {
-                  content: '';
-                  position: absolute;
-                  top: ${notchTop};
-                  left: ${notchLeft};
-                  transform: ${notchTransform};
-                  width: ${notchWidth};
-                  height: ${notchHeight};
-                  background: #333;
-                  border-radius: 4px;
-                  z-index: 2;
-                }
-                
-                /* Home button */
-                .device-frame:after {
-                  content: '';
-                  position: absolute;
-                  bottom: ${homeBottom};
-                  right: ${homeRight};
-                  transform: ${homeTransform};
-                  width: ${homeWidth};
-                  height: ${homeHeight};
-                  background: #333;
-                  border-radius: 50%;
-                  z-index: 2;
-                }
-                
-                iframe {
-                  border: none;
-                  width: ${width}px;
-                  height: ${height}px;
-                  background: white;
-                  display: block;
-                }
-              </style>
-            </head>
-            <body>
-              <div class="device-container">
-                <div class="device-name">${size.name} ${isLandscape ? '(Landscape)' : '(Portrait)'}</div>
-                <div class="device-frame">
-                  <iframe src="${previewUrl}" sandbox="allow-scripts allow-forms allow-popups allow-modals allow-storage-access-by-user-activation allow-same-origin" allow="cross-origin-isolated"></iframe>
-                </div>
-              </div>
-            </body>
-            </html>
-          `;
-
-          // Write the HTML content to the new window
-          newWindow.document.open();
-          newWindow.document.write(htmlContent);
-          newWindow.document.close();
-        } else {
-          // Standard window without frame
-          const newWindow = window.open(
-            previewUrl,
-            '_blank',
-            `width=${width},height=${height},menubar=no,toolbar=no,location=no,status=no`,
-          );
-
-          if (newWindow) {
-            newWindow.focus();
-          }
-        }
-      } else {
-        console.warn('[Preview] Invalid WebContainer URL:', activePreview.baseUrl);
-      }
-    }
-  };
+  const openInNewWindow = (size: WindowSize) =>
+    openPreviewWindow(activePreview?.baseUrl, size, isLandscape, showDeviceFrame, getFrameColor);
 
   const openInNewTab = () => {
     if (activePreview?.baseUrl) {
@@ -628,204 +177,16 @@ export const Preview = memo(({ selectedElement, setSelectedElement }: PreviewPro
     };
   }, [showDeviceFrameInPreview]);
 
-  useEffect(() => {
-    const handleMessage = (event: MessageEvent) => {
-      if (!iframeRef.current?.contentWindow || event.source !== iframeRef.current.contentWindow) {
-        return;
-      }
-
-      if (event.data.type === 'INSPECTOR_READY') {
-        if (iframeRef.current?.contentWindow) {
-          iframeRef.current.contentWindow.postMessage(
-            {
-              type: 'INSPECTOR_ACTIVATE',
-              active: isInspectorMode,
-            },
-            '*',
-          );
-        }
-      } else if (event.data.type === 'INSPECTOR_CLICK') {
-        const element = event.data.elementInfo;
-        inspectorOriginalRef.current = { styles: { ...element.styles }, textContent: element.textContent };
-        setSelectedInspectorElement({ ...element, visualEdits: [] });
-        setInspectorEdits({});
-        setInspectorUndoStack([]);
-        setSelectedElement?.({ ...element, visualEdits: [] });
-      } else if (event.data.type === 'INSPECTOR_PENDING_CHANGES') {
-        toast.info('Send the current visual edits or reset them before selecting another element.');
-      }
-    };
-
-    window.addEventListener('message', handleMessage);
-
-    return () => window.removeEventListener('message', handleMessage);
-  }, [isInspectorMode, setSelectedElement]);
-
-  useEffect(() => {
-    if (selectedElement !== null || !selectedInspectorElement) {
-      return;
-    }
-
-    iframeRef.current?.contentWindow?.postMessage({ type: 'INSPECTOR_DESELECT' }, '*');
-    setSelectedInspectorElement(null);
-    setInspectorEdits({});
-    setInspectorUndoStack([]);
-    inspectorOriginalRef.current = null;
-  }, [selectedElement, selectedInspectorElement]);
-
-  const sendInspectorEdit = (message: Record<string, string>) => {
-    iframeRef.current?.contentWindow?.postMessage(message, '*');
-  };
-
-  const getVisualEdits = (edits: Record<string, string>) =>
-    Object.entries(edits).map(([property, value]) => ({ property, value }));
-
-  const updateInspectorEdit = (property: string, value: string) => {
-    if (!selectedInspectorElement) {
-      return;
-    }
-
-    const originalValue =
-      property === 'textContent'
-        ? (inspectorOriginalRef.current?.textContent ?? '')
-        : (inspectorOriginalRef.current?.styles[property] ?? '');
-
-    const currentValue = inspectorEdits[property] ?? originalValue;
-    const nextEdits = { ...inspectorEdits };
-
-    if (value === originalValue) {
-      setInspectorUndoStack((stack) => stack.filter((edit) => edit.property !== property));
-    } else {
-      setInspectorUndoStack((stack) => [...stack, { property, value: currentValue }]);
-    }
-
-    if (value === originalValue) {
-      delete nextEdits[property];
-    } else {
-      nextEdits[property] = value;
-    }
-
-    setInspectorEdits(nextEdits);
-
-    if (property === 'textContent') {
-      sendInspectorEdit({
-        type: 'INSPECTOR_EDIT_TEXT',
-        value,
-        originalText: inspectorOriginalRef.current?.textContent ?? '',
-      });
-      setSelectedInspectorElement((element) =>
-        element ? { ...element, textContent: value, visualEdits: getVisualEdits(nextEdits) } : element,
-      );
-      setSelectedElement?.({ ...selectedInspectorElement, textContent: value, visualEdits: getVisualEdits(nextEdits) });
-    } else {
-      sendInspectorEdit({
-        type: 'INSPECTOR_EDIT_STYLE',
-        property,
-        value,
-        originalComputedValue: inspectorOriginalRef.current?.styles[property] ?? '',
-      });
-
-      const updatedStyles = { ...selectedInspectorElement.styles, [property]: value };
-      setSelectedInspectorElement((element) =>
-        element ? { ...element, styles: updatedStyles, visualEdits: getVisualEdits(nextEdits) } : element,
-      );
-      setSelectedElement?.({
-        ...selectedInspectorElement,
-        styles: updatedStyles,
-        visualEdits: getVisualEdits(nextEdits),
-      });
-    }
-  };
-
-  const undoInspectorEdit = () => {
-    const lastEdit = inspectorUndoStack[inspectorUndoStack.length - 1];
-
-    if (!lastEdit || !selectedInspectorElement) {
-      return;
-    }
-
-    sendInspectorEdit({ type: 'INSPECTOR_UNDO' });
-    setInspectorUndoStack((stack) => stack.slice(0, -1));
-
-    const originalValue =
-      lastEdit.property === 'textContent'
-        ? (inspectorOriginalRef.current?.textContent ?? '')
-        : (inspectorOriginalRef.current?.styles[lastEdit.property] ?? '');
-
-    const nextEdits = { ...inspectorEdits };
-
-    if (lastEdit.value === originalValue) {
-      delete nextEdits[lastEdit.property];
-    } else {
-      nextEdits[lastEdit.property] = lastEdit.value;
-    }
-
-    setInspectorEdits(nextEdits);
-
-    if (lastEdit.property === 'textContent') {
-      setSelectedInspectorElement((element) =>
-        element ? { ...element, textContent: lastEdit.value, visualEdits: getVisualEdits(nextEdits) } : element,
-      );
-      setSelectedElement?.({
-        ...selectedInspectorElement,
-        textContent: lastEdit.value,
-        visualEdits: getVisualEdits(nextEdits),
-      });
-    } else {
-      const updatedStyles = { ...selectedInspectorElement.styles, [lastEdit.property]: lastEdit.value };
-      setSelectedInspectorElement((element) =>
-        element ? { ...element, styles: updatedStyles, visualEdits: getVisualEdits(nextEdits) } : element,
-      );
-      setSelectedElement?.({
-        ...selectedInspectorElement,
-        styles: updatedStyles,
-        visualEdits: getVisualEdits(nextEdits),
-      });
-    }
-  };
-
-  const resetInspectorEdits = () => {
-    if (!selectedInspectorElement || !inspectorOriginalRef.current) {
-      return;
-    }
-
-    sendInspectorEdit({ type: 'INSPECTOR_RESET' });
-    setInspectorEdits({});
-    setInspectorUndoStack([]);
-
-    const resetElement = {
-      ...selectedInspectorElement,
-      styles: inspectorOriginalRef.current.styles,
-      textContent: inspectorOriginalRef.current.textContent,
-      visualEdits: [],
-    };
-    setSelectedInspectorElement(resetElement);
-    setSelectedElement?.(resetElement);
-  };
-
-  const closeInspectorPanel = () => {
-    sendInspectorEdit({ type: 'INSPECTOR_DESELECT' });
-    setSelectedInspectorElement(null);
-    setSelectedElement?.(null);
-    setInspectorEdits({});
-    setInspectorUndoStack([]);
-    inspectorOriginalRef.current = null;
-  };
-
-  const toggleInspectorMode = () => {
-    const newInspectorMode = !isInspectorMode;
-    setIsInspectorMode(newInspectorMode);
-
-    if (iframeRef.current?.contentWindow) {
-      iframeRef.current.contentWindow.postMessage(
-        {
-          type: 'INSPECTOR_ACTIVATE',
-          active: newInspectorMode,
-        },
-        '*',
-      );
-    }
-  };
+  const {
+    isInspectorMode,
+    selectedInspectorElement,
+    canUndoInspectorEdit,
+    updateInspectorEdit,
+    undoInspectorEdit,
+    resetInspectorEdits,
+    closeInspectorPanel,
+    toggleInspectorMode,
+  } = usePreviewInspector(iframeRef, selectedElement, setSelectedElement);
 
   return (
     <div ref={containerRef} className={`w-full h-full flex flex-col relative`}>
@@ -838,13 +199,15 @@ export const Preview = memo(({ selectedElement, setSelectedElement }: PreviewPro
           <IconButton
             icon={isPreviewPaused ? 'i-ph:play' : 'i-ph:pause'}
             onClick={() => setIsPreviewPaused((prev) => !prev)}
-            title={isPreviewPaused ? 'Resume Preview' : 'Pause Preview'}
+            title={isPreviewPaused ? t('Resume Preview') : t('Pause Preview')}
           />
-          <IconButton
-            icon="i-ph:selection"
-            onClick={() => setIsSelectionMode(!isSelectionMode)}
-            className={isSelectionMode ? 'bg-bolt-elements-background-depth-3' : ''}
-          />
+          {!readOnly && (
+            <IconButton
+              icon="i-ph:selection"
+              onClick={() => setIsSelectionMode(!isSelectionMode)}
+              className={isSelectionMode ? 'bg-bolt-elements-background-depth-3' : ''}
+            />
+          )}
         </div>
 
         <div className="flex-grow flex items-center gap-1 bg-bolt-elements-preview-addressBar-background border border-bolt-elements-borderColor text-bolt-elements-preview-addressBar-text rounded-full px-1 py-1 text-sm hover:bg-bolt-elements-preview-addressBar-backgroundHover hover:focus-within:bg-bolt-elements-preview-addressBar-backgroundActive focus-within:bg-bolt-elements-preview-addressBar-backgroundActive focus-within-border-bolt-elements-borderColorActive focus-within:text-bolt-elements-preview-addressBar-textActive">
@@ -857,7 +220,7 @@ export const Preview = memo(({ selectedElement, setSelectedElement }: PreviewPro
             previews={previews}
           />
           <input
-            title="URL Path"
+            title={t('URL Path')}
             ref={inputRef}
             className="w-full bg-transparent outline-none"
             type="text"
@@ -890,10 +253,12 @@ export const Preview = memo(({ selectedElement, setSelectedElement }: PreviewPro
           <IconButton
             icon="i-ph:devices"
             onClick={toggleDeviceMode}
-            title={isDeviceModeOn ? 'Switch to Responsive Mode' : 'Switch to Device Mode'}
+            title={isDeviceModeOn ? t('Switch to Responsive Mode') : t('Switch to Device Mode')}
           />
 
-          {expoUrl && <IconButton icon="i-ph:qr-code" onClick={() => setIsExpoQrModalOpen(true)} title="Show QR" />}
+          {expoUrl && (
+            <IconButton icon="i-ph:qr-code" onClick={() => setIsExpoQrModalOpen(true)} title={t('Show QR')} />
+          )}
 
           <ExpoQrModal open={isExpoQrModalOpen} onClose={() => setIsExpoQrModalOpen(false)} />
 
@@ -902,34 +267,36 @@ export const Preview = memo(({ selectedElement, setSelectedElement }: PreviewPro
               <IconButton
                 icon="i-ph:device-rotate"
                 onClick={() => setIsLandscape(!isLandscape)}
-                title={isLandscape ? 'Switch to Portrait' : 'Switch to Landscape'}
+                title={isLandscape ? t('Switch to Portrait') : t('Switch to Landscape')}
               />
               <IconButton
                 icon={showDeviceFrameInPreview ? 'i-ph:device-mobile' : 'i-ph:device-mobile-slash'}
                 onClick={() => setShowDeviceFrameInPreview(!showDeviceFrameInPreview)}
-                title={showDeviceFrameInPreview ? 'Hide Device Frame' : 'Show Device Frame'}
+                title={showDeviceFrameInPreview ? t('Hide Device Frame') : t('Show Device Frame')}
               />
             </>
           )}
-          <IconButton
-            icon="i-ph:cursor-click"
-            onClick={toggleInspectorMode}
-            className={
-              isInspectorMode ? 'bg-bolt-elements-background-depth-3 !text-bolt-elements-item-contentAccent' : ''
-            }
-            title={isInspectorMode ? 'Disable Element Inspector' : 'Enable Element Inspector'}
-          />
+          {!readOnly && (
+            <IconButton
+              icon="i-ph:cursor-click"
+              onClick={toggleInspectorMode}
+              className={
+                isInspectorMode ? 'bg-bolt-elements-background-depth-3 !text-bolt-elements-item-contentAccent' : ''
+              }
+              title={isInspectorMode ? t('Disable Element Inspector') : t('Enable Element Inspector')}
+            />
+          )}
           <IconButton
             icon={isFullscreen ? 'i-ph:arrows-in' : 'i-ph:arrows-out'}
             onClick={toggleFullscreen}
-            title={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
+            title={isFullscreen ? t('Exit Full Screen') : t('Full Screen')}
           />
 
-          <div className="flex items-center relative">
+          <div className={readOnly ? 'hidden' : 'flex items-center relative'}>
             <IconButton
               icon="i-ph:list"
               onClick={() => setIsWindowSizeDropdownOpen(!isWindowSizeDropdownOpen)}
-              title="New Window Options"
+              title={t('New Window Options')}
             />
 
             {isWindowSizeDropdownOpen && (
@@ -938,7 +305,9 @@ export const Preview = memo(({ selectedElement, setSelectedElement }: PreviewPro
                 <div className="absolute right-0 top-full mt-2 z-50 min-w-[240px] max-h-[400px] overflow-y-auto bg-white dark:bg-black rounded-xl shadow-2xl border border-[#E5E7EB] dark:border-[rgba(255,255,255,0.1)] overflow-hidden">
                   <div className="p-3 border-b border-[#E5E7EB] dark:border-[rgba(255,255,255,0.1)]">
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm font-medium text-[#111827] dark:text-gray-300">Window Options</span>
+                      <span className="text-sm font-medium text-[#111827] dark:text-gray-300">
+                        {t('Window Options')}
+                      </span>
                     </div>
                     <div className="flex flex-col gap-2">
                       <button
@@ -947,7 +316,7 @@ export const Preview = memo(({ selectedElement, setSelectedElement }: PreviewPro
                           openInNewTab();
                         }}
                       >
-                        <span>Open in new tab</span>
+                        <span>{t('Open in new tab')}</span>
                         <div className="i-ph:arrow-square-out h-5 w-4" />
                       </button>
                       <button
@@ -978,14 +347,14 @@ export const Preview = memo(({ selectedElement, setSelectedElement }: PreviewPro
                           );
                         }}
                       >
-                        <span>Open in new window</span>
+                        <span>{t('Open in new window')}</span>
                         <div className="i-ph:browser h-5 w-4" />
                       </button>
                       <div className="flex items-center justify-between">
-                        <span className="text-xs text-bolt-elements-textTertiary">Show Device Frame</span>
+                        <span className="text-xs text-bolt-elements-textTertiary">{t('Show Device Frame')}</span>
                         <button
                           className={`w-10 h-5 rounded-full transition-colors duration-200 ${
-                            showDeviceFrame ? 'bg-[#6D28D9]' : 'bg-gray-300 dark:bg-gray-700'
+                            showDeviceFrame ? 'bg-accent-500' : 'bg-gray-300 dark:bg-gray-700'
                           } relative`}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -1000,10 +369,10 @@ export const Preview = memo(({ selectedElement, setSelectedElement }: PreviewPro
                         </button>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-xs text-bolt-elements-textTertiary">Landscape Mode</span>
+                        <span className="text-xs text-bolt-elements-textTertiary">{t('Landscape Mode')}</span>
                         <button
                           className={`w-10 h-5 rounded-full transition-colors duration-200 ${
-                            isLandscape ? 'bg-[#6D28D9]' : 'bg-gray-300 dark:bg-gray-700'
+                            isLandscape ? 'bg-accent-500' : 'bg-gray-300 dark:bg-gray-700'
                           } relative`}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -1022,7 +391,7 @@ export const Preview = memo(({ selectedElement, setSelectedElement }: PreviewPro
                   {WINDOW_SIZES.map((size) => (
                     <button
                       key={size.name}
-                      className="w-full px-4 py-3.5 text-left text-[#111827] dark:text-gray-300 text-sm whitespace-nowrap flex items-center gap-3 group hover:bg-[#F5EEFF] dark:hover:bg-gray-900 bg-white dark:bg-black"
+                      className="w-full px-4 py-3.5 text-left text-[#111827] dark:text-gray-300 text-sm whitespace-nowrap flex items-center gap-3 group hover:bg-accent-50 dark:hover:bg-gray-900 bg-white dark:bg-black"
                       onClick={() => {
                         setSelectedWindowSize(size);
                         setIsWindowSizeDropdownOpen(false);
@@ -1030,21 +399,21 @@ export const Preview = memo(({ selectedElement, setSelectedElement }: PreviewPro
                       }}
                     >
                       <div
-                        className={`${size.icon} w-5 h-5 text-[#6B7280] dark:text-gray-400 group-hover:text-[#6D28D9] dark:group-hover:text-[#6D28D9] transition-colors duration-200`}
+                        className={`${size.icon} w-5 h-5 text-[#6B7280] dark:text-gray-400 group-hover:text-accent-500 transition-colors duration-200`}
                       />
                       <div className="flex-grow flex flex-col">
-                        <span className="font-medium group-hover:text-[#6D28D9] dark:group-hover:text-[#6D28D9] transition-colors duration-200">
-                          {size.name}
+                        <span className="font-medium group-hover:text-accent-500 transition-colors duration-200">
+                          {t(size.name)}
                         </span>
-                        <span className="text-xs text-[#6B7280] dark:text-gray-400 group-hover:text-[#6D28D9] dark:group-hover:text-[#6D28D9] transition-colors duration-200">
+                        <span className="text-xs text-[#6B7280] dark:text-gray-400 group-hover:text-accent-500 transition-colors duration-200">
                           {isLandscape && (size.frameType === 'mobile' || size.frameType === 'tablet')
                             ? `${size.height} × ${size.width}`
                             : `${size.width} × ${size.height}`}
-                          {size.hasFrame && showDeviceFrame ? ' (with frame)' : ''}
+                          {size.hasFrame && showDeviceFrame ? ` ${t('(with frame)')}` : ''}
                         </span>
                       </div>
                       {selectedWindowSize.name === size.name && (
-                        <div className="text-[#6D28D9] dark:text-[#6D28D9]">
+                        <div className="text-accent-500">
                           <svg
                             xmlns="http://www.w3.org/2000/svg"
                             width="16"
@@ -1190,7 +559,7 @@ export const Preview = memo(({ selectedElement, setSelectedElement }: PreviewPro
             </>
           ) : (
             <div className="flex w-full h-full justify-center items-center bg-bolt-elements-background-depth-1 text-bolt-elements-textPrimary">
-              No preview available
+              {t('No preview available')}
             </div>
           )}
 
@@ -1209,15 +578,15 @@ export const Preview = memo(({ selectedElement, setSelectedElement }: PreviewPro
                   borderRadius: '4px',
                   fontSize: '12px',
                   pointerEvents: 'none',
-                  opacity: resizingState.current.isResizing ? 1 : 0,
+                  opacity: isResizing ? 1 : 0,
                   transition: 'opacity 0.3s',
                 }}
               >
                 {currentWidth}px
               </div>
 
-              <ResizeHandle side="left" />
-              <ResizeHandle side="right" />
+              <ResizeHandle side="left" startResizing={startResizing} />
+              <ResizeHandle side="right" startResizing={startResizing} />
             </>
           )}
         </div>
@@ -1228,7 +597,7 @@ export const Preview = memo(({ selectedElement, setSelectedElement }: PreviewPro
         onTextChange={(value) => updateInspectorEdit('textContent', value)}
         onUndo={undoInspectorEdit}
         onReset={resetInspectorEdits}
-        canUndo={inspectorUndoStack.length > 0}
+        canUndo={canUndoInspectorEdit}
         onClose={closeInspectorPanel}
       />
     </div>

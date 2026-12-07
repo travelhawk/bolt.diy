@@ -52,6 +52,8 @@ docs/instructions/Roadmap.md
 .cursorrules
 *.md
 !docs/mcp-tool-migration.md
+!PRODUCT-SPEC.md
+!docs/coderaum/*.md
 .qodo
 
 test-results/
@@ -61,3 +63,6 @@ playwright-report
 test-results
 test-results.json
 test-results-summary.txt
+
+# Code-Raum data (SQLite, secret.key)
+/data/

@@ -1,6 +1,7 @@
 import { useStore } from '@nanostores/react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useState } from 'react';
+import { useT } from '~/lib/i18n';
 import { supabaseConnection } from '~/lib/stores/supabase';
 import type { SupabaseAlert } from '~/types/actions';
 import { classNames } from '~/utils/classNames';
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function SupabaseChatAlert({ alert, clearAlert, postMessage }: Props) {
+  const t = useT();
   const { content } = alert;
   const connection = useStore(supabaseConnection);
   const [isExecuting, setIsExecuting] = useState(false);
@@ -21,12 +23,12 @@ export function SupabaseChatAlert({ alert, clearAlert, postMessage }: Props) {
   const isConnected = !!(connection.token && connection.selectedProjectId);
 
   // Set title and description based on connection state
-  const title = isConnected ? 'Supabase Query' : 'Supabase Connection Required';
-  const description = isConnected ? 'Execute database query' : 'Supabase connection required';
+  const title = isConnected ? t('Supabase Query') : t('Supabase Connection Required');
+  const description = isConnected ? t('Execute database query') : t('Supabase connection required');
 
   const message = isConnected
-    ? 'Please review the proposed changes and apply them to your database.'
-    : 'Please connect to Supabase to continue with this operation.';
+    ? t('Please review the proposed changes and apply them to your database.')
+    : t('Please connect to Supabase to continue with this operation.');
 
   const handleConnectClick = () => {
     // Dispatch an event to open the Supabase connection dialog
@@ -115,7 +117,7 @@ export function SupabaseChatAlert({ alert, clearAlert, postMessage }: Props) {
           {!isConnected ? (
             <div className="p-3 rounded-md bg-bolt-elements-background-depth-3">
               <span className="text-sm text-bolt-elements-textPrimary">
-                You must first connect to Supabase and select a project.
+                {t('You must first connect to Supabase and select a project.')}
               </span>
             </div>
           ) : (
@@ -126,7 +128,7 @@ export function SupabaseChatAlert({ alert, clearAlert, postMessage }: Props) {
               >
                 <div className="i-ph:database text-bolt-elements-textPrimary mr-2"></div>
                 <span className="text-sm text-bolt-elements-textPrimary flex-grow">
-                  {description || 'Create table and setup auth'}
+                  {description || t('Create table and setup auth')}
                 </span>
                 <div
                   className={`i-ph:caret-up text-bolt-elements-textPrimary transition-transform ${isCollapsed ? 'rotate-180' : ''}`}
@@ -159,7 +161,7 @@ export function SupabaseChatAlert({ alert, clearAlert, postMessage }: Props) {
                   'flex items-center gap-1.5',
                 )}
               >
-                Connect to Supabase
+                {t('Connect to Supabase')}
               </button>
             ) : (
               <button
@@ -175,7 +177,7 @@ export function SupabaseChatAlert({ alert, clearAlert, postMessage }: Props) {
                   isExecuting ? 'opacity-70 cursor-not-allowed' : '',
                 )}
               >
-                {isExecuting ? 'Applying...' : 'Apply Changes'}
+                {isExecuting ? t('Applying...') : t('Apply Changes')}
               </button>
             )}
             <button
@@ -190,7 +192,7 @@ export function SupabaseChatAlert({ alert, clearAlert, postMessage }: Props) {
                 isExecuting ? 'opacity-70 cursor-not-allowed' : '',
               )}
             >
-              Dismiss
+              {t('Dismiss')}
             </button>
           </div>
         </div>

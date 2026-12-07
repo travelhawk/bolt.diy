@@ -1,3 +1,12 @@
+# cmd.diy production setup: app + Caddy (automatic HTTPS).
+#
+#   cp .env.example .env   # set DOMAIN, ADMIN_PASSWORD, AI_GATEWAY_API_KEY, ...
+#   docker compose up -d
+#
+# Development only (hot reload, plain bolt.diy, no Caddy):
+#   docker compose --profile development up app-dev
+#
+# Guide (German): docs/coderaum/BETRIEB.md
 services:
   app-prod:
     image: bolt-ai:production
@@ -5,35 +14,45 @@ services:
       context: .
       dockerfile: Dockerfile
       target: bolt-ai-production
-    ports:
-      - '5173:5173'
-    env_file: 
-      - '.env'
-      - '.env.local'
+    restart: unless-stopped
+    # tini as PID 1 reaps child processes and forwards SIGTERM to node
+    init: true
+    stop_grace_period: 15s
+    env_file:
+      - path: .env
+        required: false
+      - path: .env.local
+        required: false
     environment:
       - NODE_ENV=production
-      - COMPOSE_PROFILES=production
-      # No strictly needed but serving as hints for Coolify
       - PORT=5173
-      - GROQ_API_KEY=${GROQ_API_KEY}
-      - HuggingFace_API_KEY=${HuggingFace_API_KEY}
-      - OPENAI_API_KEY=${OPENAI_API_KEY}
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
-      - OPEN_ROUTER_API_KEY=${OPEN_ROUTER_API_KEY}
-      - GOOGLE_GENERATIVE_AI_API_KEY=${GOOGLE_GENERATIVE_AI_API_KEY}
-      - OLLAMA_API_BASE_URL=${OLLAMA_API_BASE_URL}
-      - XAI_API_KEY=${XAI_API_KEY}
-      - TOGETHER_API_KEY=${TOGETHER_API_KEY}
-      - TOGETHER_API_BASE_URL=${TOGETHER_API_BASE_URL}
-      - AWS_BEDROCK_CONFIG=${AWS_BEDROCK_CONFIG}
-      - VITE_LOG_LEVEL=${VITE_LOG_LEVEL:-debug}
-      - DEFAULT_NUM_CTX=${DEFAULT_NUM_CTX:-32768}
+      - DATA_DIR=/app/data
+      - PUBLIC_URL=${PUBLIC_URL:-https://${DOMAIN:-localhost}}
       - RUNNING_IN_DOCKER=true
+    volumes:
+      - coderaum-data:/app/data
+    # No published port: only Caddy can reach the app. This matters because the
+    # app trusts X-Forwarded-For from its proxy (TRUST_PROXY=1).
+    expose:
+      - '5173'
     extra_hosts:
       - 'host.docker.internal:host-gateway'
-    command: pnpm run dockerstart
-    profiles:
-      - production
+
+  caddy:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app-prod
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      - DOMAIN=${DOMAIN:-localhost}
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
 
   app-dev:
     image: bolt-ai:development
@@ -41,30 +60,24 @@ services:
       context: .
       dockerfile: Dockerfile
       target: development
-    env_file: 
-      - '.env'
-      - '.env.local'
+    env_file:
+      - path: .env
+        required: false
+      - path: .env.local
+        required: false
     environment:
       - NODE_ENV=development
+      # cmd.diy: dev runs in workerd without node:sqlite -> plain bolt.diy.
+      # Test classroom mode with build:node + start:node (the app-prod service).
+      - CLASSROOM_MODE=off
       - VITE_HMR_PROTOCOL=ws
       - VITE_HMR_HOST=localhost
       - VITE_HMR_PORT=5173
       - CHOKIDAR_USEPOLLING=true
       - WATCHPACK_POLLING=true
       - PORT=5173
-      - GROQ_API_KEY=${GROQ_API_KEY}
-      - HuggingFace_API_KEY=${HuggingFace_API_KEY}
-      - OPENAI_API_KEY=${OPENAI_API_KEY}
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
-      - OPEN_ROUTER_API_KEY=${OPEN_ROUTER_API_KEY}
-      - XAI_API_KEY=${XAI_API_KEY}
-      - GOOGLE_GENERATIVE_AI_API_KEY=${GOOGLE_GENERATIVE_AI_API_KEY}
-      - OLLAMA_API_BASE_URL=${OLLAMA_API_BASE_URL}
-      - TOGETHER_API_KEY=${TOGETHER_API_KEY}
-      - TOGETHER_API_BASE_URL=${TOGETHER_API_BASE_URL}
-      - AWS_BEDROCK_CONFIG=${AWS_BEDROCK_CONFIG}
       - VITE_LOG_LEVEL=${VITE_LOG_LEVEL:-debug}
-      - DEFAULT_NUM_CTX=${DEFAULT_NUM_CTX:-32768}
+      - DEFAULT_NUM_CTX=${DEFAULT_NUM_CTX:-65536}
       - RUNNING_IN_DOCKER=true
     extra_hosts:
       - 'host.docker.internal:host-gateway'
@@ -89,10 +102,17 @@ services:
       # No strictly needed but serving as hints for Coolify
       - PORT=5173
       - OLLAMA_API_BASE_URL=http://127.0.0.1:11434
-      - DEFAULT_NUM_CTX=${DEFAULT_NUM_CTX:-32768}
+      - DEFAULT_NUM_CTX=${DEFAULT_NUM_CTX:-65536}
       - RUNNING_IN_DOCKER=true
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     command: pnpm run dockerstart
     profiles:
       - prebuilt
+
+volumes:
+  # Fixed name, so backup/restore commands in BETRIEB.md work as written
+  coderaum-data:
+    name: coderaum-data
+  caddy-data:
+  caddy-config:

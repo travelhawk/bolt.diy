@@ -1,5 +1,6 @@
 import type { LoaderFunction } from 'react-router';
 
+import { classroomKeyRouteResponse } from '~/lib/.server/classroom/ai';
 import { LLMManager } from '~/lib/modules/llm/manager';
 import { LOCAL_PROVIDERS } from '~/lib/stores/settings';
 
@@ -13,7 +14,14 @@ interface ConfiguredProvider {
  * API endpoint that detects which providers are configured via environment variables
  * This helps auto-enable providers that have been set up by the user
  */
-export const loader: LoaderFunction = async ({ context }) => {
+export const loader: LoaderFunction = async ({ context, request }) => {
+  // Code-Raum: no provider configuration in classroom mode.
+  const classroomResponse = classroomKeyRouteResponse('configured-providers', request, context?.cloudflare?.env);
+
+  if (classroomResponse) {
+    return classroomResponse;
+  }
+
   try {
     const llmManager = LLMManager.getInstance(context?.cloudflare?.env as any);
     const configuredProviders: ConfiguredProvider[] = [];

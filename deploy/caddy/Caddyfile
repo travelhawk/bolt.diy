@@ -1,0 +1,27 @@
+# Code-Raum: Caddy as TLS reverse proxy (used by docker-compose.yaml).
+#
+# - DOMAIN comes from .env (e.g. coderaum.example.org). Caddy gets a Let's
+#   Encrypt certificate automatically. Ports 80 and 443 must be reachable.
+# - Without DOMAIN, Caddy serves "localhost" with its own local CA (testing only:
+#   browsers do not trust it, WebContainer needs a trusted certificate).
+# - Caddy sets X-Forwarded-For/-Proto/-Host itself and replaces any
+#   X-Forwarded-For sent by clients, so the app sees the real client IP
+#   (TRUST_PROXY=1 in the app).
+
+{$DOMAIN:localhost} {
+	# Large enough for shared projects; the app enforces its own limit.
+	request_body {
+		max_size 64MB
+	}
+
+	# Compress pages and assets, but never the streaming API responses.
+	@notApi not path /api/*
+	encode @notApi zstd gzip
+
+	reverse_proxy app-prod:5173 {
+		header_up X-Real-IP {remote_host}
+
+		# Pass LLM streams through immediately (no buffering).
+		flush_interval -1
+	}
+}

@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import React, { useState } from 'react';
 import { FileIcon } from './FileIcon';
 import { Tooltip } from './Tooltip';
+import { useT } from '~/lib/i18n';
 import { classNames } from '~/utils/classNames';
 
 interface CodeBlockProps {
@@ -25,6 +26,7 @@ export function CodeBlock({
   className,
   onCopy,
 }: CodeBlockProps) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
 
   const handleCopy = () => {
@@ -61,7 +63,7 @@ export function CodeBlock({
             </span>
           )}
         </div>
-        <Tooltip content={copied ? 'Copied!' : 'Copy code'}>
+        <Tooltip content={copied ? t('Copied!') : t('Copy code')}>
           <motion.button
             onClick={handleCopy}
             className="p-1.5 rounded-md text-bolt-elements-textTertiary hover:text-bolt-elements-textSecondary dark:text-bolt-elements-textTertiary-dark dark:hover:text-bolt-elements-textSecondary-dark hover:bg-bolt-elements-background-depth-2 dark:hover:bg-bolt-elements-background-depth-3 transition-colors"

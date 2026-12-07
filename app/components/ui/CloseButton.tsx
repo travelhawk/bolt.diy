@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import React from 'react';
+import { useT } from '~/lib/i18n';
 import { classNames } from '~/utils/classNames';
 
 interface CloseButtonProps {
@@ -15,6 +16,8 @@ interface CloseButtonProps {
  * The button has a transparent background and only shows a background on hover.
  */
 export function CloseButton({ onClick, className, size = 'md' }: CloseButtonProps) {
+  const t = useT();
+
   const sizeClasses = {
     sm: 'p-1',
     md: 'p-2',
@@ -41,7 +44,7 @@ export function CloseButton({ onClick, className, size = 'md' }: CloseButtonProp
       )}
       whileHover={{ scale: 1.05 }}
       whileTap={{ scale: 0.95 }}
-      aria-label="Close"
+      aria-label={t('Close')}
     >
       <div className={classNames('i-ph:x', iconSizeClasses[size])} />
     </motion.button>

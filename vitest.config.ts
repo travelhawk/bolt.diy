@@ -16,7 +16,7 @@
  * - **dom** — anything rendering React or touching `localStorage`,
  *   `window.history`, `indexedDB` or the Worker API.
  *
- * Assignment is by explicit glob, not by sniffing imports, so adding a test
+ * Assignment is explicit, so adding a test
  * never silently changes its environment. `DOM_TESTS` below is the complete
  * list of files that genuinely need a DOM; everything else runs in node. If a
  * node test starts failing on a missing global, that is the signal to move it
@@ -36,17 +36,51 @@ import { fileURLToPath } from 'node:url';
 const DOM_TESTS = [
   // React rendering
   'app/routes.spec.tsx',
+  'app/components/@settings/tabs/profile/ProfileTab.spec.tsx',
   'app/components/chat/Artifact.spec.tsx',
+  'app/components/chat/ChatBox.spec.tsx',
+  'app/components/chat/ImportFolderButton.spec.tsx',
   'app/components/chat/ImportZipButton.spec.tsx',
+  'app/components/chat/message-attachments.spec.ts',
+  'app/components/chat/ModelSelector.classroom.spec.tsx',
+  'app/components/classroom/participant/BudgetBar.spec.tsx',
+  'app/components/classroom/participant/classroom-chat.spec.tsx',
+  'app/components/classroom/participant/JoinForm.spec.tsx',
+  'app/components/chat/UserMessage.spec.tsx',
+  'app/components/chat/useSelectorMenu.spec.tsx',
+  'app/components/classroom/share/ShareDialog.spec.tsx',
+  'app/components/classroom/share/SharedProjectView.spec.tsx',
+  'app/components/classroom/BrandLogo.spec.tsx',
+  'app/components/classroom/admin/Gallery.spec.tsx',
+  'app/components/classroom/admin/RoomForm.spec.tsx',
+  'app/components/classroom/admin/RoomBeamer.spec.tsx',
+  'app/components/classroom/admin/TaskForm.spec.tsx',
+  'app/components/classroom/admin/TaskManager.spec.tsx',
+  'app/components/classroom/participant/TasksPanel.spec.tsx',
+  'app/components/classroom/participant/task-takeover.spec.tsx',
+  'app/components/deploy/shared/useDeployment.spec.ts',
+  'app/components/workbench/FileTree.spec.tsx',
+  'app/components/workbench/preview-resize.spec.tsx',
+  'app/components/workbench/Search.spec.tsx',
+  'app/components/workbench/usePreviewInspector.spec.ts',
   'app/components/workbench/WorkbenchReopenButton.spec.tsx',
+  'app/lib/hooks/useConnectionTest.spec.ts',
   'app/lib/hooks/useMessageParser.spec.ts',
+  'app/lib/hooks/usePromptEnhancer.spec.ts',
+  'app/lib/hooks/useSettings.spec.ts',
+  'app/lib/hooks/useShortcuts.spec.ts',
+  'app/lib/hooks/useStickToBottom.spec.tsx',
+  'app/lib/hooks/useGit.spec.ts',
   'app/lib/persistence/useChatHistory.spec.tsx',
+  'app/utils/folderImport.spec.ts',
+  'app/utils/debug-environment.spec.ts',
+  'app/utils/debugLogger.spec.ts',
 
   // Browser storage / globals
   'app/lib/api/cookies.spec.ts',
   'app/lib/persistence/chatCache.spec.ts',
   'app/lib/services/importExportService.spec.ts',
-  'app/lib/stores/workbench.spec.ts',
+  'app/lib/security/sanitize.spec.ts',
 
   /*
    * tests/ — every suite here is UI-facing.
@@ -55,8 +89,8 @@ const DOM_TESTS = [
    * used directory globs, and they were silently dropped: the `dom` project's
    * `include` needs concrete paths, and a `**` pattern that matches nothing
    * fails open. That quietly cut 11 files and 116 tests from the run while the
-   * suite still reported green — the exact failure mode this config is meant to
-   * prevent. `tests/setup-dom.spec.ts` below asserts the count instead.
+   * suite still reported green. `tests/setup-dom.spec.ts` checks the discovered
+   * files against the source inventory.
    */
   'tests/integration/layout-stability.test.tsx',
   'tests/integration/performance-monitoring.test.ts',
@@ -69,16 +103,11 @@ const DOM_TESTS = [
   'tests/unit/starter-template-import.test.tsx',
   'tests/unit/StaticComposer.test.tsx',
   'tests/unit/syntax-highlighter-client.test.ts',
+  'app/lib/stores/mcp.spec.ts',
+  'app/components/chat/mcp-classroom.spec.tsx',
 ];
 
-/**
- * Shared excludes.
- *
- * `Markdown.spec.ts` and `workbench.spec.ts` pull in `import.meta.hot`, which
- * only the app config defines (`import.meta.hot: 'undefined'`). They are listed
- * in DOM_TESTS-adjacent positions but excluded here for both projects, matching
- * the previous behaviour exactly.
- */
+/** Shared excludes for build output and suites owned by other runners. */
 const EXCLUDE = [
   '**/node_modules/**',
   '**/dist/**',
@@ -87,8 +116,6 @@ const EXCLUDE = [
   '**/{karma,rollup,webpack,vite,vitest,jest,ava,babel,nyc,cypress,tsup,build}.config.*',
   '**/tests/preview/**', // Exclude preview tests that require Playwright
   '**/tests/e2e/**', // Exclude e2e tests that require Playwright
-  'app/components/chat/Markdown.spec.ts', // Exclude - imports cause issues with import.meta.hot
-  'app/lib/stores/workbench.spec.ts', // Exclude - imports cause issues with import.meta.hot
 ];
 
 const SHARED = {
@@ -98,6 +125,13 @@ const SHARED = {
   define: {
     'import.meta.hot': 'undefined',
   },
+
+  /*
+   * Code-Raum: tests run with CLASSROOM_MODE=off (setup-base.ts), which now
+   * defaults to English. Keep the German test baseline; specs that need
+   * English set the locale themselves.
+   */
+  env: { DEFAULT_LOCALE: 'de' },
 };
 
 const ALIAS = { '~': fileURLToPath(new URL('./app', import.meta.url)) };
@@ -136,9 +170,6 @@ export const DOM_PROJECT = {
   exclude: EXCLUDE,
 };
 
-/** Excluded by both projects, matching the previous behaviour exactly. */
-export const SHARED_EXCLUDE = EXCLUDE;
-
 export default defineConfig({
   test: {
     projects: [
@@ -148,14 +179,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
-      exclude: [
-        'node_modules/',
-        'tests/',
-        '**/*.test.{ts,tsx}',
-        '**/*.spec.{ts,tsx}',
-        '**/types.ts',
-        '**/*.d.ts',
-      ],
+      exclude: ['node_modules/', 'tests/', '**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}', '**/types.ts', '**/*.d.ts'],
     },
   },
 });

@@ -1,10 +1,11 @@
 import React from 'react';
+import { t } from '~/lib/i18n';
 
 const EXAMPLE_PROMPTS = [
   { text: 'Build a personal portfolio' },
   { text: 'Make a recipe finder' },
-  { text: 'Build a markdown blog' },
-  { text: 'Create a Kanban board in react' },
+  { text: 'Build a Markdown blog' },
+  { text: 'Build a Kanban board with React' },
   { text: 'Make a Pomodoro timer' },
   { text: 'Make a simple landing page' },
   { text: 'Make a slide deck about dogs' },
@@ -29,12 +30,13 @@ export function ExamplePrompts(sendMessage?: { (event: React.UIEvent, messageInp
           return (
             <button
               key={index}
+              disabled={!sendMessage}
               onClick={(event) => {
-                sendMessage?.(event, examplePrompt.text);
+                sendMessage?.(event, t(examplePrompt.text));
               }}
               className="border border-bolt-elements-borderColor rounded-full bg-gray-50 hover:bg-gray-100 dark:border-white/10 dark:bg-white/[0.06] dark:hover:bg-purple-500/15 text-bolt-elements-textSecondary hover:text-bolt-elements-textPrimary px-3 py-1 text-xs transition-theme"
             >
-              {examplePrompt.text}
+              {t(examplePrompt.text)}
             </button>
           );
         })}

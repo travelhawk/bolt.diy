@@ -1,4 +1,5 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { useT } from '~/lib/i18n';
 import { useToolAccessStore, type ToolAccessMode } from '~/lib/stores/toolAccess';
 import { classNames } from '~/utils/classNames';
 
@@ -8,6 +9,7 @@ const MODES: Array<{ id: ToolAccessMode; label: string; description: string }> =
 ];
 
 export function ToolAccessMenu() {
+  const t = useT();
   const mode = useToolAccessStore((state) => state.mode);
   const setMode = useToolAccessStore((state) => state.setMode);
   const selectedMode = MODES.find((item) => item.id === mode) ?? MODES[0];
@@ -17,8 +19,8 @@ export function ToolAccessMenu() {
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
-          title="Choose tool access mode"
-          aria-label={`Tool access: ${selectedMode.label}`}
+          title={t('Choose tool access mode')}
+          aria-label={t('Tool access: {mode}', { mode: t(selectedMode.label) })}
           className={classNames(
             'inline-flex items-center gap-1 rounded-md border border-bolt-elements-borderColor bg-bolt-elements-background-depth-3 px-2 py-1 text-xs transition-colors',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bolt-elements-focus',
@@ -28,7 +30,7 @@ export function ToolAccessMenu() {
           )}
         >
           <div className={mode === 'full-access' ? 'i-ph:shield-warning' : 'i-ph:hand'} />
-          <span>{selectedMode.label}</span>
+          <span>{t(selectedMode.label)}</span>
           <div className="i-ph:caret-down" />
         </button>
       </DropdownMenu.Trigger>
@@ -60,8 +62,8 @@ export function ToolAccessMenu() {
                   )}
                 />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-sm font-medium">{item.label}</span>
-                  <span className="text-xs text-bolt-elements-textSecondary">{item.description}</span>
+                  <span className="text-sm font-medium">{t(item.label)}</span>
+                  <span className="text-xs text-bolt-elements-textSecondary">{t(item.description)}</span>
                 </span>
                 {selected && <div className="i-ph:check mt-1 text-sm" />}
               </DropdownMenu.Item>

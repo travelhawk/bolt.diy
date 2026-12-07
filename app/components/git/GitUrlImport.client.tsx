@@ -8,6 +8,7 @@ import { BaseChat } from '~/components/chat/BaseChat';
 import { Chat } from '~/components/chat/Chat.client';
 import { LoadingOverlay } from '~/components/ui/LoadingOverlay';
 import { useGit } from '~/lib/hooks/useGit';
+import { t, useT } from '~/lib/i18n';
 import { useChatHistory } from '~/lib/persistence';
 import { createMessage } from '~/lib/persistence/messageMigration';
 import { createCommandsMessage, detectProjectCommands, escapeBoltTags } from '~/utils/projectCommands';
@@ -38,6 +39,7 @@ const IGNORE_PATTERNS = [
 ];
 
 export function GitUrlImport() {
+  const tr = useT();
   const [searchParams] = useSearchParams();
   const { ready: historyReady, importChat } = useChatHistory();
   const { ready: gitReady, gitClone } = useGit();
@@ -106,7 +108,7 @@ ${escapeBoltTags(file.content)}
         }
       } catch (error) {
         console.error('Error during import:', error);
-        toast.error('Failed to import repository');
+        toast.error(t('Failed to import repository'));
         setLoading(false);
         window.location.href = '/';
 
@@ -129,7 +131,7 @@ ${escapeBoltTags(file.content)}
 
     importRepo(url).catch((error) => {
       console.error('Error importing repo:', error);
-      toast.error('Failed to import repository');
+      toast.error(t('Failed to import repository'));
       setLoading(false);
       window.location.href = '/';
     });
@@ -141,7 +143,7 @@ ${escapeBoltTags(file.content)}
       {() => (
         <>
           <Chat />
-          {loading && <LoadingOverlay message="Please wait while we clone the repository..." />}
+          {loading && <LoadingOverlay message={tr('Please wait while we clone the repository...')} />}
         </>
       )}
     </ClientOnly>

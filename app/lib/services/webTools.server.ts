@@ -5,7 +5,10 @@
  * rechecks each redirect. It cannot inspect DNS answers or pin a resolved address with
  * the standard fetch API, so deployments that resolve caller-controlled hostnames into
  * private networks must also enforce public-only egress at the runtime/network boundary.
+ * Code-Raum: on a classroom server, egressFetch checks the resolved address of each hop.
  */
+
+import { egressFetch } from '~/lib/.server/classroom/egress';
 
 const MAX_FETCH_BYTES = 1_000_000;
 const MAX_FETCH_CHARS = 8_000;
@@ -202,7 +205,7 @@ export async function webFetch(input: string): Promise<WebFetchResult> {
     let response: Response | undefined;
 
     for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
-      response = await fetch(current, {
+      response = await egressFetch(current, {
         headers: FETCH_HEADERS,
         signal: controller.signal,
         redirect: 'manual',

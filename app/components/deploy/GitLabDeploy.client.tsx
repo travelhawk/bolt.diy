@@ -2,6 +2,7 @@ import { useStore } from '@nanostores/react';
 import { useState } from 'react';
 import { toast } from 'react-toastify';
 import { formatBuildFailureOutput } from './deployUtils';
+import { t } from '~/lib/i18n';
 import { getLocalStorage } from '~/lib/persistence/localStorage';
 import { chatId } from '~/lib/persistence/useChatHistory';
 import type { ActionCallbackData } from '~/lib/runtime/message-parser';
@@ -17,12 +18,12 @@ export function useGitLabDeploy() {
     const connection = getLocalStorage('gitlab_connection');
 
     if (!connection?.token || !connection?.user) {
-      toast.error('Please connect your GitLab account in Settings > Connections first');
+      toast.error(t('Please connect your {service} account in Settings > Connections first', { service: 'GitLab' }));
       return false;
     }
 
     if (!currentChatId) {
-      toast.error('No active chat found');
+      toast.error(t('No active chat found'));
       return false;
     }
 
@@ -32,7 +33,7 @@ export function useGitLabDeploy() {
       const artifact = workbenchStore.firstArtifact;
 
       if (!artifact) {
-        throw new Error('No active project found');
+        throw new Error(t('No active project found'));
       }
 
       // Create a deployment artifact for visual feedback
@@ -40,7 +41,7 @@ export function useGitLabDeploy() {
       workbenchStore.addArtifact({
         id: deploymentId,
         messageId: deploymentId,
-        title: 'GitLab Deployment',
+        title: t('GitLab Deployment'),
         type: 'standalone',
       });
 
@@ -75,7 +76,7 @@ export function useGitLabDeploy() {
           error: formatBuildFailureOutput(buildOutput?.output),
           source: 'gitlab',
         });
-        throw new Error('Build failed');
+        throw new Error(t('Build failed'));
       }
 
       // Notify that build succeeded and deployment preparation is starting
@@ -150,7 +151,7 @@ export function useGitLabDeploy() {
       });
 
       // Show success toast notification
-      toast.success(`🚀 GitLab deployment preparation completed successfully!`);
+      toast.success(t('🚀 GitLab deployment preparation completed successfully!'));
 
       return {
         success: true,
@@ -159,7 +160,7 @@ export function useGitLabDeploy() {
       };
     } catch (err) {
       console.error('GitLab deploy error:', err);
-      toast.error(err instanceof Error ? err.message : 'GitLab deployment preparation failed');
+      toast.error(err instanceof Error ? err.message : t('GitLab deployment preparation failed'));
 
       return false;
     } finally {

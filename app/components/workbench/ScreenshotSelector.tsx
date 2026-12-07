@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
+import { t } from '~/lib/i18n';
 
 interface ScreenshotSelectorProps {
   isSelectionMode: boolean;
@@ -84,7 +85,7 @@ export const ScreenshotSelector = memo(
         } catch (error) {
           console.error('Failed to initialize stream:', error);
           setIsSelectionMode(false);
-          toast.error('Failed to initialize screen capture');
+          toast.error(t('Failed to initialize screen capture'));
         }
       }
 
@@ -194,16 +195,16 @@ export const ScreenshotSelector = memo(
               const file = new File([blob], 'screenshot.png', { type: 'image/png' });
               setUploadedFiles([...uploadedFiles, file]);
               setImageDataList([...imageDataList, base64Image]);
-              toast.success('Screenshot captured and added to chat');
+              toast.success(t('Screenshot captured and added to chat'));
             } else {
-              toast.error('Could not add screenshot to chat');
+              toast.error(t('Could not add screenshot to chat'));
             }
           }
         };
         reader.readAsDataURL(blob);
       } catch (error) {
         console.error('Failed to capture screenshot:', error);
-        toast.error('Failed to capture screenshot');
+        toast.error(t('Failed to capture screenshot'));
 
         if (mediaStreamRef.current) {
           mediaStreamRef.current.getTracks().forEach((track) => track.stop());

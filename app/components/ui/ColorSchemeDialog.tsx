@@ -1,16 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from './Button';
 import { Dialog, DialogTitle, DialogDescription, DialogRoot } from './Dialog';
-import { IconButton } from './IconButton';
+import { useT } from '~/lib/i18n';
 import type { DesignScheme } from '~/types/design-scheme';
 import { defaultDesignScheme, designFeatures, designFonts, paletteRoles } from '~/types/design-scheme';
 
 export interface ColorSchemeDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   designScheme?: DesignScheme;
   setDesignScheme?: (scheme: DesignScheme) => void;
 }
 
-export const ColorSchemeDialog: React.FC<ColorSchemeDialogProps> = ({ setDesignScheme, designScheme }) => {
+export const ColorSchemeDialog: React.FC<ColorSchemeDialogProps> = ({
+  open,
+  onOpenChange,
+  setDesignScheme,
+  designScheme,
+}) => {
+  const t = useT();
+
   const [palette, setPalette] = useState<{ [key: string]: string }>(() => {
     if (designScheme?.palette) {
       return { ...defaultDesignScheme.palette, ...designScheme.palette };
@@ -21,7 +30,6 @@ export const ColorSchemeDialog: React.FC<ColorSchemeDialogProps> = ({ setDesignS
 
   const [features, setFeatures] = useState<string[]>(designScheme?.features || defaultDesignScheme.features);
   const [font, setFont] = useState<string[]>(designScheme?.font || defaultDesignScheme.font);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<'colors' | 'typography' | 'features'>('colors');
 
   useEffect(() => {
@@ -50,7 +58,7 @@ export const ColorSchemeDialog: React.FC<ColorSchemeDialogProps> = ({ setDesignS
 
   const handleSave = () => {
     setDesignScheme?.({ palette, features, font });
-    setIsDialogOpen(false);
+    onOpenChange(false);
   };
 
   const handleReset = () => {
@@ -64,14 +72,14 @@ export const ColorSchemeDialog: React.FC<ColorSchemeDialogProps> = ({ setDesignS
       <div className="flex justify-between items-center">
         <h3 className="text-lg font-semibold text-bolt-elements-textPrimary flex items-center gap-2">
           <div className="w-2 h-2 rounded-full bg-bolt-elements-item-contentAccent"></div>
-          Color Palette
+          {t('Color Palette')}
         </h3>
         <button
           onClick={handleReset}
           className="text-sm bg-transparent hover:bg-bolt-elements-bg-depth-2 text-bolt-elements-textSecondary hover:text-bolt-elements-textPrimary rounded-lg flex items-center gap-2 transition-all duration-200"
         >
           <span className="i-ph:arrow-clockwise text-sm" />
-          Reset
+          {t('Reset')}
         </button>
       </div>
 
@@ -88,7 +96,7 @@ export const ColorSchemeDialog: React.FC<ColorSchemeDialogProps> = ({ setDesignS
                 onClick={() => document.getElementById(`color-input-${role.key}`)?.click()}
                 role="button"
                 tabIndex={0}
-                aria-label={`Change ${role.label} color`}
+                aria-label={t('Change {color} color', { color: t(role.label) })}
               />
               <input
                 id={`color-input-${role.key}`}
@@ -103,9 +111,9 @@ export const ColorSchemeDialog: React.FC<ColorSchemeDialogProps> = ({ setDesignS
               </div>
             </div>
             <div className="flex-1 min-w-0">
-              <div className="font-semibold text-bolt-elements-textPrimary transition-colors">{role.label}</div>
+              <div className="font-semibold text-bolt-elements-textPrimary transition-colors">{t(role.label)}</div>
               <div className="text-sm text-bolt-elements-textSecondary line-clamp-2 leading-relaxed">
-                {role.description}
+                {t(role.description)}
               </div>
               <div className="text-xs text-bolt-elements-textTertiary font-mono mt-1 px-2 py-1 bg-bolt-elements-bg-depth-1 rounded-md inline-block">
                 {palette[role.key]}
@@ -121,7 +129,7 @@ export const ColorSchemeDialog: React.FC<ColorSchemeDialogProps> = ({ setDesignS
     <div className="space-y-4">
       <h3 className="text-lg font-semibold text-bolt-elements-textPrimary flex items-center gap-2">
         <div className="w-2 h-2 rounded-full bg-bolt-elements-item-contentAccent"></div>
-        Typography
+        {t('Typography')}
       </h3>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-80 overflow-y-auto pr-2 custom-scrollbar">
@@ -150,11 +158,11 @@ export const ColorSchemeDialog: React.FC<ColorSchemeDialogProps> = ({ setDesignS
                   font.includes(f.key) ? 'text-bolt-elements-item-contentAccent' : 'text-bolt-elements-textSecondary'
                 }`}
               >
-                {f.label}
+                {t(f.label)}
               </div>
               {font.includes(f.key) && (
                 <div className="w-6 h-6 mx-auto bg-bolt-elements-item-contentAccent rounded-full flex items-center justify-center">
-                  <span className="i-ph:check text-white text-sm" />
+                  <span className="i-ph:check text-accent-on text-sm" />
                 </div>
               )}
             </div>
@@ -168,7 +176,7 @@ export const ColorSchemeDialog: React.FC<ColorSchemeDialogProps> = ({ setDesignS
     <div className="space-y-4">
       <h3 className="text-lg font-semibold text-bolt-elements-textPrimary flex items-center gap-2">
         <div className="w-2 h-2 rounded-full bg-bolt-elements-item-contentAccent"></div>
-        Design Features
+        {t('Design Features')}
       </h3>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-h-80 overflow-y-auto pr-2 custom-scrollbar">
@@ -258,7 +266,7 @@ export const ColorSchemeDialog: React.FC<ColorSchemeDialogProps> = ({ setDesignS
                   </div>
 
                   <div className="text-center">
-                    <div className="font-semibold">{f.label}</div>
+                    <div className="font-semibold">{t(f.label)}</div>
                     {isSelected && <div className="mt-2 w-8 h-1 bg-current rounded-full mx-auto opacity-60" />}
                   </div>
                 </div>
@@ -272,20 +280,17 @@ export const ColorSchemeDialog: React.FC<ColorSchemeDialogProps> = ({ setDesignS
 
   return (
     <div>
-      <IconButton title="Design Palette" className="transition-all" onClick={() => setIsDialogOpen(!isDialogOpen)}>
-        <div className="i-ph:palette text-xl"></div>
-      </IconButton>
-
-      <DialogRoot open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+      <DialogRoot open={open} onOpenChange={onOpenChange}>
         <Dialog>
           <div className="py-4 px-4 min-w-[480px] max-w-[90vw] max-h-[85vh] flex flex-col gap-6 overflow-hidden">
             <div className="">
               <DialogTitle className="text-2xl font-bold text-bolt-elements-textPrimary">
-                Design Palette & Features
+                {t('Design Palette & Features')}
               </DialogTitle>
               <DialogDescription className="text-bolt-elements-textSecondary leading-relaxed">
-                Customize your color palette, typography, and design features. These preferences will guide the AI in
-                creating designs that match your style.
+                {t(
+                  'Customize your color palette, typography, and design features. These preferences will guide the AI in creating designs that match your style.',
+                )}
               </DialogDescription>
             </div>
 
@@ -306,7 +311,7 @@ export const ColorSchemeDialog: React.FC<ColorSchemeDialogProps> = ({ setDesignS
                   }`}
                 >
                   <span className={`${tab.icon} text-lg`} />
-                  <span>{tab.label}</span>
+                  <span>{t(tab.label)}</span>
                 </button>
               ))}
             </div>
@@ -321,18 +326,22 @@ export const ColorSchemeDialog: React.FC<ColorSchemeDialogProps> = ({ setDesignS
             {/* Action Buttons */}
             <div className="flex justify-between items-center">
               <div className="text-sm text-bolt-elements-textSecondary">
-                {Object.keys(palette).length} colors • {font.length} fonts • {features.length} features
+                {t('{colors} colors • {fonts} fonts • {features} features', {
+                  colors: Object.keys(palette).length,
+                  fonts: font.length,
+                  features: features.length,
+                })}
               </div>
               <div className="flex gap-3">
-                <Button variant="secondary" onClick={() => setIsDialogOpen(false)}>
-                  Cancel
+                <Button variant="secondary" onClick={() => onOpenChange(false)}>
+                  {t('Cancel')}
                 </Button>
                 <Button
                   variant="ghost"
                   onClick={handleSave}
                   className="bg-bolt-elements-button-primary-background hover:bg-bolt-elements-button-primary-backgroundHover text-bolt-elements-button-primary-text"
                 >
-                  Save Changes
+                  {t('Save Changes')}
                 </Button>
               </div>
             </div>
@@ -341,23 +350,6 @@ export const ColorSchemeDialog: React.FC<ColorSchemeDialogProps> = ({ setDesignS
       </DialogRoot>
 
       <style>{`
-        .custom-scrollbar {
-          scrollbar-width: thin;
-          scrollbar-color: var(--bolt-elements-textTertiary) transparent;
-        }
-        .custom-scrollbar::-webkit-scrollbar {
-          width: 6px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-track {
-          background: transparent;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-          background-color: var(--bolt-elements-textTertiary);
-          border-radius: 3px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-          background-color: var(--bolt-elements-textSecondary);
-        }
         .line-clamp-2 {
           display: -webkit-box;
           -webkit-line-clamp: 2;

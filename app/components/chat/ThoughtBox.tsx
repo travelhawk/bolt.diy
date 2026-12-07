@@ -1,6 +1,8 @@
 import { useState, type PropsWithChildren } from 'react';
+import { useT } from '~/lib/i18n';
 
 const ThoughtBox = ({ title, children }: PropsWithChildren<{ title: string }>) => {
+  const t = useT();
   const [isExpanded, setIsExpanded] = useState(false);
 
   return (
@@ -21,8 +23,8 @@ const ThoughtBox = ({ title, children }: PropsWithChildren<{ title: string }>) =
       <div className="p-4 flex items-center gap-4 rounded-lg  text-bolt-elements-textSecondary font-medium leading-5 text-sm  border border-bolt-elements-borderColor">
         <div className="i-ph:brain-thin text-2xl" />
         <div className="div">
-          <span> {title}</span>{' '}
-          {!isExpanded && <span className="text-bolt-elements-textTertiary"> - Click to expand</span>}
+          <span> {t(title)}</span>{' '}
+          {!isExpanded && <span className="text-bolt-elements-textTertiary"> - {t('Click to expand')}</span>}
         </div>
       </div>
       <div

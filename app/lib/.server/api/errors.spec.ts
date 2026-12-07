@@ -1,5 +1,6 @@
-import { InvalidToolInputError, NoSuchToolError } from 'ai';
-import { describe, expect, it } from 'vitest';
+import { APICallError, InvalidToolInputError, NoSuchToolError, ToolChoiceViolationError } from 'ai';
+import fc from 'fast-check';
+import { describe, expect, it, vi } from 'vitest';
 import {
   toApiErrorResponse,
   ApiError,
@@ -29,6 +30,82 @@ describe('toMissingCredentialError', () => {
 });
 
 describe('toSafeStreamErrorMessage', () => {
+  it('classifies wrapped errors without logging their messages, names or payloads', () => {
+    using log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+
+    const cause = new APICallError({
+      message: 'TLS certificate rejected: private-details',
+      url: 'https://provider.example/',
+      requestBodyValues: { prompt: 'private-prompt' },
+      statusCode: 502,
+    });
+
+    const error = new Error('Wrapped provider failure: private-value', { cause });
+    error.name = 'PrivateErrorName';
+
+    toSafeStreamErrorMessage(error);
+
+    const logs = log.mock.calls.flat().join(' ');
+    expect(logs).toContain('type=Error');
+    expect(logs).toContain('reason=tls, causeType=APICallError, causeStatus=502');
+    expect(logs).not.toMatch(/private-|PrivateErrorName/);
+  });
+
+  it('explains when the output limit cuts off a required call before completion', () => {
+    const error = new ToolChoiceViolationError({
+      toolChoice: { type: 'required' },
+      finishReason: 'length',
+      provider: 'ollama.responses',
+      modelId: 'example',
+      content: [{ type: 'reasoning', text: 'private-reasoning' }],
+    });
+
+    const message = toSafeStreamErrorMessage(error);
+    expect(message).toContain('reached its output limit before completing a required tool call');
+    expect(message).not.toContain('private-reasoning');
+  });
+
+  it.each([
+    ['{"newText":"private-source', 'For a full-file replacement, use project_write_file'],
+    [
+      JSON.stringify({
+        path: 'src/App.tsx',
+        startLine: 1,
+        endLine: 2,
+        expectedRevision: 'private-source',
+        newText: '',
+      }),
+      'Copy the entire revision from the latest numbered read',
+    ],
+  ])('gives safe recovery advice for invalid numbered edits', (toolInput, hint) => {
+    const error = new InvalidToolInputError({
+      toolName: 'project_replace_lines',
+      toolInput,
+      cause: new Error('invalid'),
+    });
+
+    const message = toSafeStreamErrorMessage(error);
+    expect(message).toContain(hint);
+    expect(message).not.toContain('private-source');
+  });
+
+  it.each(['{}', '{"content":"unfinished-private-content'])(
+    'gives recovery advice for missing or incomplete file write arguments',
+    (toolInput) => {
+      const error = new InvalidToolInputError({
+        toolName: 'project_write_file',
+        toolInput,
+        cause: new Error('invalid'),
+      });
+
+      const hint = toSafeStreamErrorMessage(error);
+
+      expect(hint).toContain('complete JSON object with path and content');
+      expect(hint).toContain('smaller complete files');
+      expect(hint).not.toContain('unfinished-private-content');
+    },
+  );
+
   it('explains tool validation failures without exposing raw arguments or provider details', () => {
     const invalid = new InvalidToolInputError({
       toolName: 'project_list_paths',
@@ -58,6 +135,32 @@ describe('toSafeStreamErrorMessage', () => {
     expect(toSafeStreamErrorMessage(new Error('Rate limit exceeded: free-models-per-day'))).toContain(
       'API rate limit exceeded',
     );
+  });
+
+  it('explains an upstream shared-pool 429 without echoing the provider payload', () => {
+    const error = Object.assign(new Error('[Google AI Studio] model is temporarily rate-limited upstream'), {
+      statusCode: 429,
+      responseBody: JSON.stringify({
+        error: {
+          message: 'Provider returned error',
+          code: 429,
+          metadata: { limit_source: 'upstream_provider_shared_pool', user_id: 'secret-user' },
+        },
+      }),
+    });
+
+    const hint = toSafeStreamErrorMessage(error);
+
+    expect(hint).toContain('upstream provider pool');
+    expect(hint).toContain('provider key');
+    expect(hint).not.toContain('secret-user');
+    expect(hint).not.toContain('Provider returned error');
+  });
+
+  it('keeps the generic rate-limit hint for ordinary 429s', () => {
+    const error = Object.assign(new Error('Too many requests'), { statusCode: 429 });
+
+    expect(toSafeStreamErrorMessage(error)).toContain('API rate limit exceeded');
   });
 
   it('returns a generic message instead of an unknown provider diagnostic', () => {
@@ -90,6 +193,36 @@ describe('toSafeStreamErrorMessage', () => {
 });
 
 describe('toSafeTextStream', () => {
+  it('preserves all emitted chunks and substitutes a safe terminal message for provider failures (173c4e5)', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(fc.string(), { maxLength: 12 }), fc.uuid(), async (chunks, diagnosticId) => {
+        using log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+
+        const diagnostic = `provider diagnostic ${diagnosticId}`;
+
+        let index = 0;
+
+        const upstream = new ReadableStream<string>({
+          pull(controller) {
+            if (index < chunks.length) {
+              controller.enqueue(chunks[index++]);
+            } else {
+              controller.error(new Error(diagnostic));
+            }
+          },
+        });
+
+        const body = await new Response(toSafeTextStream(upstream)).text();
+        const prefix = chunks.join('');
+
+        expect(body.slice(0, prefix.length)).toBe(prefix);
+        expect(body.slice(prefix.length)).toContain('The AI provider request failed');
+        expect(body).not.toContain(diagnosticId);
+        expect(log.mock.calls.flat().join(' ')).not.toContain(diagnosticId);
+      }),
+    );
+  });
+
   it('replaces a post-response provider stream error with generic text', async () => {
     const diagnostic = 'https://provider.example/?api_key=secret-value';
 
@@ -120,6 +253,18 @@ describe('toSafeTextStream', () => {
 });
 
 describe('toTokenLimitError', () => {
+  it('distinguishes token budgets from credential failures across message variants (5f95ba6)', () => {
+    const budget = fc.constantFrom('max_tokens', 'Max context length', 'too many tokens', 'TOKEN LIMIT EXCEEDED');
+    const credential = fc.constantFrom('Access token expired', 'Invalid API token', 'Missing access token');
+
+    fc.assert(
+      fc.property(budget, credential, fc.nat(1_000_000), (limit, auth, count) => {
+        expect(isTokenLimitFailure(new Error(`${limit}: ${count}`))).toBe(true);
+        expect(isTokenLimitFailure(new Error(`${auth}: ${count}`))).toBe(false);
+      }),
+    );
+  });
+
   it('returns a fixed client message without provider diagnostics', async () => {
     const response = toApiErrorResponse(toTokenLimitError('Example'));
     const body = await response.json();

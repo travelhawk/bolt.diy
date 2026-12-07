@@ -1,6 +1,8 @@
 import type { WebContainer } from '@webcontainer/api';
 import { atom, map, type MapStore } from 'nanostores';
 import type { ActionCallbackData } from './message-parser';
+import { t } from '~/lib/i18n/t';
+import { markWorkspaceUsed } from '~/lib/webcontainer/workspace-usage';
 import type { ActionAlert, BoltAction, DeployAlert, FileHistory, SupabaseAction, SupabaseAlert } from '~/types/actions';
 import { createScopedLogger } from '~/utils/logger';
 import { path as nodePath } from '~/utils/path';
@@ -224,7 +226,7 @@ export class ActionRunner {
 
               this.onAlert?.({
                 type: 'error',
-                title: 'Dev Server Failed',
+                title: t('Dev Server Failed'),
                 description: err.header,
                 content: err.output,
               });
@@ -257,7 +259,7 @@ export class ActionRunner {
 
       this.onAlert?.({
         type: 'error',
-        title: 'Dev Server Failed',
+        title: t('Dev Server Failed'),
         description: error.header,
         content: error.output,
       });
@@ -340,7 +342,7 @@ export class ActionRunner {
     logger.debug(`${action.type} Shell Response: [exit code:${resp?.exitCode}]`);
 
     if (resp?.exitCode != 0) {
-      throw new ActionCommandError('Failed To Start Application', resp?.output || 'No Output Available');
+      throw new ActionCommandError(t('Failed To Start Application'), resp?.output || 'No Output Available');
     }
 
     return resp;
@@ -380,6 +382,8 @@ export class ActionRunner {
 
     // remove trailing slashes
     folder = folder.replace(/\/+$/g, '');
+
+    markWorkspaceUsed(webcontainer);
 
     if (folder !== '.') {
       try {
@@ -443,8 +447,8 @@ export class ActionRunner {
     // Trigger build started alert
     this.onDeployAlert?.({
       type: 'info',
-      title: 'Building Application',
-      description: 'Building your application...',
+      title: t('Building Application'),
+      description: t('Building your application...'),
       stage: 'building',
       buildStatus: 'running',
       deployStatus: 'pending',
@@ -454,6 +458,8 @@ export class ActionRunner {
     const webcontainer = await this.#webcontainer;
 
     // Create a new terminal specifically for the build
+    markWorkspaceUsed(webcontainer);
+
     const buildProcess = await webcontainer.spawn('npm', ['run', 'build']);
 
     let output = '';
@@ -485,23 +491,23 @@ export class ActionRunner {
       // Trigger build failed alert
       this.onDeployAlert?.({
         type: 'error',
-        title: 'Build Failed',
-        description: 'Your application build failed',
-        content: output || 'No build output available',
+        title: t('Build Failed'),
+        description: t('Your application build failed'),
+        content: output || t('No build output available'),
         stage: 'building',
         buildStatus: 'failed',
         deployStatus: 'pending',
         source: 'netlify',
       });
 
-      throw new ActionCommandError('Build Failed', output || 'No Output Available');
+      throw new ActionCommandError(t('Build Failed'), output || 'No Output Available');
     }
 
     // Trigger build success alert
     this.onDeployAlert?.({
       type: 'success',
-      title: 'Build Completed',
-      description: 'Your application was built successfully',
+      title: t('Build Completed'),
+      description: t('Your application was built successfully'),
       stage: 'deploying',
       buildStatus: 'complete',
       deployStatus: 'running',
@@ -552,8 +558,8 @@ export class ActionRunner {
         // Show alert for migration action
         this.onSupabaseAlert?.({
           type: 'info',
-          title: 'Supabase Migration',
-          description: `Create migration file: ${filePath}`,
+          title: t('Supabase Migration'),
+          description: t('Create migration file: {path}', { path: filePath }),
           content,
           source: 'supabase',
         });
@@ -571,8 +577,8 @@ export class ActionRunner {
         // Always show the alert and let the SupabaseAlert component handle connection state
         this.onSupabaseAlert?.({
           type: 'info',
-          title: 'Supabase Query',
-          description: 'Execute database query',
+          title: t('Supabase Query'),
+          description: t('Execute database query'),
           content,
           source: 'supabase',
         });
@@ -605,19 +611,27 @@ export class ActionRunner {
 
     const title =
       stage === 'building'
-        ? 'Building Application'
+        ? t('Building Application')
         : stage === 'deploying'
-          ? 'Deploying Application'
-          : 'Deployment Complete';
+          ? t('Deploying Application')
+          : t('Deployment Complete');
 
     const description =
       status === 'failed'
-        ? `${stage === 'building' ? 'Build' : 'Deployment'} failed`
+        ? stage === 'building'
+          ? t('Build failed')
+          : t('Deployment failed')
         : status === 'running'
-          ? `${stage === 'building' ? 'Building' : 'Deploying'} your application...`
+          ? stage === 'building'
+            ? t('Building your application...')
+            : t('Deploying your application...')
           : status === 'complete'
-            ? `${stage === 'building' ? 'Build' : 'Deployment'} completed successfully`
-            : `Preparing to ${stage === 'building' ? 'build' : 'deploy'} your application`;
+            ? stage === 'building'
+              ? t('Build completed successfully')
+              : t('Deployment completed successfully')
+            : stage === 'building'
+              ? t('Preparing to build your application')
+              : t('Preparing to deploy your application');
 
     const buildStatus =
       stage === 'building' ? status : stage === 'deploying' || stage === 'complete' ? 'complete' : 'pending';
@@ -747,7 +761,7 @@ export class ActionRunner {
     const errorPatterns = [
       {
         pattern: /cannot remove.*No such file or directory/,
-        title: 'File Not Found',
+        title: t('File Not Found'),
         getMessage: () => {
           const fileMatch = output?.match(/'([^']+)'/);
           const fileName = fileMatch ? fileMatch[1] : 'file';
@@ -757,7 +771,7 @@ export class ActionRunner {
       },
       {
         pattern: /No such file or directory/,
-        title: 'File or Directory Not Found',
+        title: t('File or Directory Not Found'),
         getMessage: () => {
           if (trimmedCommand.startsWith('cd ')) {
             const dirMatch = trimmedCommand.match(/cd\s+(.+)/);
@@ -771,25 +785,25 @@ export class ActionRunner {
       },
       {
         pattern: /Permission denied/,
-        title: 'Permission Denied',
+        title: t('Permission Denied'),
         getMessage: () =>
           `Permission denied for '${firstWord}'.\n\nSuggestion: The file may not be executable. Try 'chmod +x filename' first.`,
       },
       {
         pattern: /command not found/,
-        title: 'Command Not Found',
+        title: t('Command Not Found'),
         getMessage: () =>
           `The command '${firstWord}' is not available in WebContainer.\n\nSuggestion: Check available commands or use a package manager to install it.`,
       },
       {
         pattern: /Is a directory/,
-        title: 'Target is a Directory',
+        title: t('Target is a Directory'),
         getMessage: () =>
           `Cannot perform this operation - target is a directory.\n\nSuggestion: Use 'ls' to list directory contents or add appropriate flags.`,
       },
       {
         pattern: /File exists/,
-        title: 'File Already Exists',
+        title: t('File Already Exists'),
         getMessage: () => `File already exists.\n\nSuggestion: Use a different name or add '-f' flag to overwrite.`,
       },
     ];
@@ -816,7 +830,7 @@ export class ActionRunner {
     }
 
     return {
-      title: `Command Failed (exit code: ${exitCode})`,
+      title: t('Command Failed (exit code: {code})', { code: String(exitCode) }),
       details: `Command: ${trimmedCommand}\n\nOutput: ${output || 'No output available'}${suggestion}`,
     };
   }

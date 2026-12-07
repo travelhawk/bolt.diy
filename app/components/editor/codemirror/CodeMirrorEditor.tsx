@@ -22,6 +22,7 @@ import { createEnvMaskingExtension } from './EnvMasking';
 import { getTheme, reconfigureTheme } from './cm-theme';
 import { indentKeyBinding } from './indent';
 import { getLanguage } from './languages';
+import { t } from '~/lib/i18n';
 import type { Theme } from '~/types/theme';
 import { classNames } from '~/utils/classNames';
 import { debounce } from '~/utils/debounce';
@@ -528,7 +529,7 @@ function getReadOnlyTooltip(state: EditorState) {
   // Get the current document from the module-level reference
   const currentDoc = currentDocRef;
 
-  let tooltipMessage = 'Cannot edit file while AI response is being generated';
+  let tooltipMessage = t('Cannot edit file while AI response is being generated');
 
   // If we have a current document, check if it's locked
   if (currentDoc?.filePath) {
@@ -536,7 +537,7 @@ function getReadOnlyTooltip(state: EditorState) {
     const { locked } = isFileLocked(currentDoc.filePath, currentChatId);
 
     if (locked) {
-      tooltipMessage = 'This file is locked and cannot be edited';
+      tooltipMessage = t('This file is locked and cannot be edited');
     }
   }
 

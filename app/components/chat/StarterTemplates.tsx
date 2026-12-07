@@ -1,4 +1,5 @@
 import React from 'react';
+import { useT } from '~/lib/i18n';
 import type { Template } from '~/types/template';
 import { STARTER_TEMPLATES } from '~/utils/constants';
 
@@ -6,25 +7,31 @@ interface FrameworkLinkProps {
   template: Template;
 }
 
-const FrameworkLink: React.FC<FrameworkLinkProps> = ({ template }) => (
-  <a
-    href={`/starter?template=${encodeURIComponent(template.name)}`}
-    aria-label={`Start a blank ${template.label} app`}
-    data-state="closed"
-    data-discover="true"
-    className="items-center justify-center"
-  >
-    <div
-      className={`inline-block ${template.icon} w-8 h-8 text-4xl transition-theme hover:text-purple-500 dark:text-white dark:opacity-50 dark:hover:opacity-100 dark:hover:text-purple-400 transition-all grayscale hover:grayscale-0 transition`}
-      title={template.label}
-    />
-  </a>
-);
+const FrameworkLink: React.FC<FrameworkLinkProps> = ({ template }) => {
+  const t = useT();
+
+  return (
+    <a
+      href={`/starter?template=${encodeURIComponent(template.name)}`}
+      aria-label={t('Start a blank {template} app', { template: template.label })}
+      data-state="closed"
+      data-discover="true"
+      className="items-center justify-center"
+    >
+      <div
+        className={`inline-block ${template.icon} w-8 h-8 text-4xl transition-theme hover:text-purple-500 dark:text-white dark:opacity-50 dark:hover:opacity-100 dark:hover:text-purple-400 transition-all grayscale hover:grayscale-0 transition`}
+        title={template.label}
+      />
+    </a>
+  );
+};
 
 const StarterTemplates: React.FC = () => {
+  const t = useT();
+
   return (
     <div className="flex flex-col items-center gap-4">
-      <span className="text-sm text-gray-500">or start a blank app with your favorite stack</span>
+      <span className="text-sm text-gray-500">{t('Pick a template to start a blank app.')}</span>
       <div className="flex justify-center">
         <div className="flex flex-wrap justify-center items-center gap-4 max-w-full">
           {STARTER_TEMPLATES.map((template) => (

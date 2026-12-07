@@ -1,10 +1,11 @@
 import { motion } from 'framer-motion';
 import { Search, RefreshCw, GitBranch, Calendar, Filter } from 'lucide-react';
 import React, { useState, useEffect, useMemo } from 'react';
-import { RepositoryCard } from './RepositoryCard';
+import { RepositoryCard } from '~/components/@settings/shared/RepositoryCard';
 import { BranchSelector } from '~/components/ui/BranchSelector';
 import { Button } from '~/components/ui/Button';
 import { useGitLabConnection } from '~/lib/hooks';
+import { t, useT } from '~/lib/i18n';
 import type { GitLabProjectInfo } from '~/types/GitLab';
 import { classNames } from '~/utils/classNames';
 
@@ -17,6 +18,7 @@ type SortOption = 'updated' | 'stars' | 'name' | 'created';
 type FilterOption = 'all' | 'owned' | 'member';
 
 export function GitLabRepositorySelector({ onClone, className }: GitLabRepositorySelectorProps) {
+  const tr = useT();
   const { connection, isConnected } = useGitLabConnection();
   const [repositories, setRepositories] = useState<GitLabProjectInfo[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -54,15 +56,15 @@ export function GitLabRepositorySelector({ onClone, className }: GitLabRepositor
       });
 
       if (!response.ok) {
-        const errorData: any = await response.json().catch(() => ({ error: 'Failed to fetch repositories' }));
-        throw new Error(errorData.error || 'Failed to fetch repositories');
+        const errorData: any = await response.json().catch(() => ({ error: t('Failed to fetch repositories') }));
+        throw new Error(errorData.error || t('Failed to fetch repositories'));
       }
 
       const data: any = await response.json();
       setRepositories(data.projects || []);
     } catch (err) {
       console.error('Failed to fetch GitLab repositories:', err);
-      setError(err instanceof Error ? err.message : 'Failed to fetch repositories');
+      setError(err instanceof Error ? err.message : t('Failed to fetch repositories'));
 
       // Fallback to empty array on error
       setRepositories([]);
@@ -166,9 +168,11 @@ export function GitLabRepositorySelector({ onClone, className }: GitLabRepositor
   if (!isConnected || !connection) {
     return (
       <div className="text-center p-8">
-        <p className="text-bolt-elements-textSecondary mb-4">Please connect to GitLab first to browse repositories</p>
+        <p className="text-bolt-elements-textSecondary mb-4">
+          {tr('Please connect to {service} first to browse repositories', { service: 'GitLab' })}
+        </p>
         <Button variant="outline" onClick={() => window.location.reload()}>
-          Refresh Connection
+          {tr('Refresh Connection')}
         </Button>
       </div>
     );
@@ -179,12 +183,12 @@ export function GitLabRepositorySelector({ onClone, className }: GitLabRepositor
       <div className="text-center p-8">
         <div className="text-red-500 mb-4">
           <GitBranch className="w-12 h-12 mx-auto mb-2" />
-          <p className="font-medium">Failed to load repositories</p>
+          <p className="font-medium">{tr('Failed to load repositories')}</p>
           <p className="text-sm text-bolt-elements-textSecondary mt-1">{error}</p>
         </div>
         <Button variant="outline" onClick={handleRefresh} disabled={isRefreshing}>
           <RefreshCw className={classNames('w-4 h-4 mr-2', { 'animate-spin': isRefreshing })} />
-          Try Again
+          {tr('Try Again')}
         </Button>
       </div>
     );
@@ -194,7 +198,7 @@ export function GitLabRepositorySelector({ onClone, className }: GitLabRepositor
     return (
       <div className="flex flex-col items-center justify-center p-8 space-y-4">
         <div className="animate-spin w-8 h-8 border-2 border-bolt-elements-borderColorActive border-t-transparent rounded-full" />
-        <p className="text-sm text-bolt-elements-textSecondary">Loading repositories...</p>
+        <p className="text-sm text-bolt-elements-textSecondary">{tr('Loading repositories...')}</p>
       </div>
     );
   }
@@ -203,10 +207,10 @@ export function GitLabRepositorySelector({ onClone, className }: GitLabRepositor
     return (
       <div className="text-center p-8">
         <GitBranch className="w-12 h-12 text-bolt-elements-textTertiary mx-auto mb-4" />
-        <p className="text-bolt-elements-textSecondary mb-4">No repositories found</p>
+        <p className="text-bolt-elements-textSecondary mb-4">{tr('No repositories found')}</p>
         <Button variant="outline" onClick={handleRefresh} disabled={isRefreshing}>
           <RefreshCw className={classNames('w-4 h-4 mr-2', { 'animate-spin': isRefreshing })} />
-          Refresh
+          {tr('Refresh')}
         </Button>
       </div>
     );
@@ -222,9 +226,9 @@ export function GitLabRepositorySelector({ onClone, className }: GitLabRepositor
       {/* Header with stats */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-semibold text-bolt-elements-textPrimary">Select Repository to Clone</h3>
+          <h3 className="text-lg font-semibold text-bolt-elements-textPrimary">{tr('Select Repository to Clone')}</h3>
           <p className="text-sm text-bolt-elements-textSecondary">
-            {filteredRepositories.length} of {repositories.length} repositories
+            {tr('{shown} of {total} repositories', { shown: filteredRepositories.length, total: repositories.length })}
           </p>
         </div>
         <Button
@@ -235,13 +239,15 @@ export function GitLabRepositorySelector({ onClone, className }: GitLabRepositor
           className="flex items-center gap-2"
         >
           <RefreshCw className={classNames('w-4 h-4', { 'animate-spin': isRefreshing })} />
-          Refresh
+          {tr('Refresh')}
         </Button>
       </div>
 
       {error && repositories.length > 0 && (
         <div className="p-3 rounded-lg bg-yellow-50 border border-yellow-200 dark:bg-yellow-900/20 dark:border-yellow-700">
-          <p className="text-sm text-yellow-800 dark:text-yellow-200">Warning: {error}. Showing cached data.</p>
+          <p className="text-sm text-yellow-800 dark:text-yellow-200">
+            {tr('Warning: {error}. Showing cached data.', { error })}
+          </p>
         </div>
       )}
 
@@ -252,7 +258,7 @@ export function GitLabRepositorySelector({ onClone, className }: GitLabRepositor
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-bolt-elements-textTertiary" />
           <input
             type="text"
-            placeholder="Search repositories..."
+            placeholder={tr('Search repositories...')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-10 pr-4 py-2 rounded-lg bg-bolt-elements-background-depth-1 border border-bolt-elements-borderColor text-bolt-elements-textPrimary placeholder-bolt-elements-textTertiary focus:outline-none focus:ring-1 focus:ring-bolt-elements-borderColorActive"
@@ -267,10 +273,10 @@ export function GitLabRepositorySelector({ onClone, className }: GitLabRepositor
             onChange={(e) => setSortBy(e.target.value as SortOption)}
             className="px-3 py-2 rounded-lg bg-bolt-elements-background-depth-1 border border-bolt-elements-borderColor text-bolt-elements-textPrimary text-sm focus:outline-none focus:ring-1 focus:ring-bolt-elements-borderColorActive"
           >
-            <option value="updated">Recently updated</option>
-            <option value="stars">Most starred</option>
-            <option value="name">Name (A-Z)</option>
-            <option value="created">Recently created</option>
+            <option value="updated">{tr('Recently updated')}</option>
+            <option value="stars">{tr('Most starred')}</option>
+            <option value="name">{tr('Name (A-Z)')}</option>
+            <option value="created">{tr('Recently created')}</option>
           </select>
         </div>
 
@@ -282,9 +288,9 @@ export function GitLabRepositorySelector({ onClone, className }: GitLabRepositor
             onChange={(e) => setFilterBy(e.target.value as FilterOption)}
             className="px-3 py-2 rounded-lg bg-bolt-elements-background-depth-1 border border-bolt-elements-borderColor text-bolt-elements-textPrimary text-sm focus:outline-none focus:ring-1 focus:ring-bolt-elements-borderColorActive"
           >
-            <option value="all">All repositories</option>
-            <option value="owned">Owned repositories</option>
-            <option value="member">Member repositories</option>
+            <option value="all">{tr('All repositories')}</option>
+            <option value="owned">{tr('Owned repositories')}</option>
+            <option value="member">{tr('Member repositories')}</option>
           </select>
         </div>
       </div>
@@ -304,9 +310,11 @@ export function GitLabRepositorySelector({ onClone, className }: GitLabRepositor
           {totalPages > 1 && (
             <div className="flex items-center justify-between pt-4 border-t border-bolt-elements-borderColor">
               <div className="text-sm text-bolt-elements-textSecondary">
-                Showing {Math.min(startIndex + 1, filteredRepositories.length)} to{' '}
-                {Math.min(startIndex + REPOS_PER_PAGE, filteredRepositories.length)} of {filteredRepositories.length}{' '}
-                repositories
+                {tr('Showing {from} to {to} of {total} repositories', {
+                  from: Math.min(startIndex + 1, filteredRepositories.length),
+                  to: Math.min(startIndex + REPOS_PER_PAGE, filteredRepositories.length),
+                  total: filteredRepositories.length,
+                })}
               </div>
               <div className="flex items-center gap-2">
                 <Button
@@ -315,10 +323,10 @@ export function GitLabRepositorySelector({ onClone, className }: GitLabRepositor
                   variant="outline"
                   size="sm"
                 >
-                  Previous
+                  {tr('Previous')}
                 </Button>
                 <span className="text-sm text-bolt-elements-textSecondary px-3">
-                  {currentPage} of {totalPages}
+                  {tr('{page} of {pages}', { page: currentPage, pages: totalPages })}
                 </span>
                 <Button
                   onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
@@ -326,7 +334,7 @@ export function GitLabRepositorySelector({ onClone, className }: GitLabRepositor
                   variant="outline"
                   size="sm"
                 >
-                  Next
+                  {tr('Next')}
                 </Button>
               </div>
             </div>
@@ -334,7 +342,9 @@ export function GitLabRepositorySelector({ onClone, className }: GitLabRepositor
         </>
       ) : (
         <div className="text-center py-8">
-          <p className="text-bolt-elements-textSecondary">No repositories found matching your search criteria.</p>
+          <p className="text-bolt-elements-textSecondary">
+            {tr('No repositories found matching your search criteria.')}
+          </p>
         </div>
       )}
 

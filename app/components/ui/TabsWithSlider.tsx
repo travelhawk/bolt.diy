@@ -85,7 +85,7 @@ export function TabsWithSlider({
           className={classNames(
             'px-4 py-2 h-10 rounded-lg transition-all duration-200 flex items-center gap-2 min-w-[120px] justify-center relative overflow-hidden',
             tab.id === activeTab
-              ? classNames('text-white shadow-sm shadow-purple-500/20', activeTabClassName)
+              ? classNames('text-accent-on', activeTabClassName)
               : classNames(
                   'bg-bolt-elements-background-depth-2 dark:bg-bolt-elements-background-depth-3 text-bolt-elements-textPrimary dark:text-bolt-elements-textPrimary-dark hover:bg-bolt-elements-background-depth-3 dark:hover:bg-bolt-elements-background-depth-4 border border-bolt-elements-borderColor dark:border-bolt-elements-borderColor-dark',
                   tabClassName,

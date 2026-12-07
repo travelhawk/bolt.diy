@@ -68,7 +68,18 @@ export interface LlmErrorAlertType {
   description: string;
   content?: string;
   provider?: string;
-  errorType?: 'authentication' | 'rate_limit' | 'quota' | 'network' | 'unknown';
+  errorType?:
+    | 'authentication'
+    | 'rate_limit'
+    | 'quota'
+    | 'network'
+    | 'unknown'
+
+    // Code-Raum participant errors (German texts, see classroom-chat.ts)
+    | 'budget'
+    | 'room_closed'
+    | 'ai_unavailable'
+    | 'session';
 }
 
 export interface FileHistory {

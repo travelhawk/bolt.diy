@@ -1,12 +1,22 @@
 import { useStore } from '@nanostores/react';
+import { lazy, Suspense } from 'react';
 import { ClientOnly } from 'remix-utils/client-only';
-import { HeaderActionButtons } from './HeaderActionButtons.client';
+import { transcriptModule } from '~/components/chat/load-transcript';
+import { BrandLogo } from '~/components/classroom/BrandLogo';
+import { ClassroomHeaderBar } from '~/components/classroom/participant/ClassroomHeaderBar';
+import { useClassroomMode } from '~/components/classroom/participant/classroom-chat';
 import { ChatDescription } from '~/lib/persistence/ChatDescription.client';
 import { chatStore } from '~/lib/stores/chat';
 import { classNames } from '~/utils/classNames';
 
+const HeaderActionButtons = lazy(() =>
+  import('./HeaderActionButtons.client').then((module) => ({ default: module.HeaderActionButtons })),
+);
+
 export function Header() {
   const chat = useStore(chatStore);
+  const { component: Transcript, failed: transcriptFailed } = useStore(transcriptModule);
+  const classroomMode = useClassroomMode();
 
   return (
     <header
@@ -19,8 +29,14 @@ export function Header() {
         <div className="i-ph:sidebar-simple-duotone text-xl" />
         <a href="/" className="text-2xl font-semibold text-accent flex items-center">
           {/* <span className="i-bolt:logo-text?mask w-[46px] inline-block" /> */}
-          <img src="/logo-light-styled.png" alt="logo" className="w-[90px] inline-block dark:hidden" />
-          <img src="/logo-dark-styled.png" alt="logo" className="w-[90px] inline-block hidden dark:block" />
+          {classroomMode ? (
+            <BrandLogo className="text-[26px]" />
+          ) : (
+            <>
+              <img src="/logo-light-styled.png" alt="logo" className="w-[90px] inline-block dark:hidden" />
+              <img src="/logo-dark-styled.png" alt="logo" className="w-[90px] inline-block hidden dark:block" />
+            </>
+          )}
         </a>
       </div>
       {chat.started && ( // Display ChatDescription and HeaderActionButtons only when the chat has started.
@@ -28,15 +44,18 @@ export function Header() {
           <span className="flex-1 px-4 truncate text-center text-bolt-elements-textPrimary">
             <ClientOnly>{() => <ChatDescription />}</ClientOnly>
           </span>
-          <ClientOnly>
-            {() => (
-              <div className="">
-                <HeaderActionButtons chatStarted={chat.started} />
-              </div>
-            )}
-          </ClientOnly>
+          {(Transcript || transcriptFailed) && (
+            <ClientOnly>
+              {() => (
+                <Suspense fallback={null}>
+                  <HeaderActionButtons chatStarted={chat.started} />
+                </Suspense>
+              )}
+            </ClientOnly>
+          )}
         </>
       )}
+      <ClassroomHeaderBar />
     </header>
   );
 }

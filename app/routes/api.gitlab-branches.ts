@@ -1,3 +1,4 @@
+import { egressFetch } from '~/lib/.server/classroom/egress';
 import { withSecurity } from '~/lib/security';
 
 interface GitLabBranch {
@@ -35,7 +36,7 @@ async function gitlabBranchesLoader({ request }: { request: Request }) {
     // Fetch branches from GitLab API
     const branchesUrl = `${gitlabUrl}/api/v4/projects/${projectId}/repository/branches?per_page=100`;
 
-    const response = await fetch(branchesUrl, {
+    const response = await egressFetch(new URL(branchesUrl), {
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: 'application/json',
@@ -68,7 +69,7 @@ async function gitlabBranchesLoader({ request }: { request: Request }) {
     // Also fetch project info to get default branch name
     const projectUrl = `${gitlabUrl}/api/v4/projects/${projectId}`;
 
-    const projectResponse = await fetch(projectUrl, {
+    const projectResponse = await egressFetch(new URL(projectUrl), {
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: 'application/json',

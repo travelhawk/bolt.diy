@@ -1,3 +1,4 @@
+import { useT } from '~/lib/i18n';
 import { getMessageParts, getToolState, isToolPart, type AnyMessage } from '~/lib/persistence/messageMigration';
 
 /** Waiting for the next model step counts as thinking, even without exposed reasoning. */
@@ -35,6 +36,8 @@ export function isModelThinking(messages: AnyMessage[], isStreaming: boolean): b
 }
 
 export function ThinkingIndicator() {
+  const t = useT();
+
   return (
     <div
       role="status"
@@ -43,7 +46,7 @@ export function ThinkingIndicator() {
     >
       <span className="i-ph:brain h-4 w-4 shrink-0" aria-hidden="true" />
       <span>
-        Thinking
+        {t('Thinking')}
         <span className="thinking-ellipsis" aria-hidden="true">
           <span>.</span>
           <span>.</span>
@@ -55,6 +58,8 @@ export function ThinkingIndicator() {
 }
 
 export function ThinkingDetails({ text }: { text: string }) {
+  const t = useT();
+
   if (!text.trim()) {
     return null;
   }
@@ -64,7 +69,7 @@ export function ThinkingDetails({ text }: { text: string }) {
       <summary className="cursor-pointer hover:text-bolt-elements-textPrimary transition-colors">
         <span className="inline-flex items-center gap-2 align-middle">
           <span className="i-ph:brain h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Thinking</span>
+          <span>{t('Thinking')}</span>
         </span>
       </summary>
       <div className="mt-2 max-h-64 overflow-y-auto whitespace-pre-wrap break-words pl-6 leading-relaxed">{text}</div>

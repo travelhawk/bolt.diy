@@ -2,11 +2,12 @@ import type { UIMessage } from 'ai';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { LoadingOverlay } from '~/components/ui/LoadingOverlay';
+import { t } from '~/lib/i18n';
 import { db } from '~/lib/persistence';
+import { filesToSnapshotFileMap } from '~/lib/persistence/chat-snapshot';
 import { createChatFromMessages, getMessagesByUrlIdRaw, setSnapshot } from '~/lib/persistence/db';
 import { createMessage } from '~/lib/persistence/messageMigration';
-import type { FileMap } from '~/lib/stores/files';
-import { STARTER_TEMPLATES, WORK_DIR } from '~/utils/constants';
+import { STARTER_TEMPLATES } from '~/utils/constants';
 import { getTemplates } from '~/utils/selectStarterTemplate';
 
 export function StarterTemplateImport() {
@@ -35,7 +36,11 @@ export function StarterTemplateImport() {
           throw new Error('Project storage is unavailable. Enable chat persistence and try again.');
         }
 
-        const result = await getTemplates(template.name, `${template.label} starter`, controller.signal);
+        const result = await getTemplates(
+          template.name,
+          t('{template} starter', { template: template.label }),
+          controller.signal,
+        );
 
         if (cancelled) {
           return;
@@ -54,7 +59,11 @@ export function StarterTemplateImport() {
          * them to initialize the project without needing an AI response.
          */
 
-        const userMessage = createMessage({ role: 'user', text: `Start a blank ${template.label} app.` });
+        const userMessage = createMessage({
+          role: 'user',
+          text: t('Start a blank {template} app.', { template: template.label }),
+        });
+
         const assistantMessage = createMessage({ role: 'assistant', text: result.assistantMessage });
 
         const setupMessage = result.setupMessage
@@ -63,7 +72,11 @@ export function StarterTemplateImport() {
 
         const starterMessages = [userMessage, assistantMessage, ...(setupMessage ? [setupMessage] : [])];
 
-        const urlId = await createChatFromMessages(db, `${template.label} starter`, starterMessages as UIMessage[]);
+        const urlId = await createChatFromMessages(
+          db,
+          t('{template} starter', { template: template.label }),
+          starterMessages as UIMessage[],
+        );
 
         const chat = await getMessagesByUrlIdRaw(db, urlId);
 
@@ -77,19 +90,7 @@ export function StarterTemplateImport() {
          * the WebContainer, even if the parser's initial file events race its
          * lifecycle.
          */
-        const snapshotFiles: FileMap = {};
-
-        for (const file of result.files) {
-          const filePath = `${WORK_DIR}/${file.path}`;
-          const pathParts = filePath.split('/');
-
-          for (let index = 2; index < pathParts.length - 1; index++) {
-            const folderPath = pathParts.slice(0, index + 1).join('/');
-            snapshotFiles[folderPath] = { type: 'folder' };
-          }
-
-          snapshotFiles[filePath] = { type: 'file', content: file.content, isBinary: false };
-        }
+        const snapshotFiles = filesToSnapshotFileMap(result.files);
 
         await setSnapshot(db, chat.id, {
           chatIndex: assistantMessage.id!,
@@ -123,14 +124,14 @@ export function StarterTemplateImport() {
   }, [templateName, attempt, navigate]);
 
   if (!error) {
-    return <LoadingOverlay message="Loading starter template..." />;
+    return <LoadingOverlay message={t('Loading starter template...')} />;
   }
 
   return (
     <div className="relative m-auto max-w-lg rounded-lg border border-bolt-elements-borderColor bg-bolt-elements-background-depth-2 p-6 text-bolt-elements-textPrimary">
-      <h1 className="mb-2 text-lg font-semibold">Unable to start the app</h1>
+      <h1 className="mb-2 text-lg font-semibold">{t('Unable to start the app')}</h1>
       <p role="alert" className="mb-4 text-sm text-bolt-elements-textSecondary">
-        {error}
+        {t(error)}
       </p>
       <div className="flex items-center gap-4">
         <button
@@ -138,10 +139,10 @@ export function StarterTemplateImport() {
           onClick={() => setAttempt((value) => value + 1)}
           className="rounded-md bg-bolt-elements-button-primary-background px-4 py-2 text-bolt-elements-button-primary-text hover:bg-bolt-elements-button-primary-backgroundHover"
         >
-          Try again
+          {t('Try again')}
         </button>
         <a href="/" className="text-sm text-bolt-elements-textSecondary hover:text-bolt-elements-textPrimary">
-          Back to homepage
+          {t('Back to homepage')}
         </a>
       </div>
     </div>

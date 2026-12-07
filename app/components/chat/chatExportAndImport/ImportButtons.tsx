@@ -3,6 +3,7 @@ import { toast } from 'react-toastify';
 import { ImportFolderButton } from '~/components/chat/ImportFolderButton';
 import { ImportZipButton } from '~/components/chat/ImportZipButton';
 import { Button } from '~/components/ui/Button';
+import { t } from '~/lib/i18n';
 import { classNames } from '~/utils/classNames';
 
 type ChatData = {
@@ -32,29 +33,29 @@ export function ImportButtons(importChat: ((description: string, messages: UIMes
 
                   // Standard format
                   if (Array.isArray(data.messages)) {
-                    await importChat(data.description || 'Imported Chat', data.messages);
-                    toast.success('Chat imported successfully');
+                    await importChat(data.description || t('Imported Chat'), data.messages);
+                    toast.success(t('Chat imported successfully'));
 
                     return;
                   }
 
-                  toast.error('Invalid chat file format');
+                  toast.error(t('Invalid chat file format'));
                 } catch (error: unknown) {
                   if (error instanceof Error) {
-                    toast.error('Failed to parse chat file: ' + error.message);
+                    toast.error(t('Failed to parse chat file: {error}', { error: error.message }));
                   } else {
-                    toast.error('Failed to parse chat file');
+                    toast.error(t('Failed to parse chat file'));
                   }
                 }
               };
-              reader.onerror = () => toast.error('Failed to read chat file');
+              reader.onerror = () => toast.error(t('Failed to read chat file'));
               reader.readAsText(file);
             } catch (error) {
-              toast.error(error instanceof Error ? error.message : 'Failed to import chat');
+              toast.error(error instanceof Error ? error.message : t('Failed to import chat'));
             }
             e.target.value = ''; // Reset file input
           } else {
-            toast.error('Something went wrong');
+            toast.error(t('Something went wrong'));
           }
         }}
       />
@@ -77,7 +78,7 @@ export function ImportButtons(importChat: ((description: string, messages: UIMes
             )}
           >
             <span className="i-ph:upload-simple w-4 h-4" />
-            Import Chat
+            {t('Import Chat')}
           </Button>
           <ImportFolderButton
             importChat={importChat}

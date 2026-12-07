@@ -1,10 +1,18 @@
 import type { ActionFunctionArgs } from 'react-router';
+import { classroomDeniedRouteResponse } from '~/lib/.server/classroom/api-gate';
 import { MCPService, type MCPConfig } from '~/lib/services/mcpService';
 import { createScopedLogger } from '~/utils/logger';
 
 const logger = createScopedLogger('api.mcp-update-config');
 
-export async function action({ request }: ActionFunctionArgs) {
+export async function action({ request, context }: ActionFunctionArgs) {
+  // Code-Raum: no MCP on a classroom server (the root gate blocks this route too).
+  const denied = classroomDeniedRouteResponse(context?.cloudflare?.env);
+
+  if (denied) {
+    return denied;
+  }
+
   try {
     const mcpConfig = (await request.json()) as MCPConfig;
 

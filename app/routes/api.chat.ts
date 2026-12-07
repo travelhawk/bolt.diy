@@ -1,12 +1,4 @@
-import {
-  createUIMessageStreamResponse,
-  generateId,
-  isStepCount,
-  jsonSchema,
-  toUIMessageStream,
-  type JSONSchema7,
-  type UIMessage,
-} from 'ai';
+import { createUIMessageStreamResponse, generateId, isStepCount, toUIMessageStream, type UIMessage } from 'ai';
 import type { ActionFunctionArgs } from 'react-router';
 import { createChatUIMessageStream } from '~/lib/.server/api/chat-stream';
 import { toApiErrorResponse, toMissingCredentialError, toSafeStreamErrorMessage } from '~/lib/.server/api/errors';
@@ -19,17 +11,20 @@ import {
   chatRequestSchema,
   parseBody,
 } from '~/lib/.server/api/schemas';
+import { bindAiContext, withClassroomAi } from '~/lib/.server/classroom/ai';
+import { isClassroomMode } from '~/lib/.server/classroom/config';
 import { createAgentLoopTools } from '~/lib/.server/llm/agent-loop';
 import { createAgentStreamRecovery } from '~/lib/.server/llm/agent-stream';
 import { MAX_RESPONSE_SEGMENTS, MAX_TOKENS, type FileMap } from '~/lib/.server/llm/constants';
-import { shouldOptimizeRequestContext } from '~/lib/.server/llm/context-optimization';
+import { getRecentChatStart, shouldOptimizeRequestContext } from '~/lib/.server/llm/context-optimization';
 import { createSummary } from '~/lib/.server/llm/create-summary';
+import { repairBuildToolCall } from '~/lib/.server/llm/project-tool-input';
 import { getWebResearchInstructions } from '~/lib/.server/llm/prompt-web-tools';
 import { getFilePaths, selectContext } from '~/lib/.server/llm/select-context';
 import { streamText, type StreamingOptions } from '~/lib/.server/llm/stream-text';
 import { extractPropertiesFromMessage } from '~/lib/.server/llm/utils';
 import { getApiKeysFromCookie, getProviderSettingsFromCookie } from '~/lib/api/cookies';
-import { getAgentLoopInstructions, getAgentLoopProgress } from '~/lib/common/agentLoop';
+import { getAgentLoopProgress } from '~/lib/common/agentLoop';
 import { CONTINUE_PROMPT } from '~/lib/common/prompts/prompts';
 import { getStarterBuildProgress } from '~/lib/common/starterBuild';
 import { createMessage, getMessageText } from '~/lib/persistence/messageMigration';
@@ -44,7 +39,8 @@ import { createScopedLogger } from '~/utils/logger';
 
 const logger = createScopedLogger('api.chat');
 
-export const action = withSecurity(chatAction, {
+// Code-Raum: classroom gate, room model and metering (no-op when CLASSROOM_MODE=off).
+export const action = withSecurity(withClassroomAi('chat', chatAction), {
   allowedMethods: ['POST'],
 });
 
@@ -100,10 +96,11 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
     totalTokens: 0,
   };
 
-  let progressCounter: number = 1;
-
   try {
     const mcpService = MCPService.getInstance();
+
+    // Code-Raum: no MCP tools on a classroom server (shared, server-side tool set).
+    const mcpEnabled = !isClassroomMode(context?.cloudflare?.env);
     const totalMessageContent = messages.reduce((acc, message) => acc + getMessageText(message), '');
     logger.debug(`Total message length: ${totalMessageContent.split(' ').length}, words`);
 
@@ -115,26 +112,29 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
      */
     let responseSegments = 1;
 
-    /*
-     * Single chunk observer shared by the initial and continuation segments.
-     * v7 exposes one stream per streamText call, so progress is observed through
-     * onChunk rather than by iterating the stream alongside the UI merge.
-     */
-    const observeChunk = ({ chunk }: { chunk: unknown }) => {
-      const part = chunk as { type?: string };
-
-      if (part.type === 'error') {
-        logger.error('Streaming provider error');
-      }
-    };
-
     const uiStream = createChatUIMessageStream(messages, {
       async execute({ writer }) {
+        let progressCounter = 1;
+
+        const writeProgress = (
+          label: ProgressAnnotation['label'],
+          status: ProgressAnnotation['status'],
+          message: string,
+        ) => {
+          writer.write({
+            type: 'data-progress',
+            data: { type: 'progress', label, status, order: progressCounter++, message } satisfies ProgressAnnotation,
+          });
+        };
+
+        const disabledTools = Object.entries(body.toolEnabled ?? {})
+          .filter(([, enabled]) => !enabled)
+          .map(([toolName]) => toolName);
+
         const filePaths = getFilePaths(files || {});
 
         let filteredFiles: FileMap | undefined = undefined;
         let summary: string | undefined = undefined;
-        let messageSliceId = 0;
 
         const isInitialTemplateRequest = messages.some(
           (message) =>
@@ -142,16 +142,15 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
             /<boltArtifact\b[^>]*\bid=["']imported-files["']/i.test(getMessageText(message)),
         );
 
-        const processedMessages = await mcpService.processToolInvocations(messages, writer, {
-          browserUseCloudEnabled: connectorEnabled?.browserUseCloud === true,
-          disabledTools: Object.entries(body.toolEnabled ?? {})
-            .filter(([, enabled]) => !enabled)
-            .map(([toolName]) => toolName),
-        });
+        const processedMessages =
+          chatMode === 'build' && mcpEnabled
+            ? await mcpService.processToolInvocations(messages, writer, {
+                browserUseCloudEnabled: connectorEnabled?.browserUseCloud === true,
+                disabledTools,
+              })
+            : messages;
 
-        if (processedMessages.length > 3) {
-          messageSliceId = processedMessages.length - 3;
-        }
+        const messageSliceId = getRecentChatStart(processedMessages);
 
         if (
           shouldOptimizeRequestContext({
@@ -162,16 +161,7 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
           })
         ) {
           logger.debug('Generating Chat Summary');
-          writer.write({
-            type: 'data-progress',
-            data: {
-              type: 'progress',
-              label: 'summary',
-              status: 'in-progress',
-              order: progressCounter++,
-              message: 'Analysing Request',
-            } satisfies ProgressAnnotation,
-          });
+          writeProgress('summary', 'in-progress', 'Analysing Request');
 
           // Create a summary of the chat
           console.log(`Messages count: ${processedMessages.length}`);
@@ -192,16 +182,7 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
               }
             },
           });
-          writer.write({
-            type: 'data-progress',
-            data: {
-              type: 'progress',
-              label: 'summary',
-              status: 'complete',
-              order: progressCounter++,
-              message: 'Analysis Complete',
-            } satisfies ProgressAnnotation,
-          });
+          writeProgress('summary', 'complete', 'Analysis Complete');
 
           writer.write({
             type: 'data-chatSummary',
@@ -210,16 +191,7 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
 
           // Update context buffer
           logger.debug('Updating Context Buffer');
-          writer.write({
-            type: 'data-progress',
-            data: {
-              type: 'progress',
-              label: 'context',
-              status: 'in-progress',
-              order: progressCounter++,
-              message: 'Determining Files to Read',
-            } satisfies ProgressAnnotation,
-          });
+          writeProgress('context', 'in-progress', 'Determining Files to Read');
 
           // Select context files
           console.log(`Messages count: ${processedMessages.length}`);
@@ -261,35 +233,22 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
             } as ContextAnnotation,
           });
 
-          writer.write({
-            type: 'data-progress',
-            data: {
-              type: 'progress',
-              label: 'context',
-              status: 'complete',
-              order: progressCounter++,
-              message: 'Code Files Selected',
-            } satisfies ProgressAnnotation,
-          });
+          writeProgress('context', 'complete', 'Code Files Selected');
 
           // logger.debug('Code Files Selected');
         }
 
-        const mcpTools = mcpService.getToolsWithoutExecute({
-          disabledServers: connectorEnabled?.browserUseCloud === true ? [] : ['browser-use-cloud'],
-          disabledTools: Object.entries(body.toolEnabled ?? {})
-            .filter(([, enabled]) => !enabled)
-            .map(([toolName]) => toolName),
-        });
+        const mcpTools =
+          chatMode === 'build' && mcpEnabled
+            ? mcpService.getToolsWithoutExecute({
+                disabledServers: connectorEnabled?.browserUseCloud === true ? [] : ['browser-use-cloud'],
+                disabledTools,
+              })
+            : {};
 
-        const enabledPlugins = body.plugins ?? [];
+        const enabledPlugins = chatMode === 'build' ? (body.plugins ?? []) : [];
 
-        const pluginTools = getPluginTools(
-          enabledPlugins,
-          Object.entries(body.toolEnabled ?? {})
-            .filter(([, enabled]) => !enabled)
-            .map(([toolName]) => toolName),
-        );
+        const pluginTools = getPluginTools(enabledPlugins, disabledTools);
 
         const browserUseToolNames = Object.keys(mcpTools).filter(
           (toolName) => mcpService.getToolServerName(toolName) === 'browser-use-cloud',
@@ -298,13 +257,7 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
         const projectTools =
           chatMode === 'build'
             ? Object.fromEntries(
-                getProjectToolNames(webSearchEnabled).map((name) => [
-                  name,
-                  {
-                    description: projectToolDefinitions[name].description,
-                    inputSchema: jsonSchema(projectToolDefinitions[name].inputSchema as JSONSchema7),
-                  },
-                ]),
+                getProjectToolNames(webSearchEnabled).map((name) => [name, projectToolDefinitions[name]]),
               )
             : {};
 
@@ -337,19 +290,13 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
         const recoveringAgent = agentProgress.status === 'pending';
 
         const notifyRetry = (reason: 'tool-call' | 'provider') => {
-          writer.write({
-            type: 'data-progress',
-            data: {
-              type: 'progress',
-              label: 'response',
-              status: 'in-progress',
-              order: progressCounter++,
-              message:
-                reason === 'tool-call'
-                  ? 'The model missed a required tool call. Retrying the current step; completed work is preserved.'
-                  : 'Provider response stalled. Retrying the current step; completed work is preserved.',
-            } satisfies ProgressAnnotation,
-          });
+          writeProgress(
+            'response',
+            'in-progress',
+            reason === 'tool-call'
+              ? 'The model missed a required tool call. Retrying the current step; completed work is preserved.'
+              : 'Provider response stalled. Retrying the current step; completed work is preserved.',
+          );
         };
 
         const recovery = createAgentStreamRecovery(notifyRetry);
@@ -359,21 +306,17 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
 
         const options: Omit<StreamingOptions, 'messages'> = {
           supabaseConnection: supabase,
-          system: [
-            getWebResearchInstructions({
-              browserUseToolNames,
-              webToolNames: Object.keys(projectTools).filter(
-                (toolName) => toolName === 'web_search' || toolName === 'web_fetch',
-              ),
-            }),
-            getAgentLoopInstructions(agentProgress),
-          ]
-            .filter(Boolean)
-            .join('\n\n'),
+          system: getWebResearchInstructions({
+            browserUseToolNames,
+            webToolNames: Object.keys(projectTools).filter(
+              (toolName) => toolName === 'web_search' || toolName === 'web_fetch',
+            ),
+          }),
 
           ...(hasTools
             ? { tools, ...(agentProgress.status !== 'inactive' ? { prepareStep: agentLoop.prepareStep } : {}) }
             : {}),
+          ...(chatMode === 'build' ? { repairToolCall: repairBuildToolCall } : {}),
 
           /*
            * isStepCount(undefined) can never be true, and supplying it replaces
@@ -397,7 +340,9 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
             }
 
             toolCalls.forEach((toolCall) => {
-              mcpService.processToolCall(toolCall, writer);
+              if (mcpEnabled) {
+                mcpService.processToolCall(toolCall, writer);
+              }
 
               const toolName = toolCall.toolName;
 
@@ -439,7 +384,7 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
               }
             });
           },
-          onEnd: async ({ text: content, finishReason, usage }) => {
+          onEnd: bindAiContext(async ({ text: content, finishReason, usage }) => {
             logger.debug('usage', JSON.stringify(usage));
 
             if (usage) {
@@ -461,16 +406,7 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
                   totalTokens: cumulativeUsage.totalTokens,
                 },
               });
-              writer.write({
-                type: 'data-progress',
-                data: {
-                  type: 'progress',
-                  label: 'response',
-                  status: 'complete',
-                  order: progressCounter++,
-                  message: 'Response Generated',
-                } satisfies ProgressAnnotation,
-              });
+              writeProgress('response', 'complete', 'Response Generated');
               await new Promise((resolve) => setTimeout(resolve, 0));
 
               return;
@@ -512,13 +448,6 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
               designScheme,
               summary,
               messageSliceId,
-
-              /*
-               * Without this the continuation segment produces no activity, so a
-               * slow continuation trips the staleness timeout and triggers a
-               * spurious recovery attempt.
-               */
-              onChunk: observeChunk,
             });
 
             writer.merge(
@@ -530,26 +459,11 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
               }),
             );
 
-            /*
-             * The old code iterated result.fullStream here in parallel with the
-             * merge above. In v7 fullStream is the same stream object, so the
-             * second consumer starved the first. Chunk observation now happens
-             * in onChunk, which fires as the merged consumer reads.
-             */
             return;
-          },
+          }),
         };
 
-        writer.write({
-          type: 'data-progress',
-          data: {
-            type: 'progress',
-            label: 'response',
-            status: 'in-progress',
-            order: progressCounter++,
-            message: 'Generating Response',
-          } satisfies ProgressAnnotation,
-        });
+        writeProgress('response', 'in-progress', 'Generating Response');
 
         const result = await streamText({
           messages: [...processedMessages],
@@ -566,7 +480,6 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
           designScheme,
           summary,
           messageSliceId,
-          onChunk: observeChunk,
         });
 
         writer.merge(

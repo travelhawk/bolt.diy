@@ -1,28 +1,43 @@
 import { useStore } from '@nanostores/react';
 import { motion, type Variants } from 'framer-motion';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Activity, lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import { HistoryItem } from './HistoryItem';
 import { binDates } from './date-binning';
-
-/*
- * Lazy-load the heavy ControlPanel (settings UI).  Most users don't open it on
- * every visit, so keeping it out of the critical-path bundle improves initial
- * load time.
- */
-const LazyControlPanel = lazy(() =>
-  import('~/components/@settings/core/ControlPanel').then((m) => ({ default: m.ControlPanel })),
-);
+import { ControlPanel } from '~/components/@settings/core/ControlPanel';
+import type { TabType } from '~/components/@settings/core/types';
+import { loadTranscript, transcriptModule } from '~/components/chat/load-transcript';
+import { PARTICIPANT_SETTINGS_TABS, useParticipant } from '~/components/classroom/participant/classroom-chat';
 import { Button } from '~/components/ui/Button';
 import { Dialog, DialogButton, DialogDescription, DialogRoot, DialogTitle } from '~/components/ui/Dialog';
-import { DocumentationPanel } from '~/components/ui/DocumentationPanel';
 import { SettingsButton, HelpButton } from '~/components/ui/SettingsButton';
 import { ThemeSwitch } from '~/components/ui/ThemeSwitch';
 import { useSearchFilter } from '~/lib/hooks/useSearchFilter';
-import { db, deleteById, getAll, chatId, type ChatHistoryItem, useChatHistory } from '~/lib/persistence';
+import { t, useT } from '~/lib/i18n';
+import { localeTag } from '~/lib/i18n/format';
+import { getLocale } from '~/lib/i18n/t';
+
+// German UI: de-DE (FR-15). English (plain bolt.diy): the browser default, as upstream.
+const clockLocale = () => (getLocale() === 'de' ? localeTag('de') : undefined);
+import { prefetchComponent } from '~/lib/performance/prefetch';
+import {
+  db,
+  deleteById,
+  getAllChatRecords,
+  chatId,
+  getChatHistoryTitle,
+  invalidateChatCache,
+  migrateChatMessages,
+  type ChatHistoryEntry,
+  useChatHistory,
+} from '~/lib/persistence';
 import { DEFAULT_AVATAR, profileStore } from '~/lib/stores/profile';
 import { classNames } from '~/utils/classNames';
 import { cubicEasingFn } from '~/utils/easings';
+
+const DocumentationPanel = lazy(() =>
+  import('~/components/ui/DocumentationPanel').then((module) => ({ default: module.DocumentationPanel })),
+);
 
 const menuVariants = {
   closed: {
@@ -45,8 +60,10 @@ const menuVariants = {
   },
 } satisfies Variants;
 
+const chatSearchFields = ['description'] satisfies (keyof ChatHistoryEntry)[];
+
 type DialogContent =
-  { type: 'delete'; item: ChatHistoryItem } | { type: 'bulkDelete'; items: ChatHistoryItem[] } | null;
+  { type: 'delete'; item: ChatHistoryEntry } | { type: 'bulkDelete'; items: ChatHistoryEntry[] } | null;
 
 function CurrentDateTime() {
   const [dateTime, setDateTime] = useState(new Date());
@@ -63,35 +80,103 @@ function CurrentDateTime() {
     <div className="flex items-center gap-2 px-4 py-2 text-sm text-gray-600 dark:text-gray-400 border-b border-gray-100 dark:border-gray-800/50">
       <div className="h-4 w-4 i-ph:clock opacity-80" />
       <div className="flex gap-2">
-        <span>{dateTime.toLocaleDateString()}</span>
-        <span>{dateTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+        <span>{dateTime.toLocaleDateString(clockLocale())}</span>
+        <span>{dateTime.toLocaleTimeString(clockLocale(), { hour: '2-digit', minute: '2-digit' })}</span>
       </div>
     </div>
   );
 }
 
+interface ChatHistoryListProps {
+  items: ChatHistoryEntry[];
+  activeChatId: string | undefined;
+  selectionMode: boolean;
+  selectedItems: string[];
+  onToggleSelection: (id: string) => void;
+  onDelete: (content: DialogContent) => void;
+  onHistoryChange: () => void;
+  onOpen: () => void;
+}
+
+const ChatHistoryList = memo(
+  ({
+    items,
+    activeChatId,
+    selectionMode,
+    selectedItems,
+    onToggleSelection,
+    onDelete,
+    onHistoryChange,
+    onOpen,
+  }: ChatHistoryListProps) => {
+    const { duplicateCurrentChat, exportChat } = useChatHistory({ loadHistory: false });
+
+    return binDates(items).map(({ category, items }) => (
+      <div key={category} className="mt-2 first:mt-0 space-y-1">
+        <div className="text-xs font-medium text-bolt-elements-textTertiary sticky top-0 z-1 bg-bolt-elements-background-depth-1 px-4 py-1">
+          {category}
+        </div>
+        <div className="space-y-0.5 pr-1">
+          {items.map((item) => (
+            <HistoryItem
+              key={item.id}
+              item={item}
+              activeChatId={activeChatId}
+              exportChat={exportChat}
+              onDelete={() => onDelete({ type: 'delete', item })}
+              onOpen={onOpen}
+              onDuplicate={async () => {
+                await duplicateCurrentChat(item.id);
+                onHistoryChange();
+              }}
+              selectionMode={selectionMode}
+              isSelected={selectedItems.includes(item.id)}
+              onToggleSelection={onToggleSelection}
+            />
+          ))}
+        </div>
+      </div>
+    ));
+  },
+);
+
 export const Menu = () => {
-  const { duplicateCurrentChat, exportChat } = useChatHistory({ loadHistory: false });
+  const tr = useT();
+  const activeChatId = useStore(chatId);
   const menuRef = useRef<HTMLDivElement>(null);
-  const [list, setList] = useState<ChatHistoryItem[]>([]);
+  const [list, setList] = useState<ChatHistoryEntry[]>([]);
   const [open, setOpen] = useState(false);
   const [dialogContent, setDialogContent] = useState<DialogContent>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isDocumentationOpen, setIsDocumentationOpen] = useState(false);
-  const [settingsInitialTab, setSettingsInitialTab] = useState<string | undefined>(undefined);
+  const [settingsInitialTab, setSettingsInitialTab] = useState<TabType>();
   const profile = useStore(profileStore);
+  const participant = useParticipant(); // Code-Raum: show the participant name; settings limited to own accounts
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
+  const closeSidebar = useCallback(() => setOpen(false), []);
 
   const { filteredItems: filteredList, handleSearchChange } = useSearchFilter({
     items: list,
-    searchFields: ['description'],
+    searchFields: chatSearchFields,
   });
 
   const loadEntries = useCallback(() => {
     if (db) {
-      getAll(db)
-        .then((list) => list.filter((item) => item.urlId && item.description))
+      getAllChatRecords(db)
+        .then((list) => {
+          const publicIds = new Set(list.map((item) => item.urlId));
+
+          return list
+            .filter((item) => item.messages?.length > 0)
+            .map((item) => ({
+              id: item.id,
+              urlId: item.urlId || item.id,
+              useRecordId: !item.urlId && publicIds.has(item.id),
+              timestamp: item.timestamp,
+              description: item.description?.trim() ? item.description : getChatHistoryTitle(migrateChatMessages(item)),
+            }));
+        })
         .then(setList)
         .catch((error) => toast.error(error.message));
     }
@@ -114,13 +199,14 @@ export const Menu = () => {
 
       // Delete the chat from the database
       await deleteById(db, id);
+      invalidateChatCache();
       console.log('Successfully deleted chat:', id);
     },
     [db],
   );
 
   const deleteItem = useCallback(
-    (event: React.UIEvent, item: ChatHistoryItem) => {
+    (event: React.UIEvent, item: ChatHistoryEntry) => {
       event.preventDefault();
       event.stopPropagation();
 
@@ -129,7 +215,7 @@ export const Menu = () => {
 
       deleteChat(item.id)
         .then(() => {
-          toast.success('Chat deleted successfully', {
+          toast.success(t('Chat deleted successfully'), {
             position: 'bottom-right',
             autoClose: 3000,
           });
@@ -145,7 +231,7 @@ export const Menu = () => {
         })
         .catch((error) => {
           console.error('Failed to delete chat:', error);
-          toast.error('Failed to delete conversation', {
+          toast.error(t('Failed to delete conversation'), {
             position: 'bottom-right',
             autoClose: 3000,
           });
@@ -190,11 +276,22 @@ export const Menu = () => {
 
       // Show appropriate toast message
       if (errors.length === 0) {
-        toast.success(`${deletedCount} chat${deletedCount === 1 ? '' : 's'} deleted successfully`);
+        toast.success(
+          deletedCount === 1
+            ? t('1 chat deleted successfully')
+            : t('{count} chats deleted successfully', { count: deletedCount }),
+        );
       } else {
-        toast.warning(`Deleted ${deletedCount} of ${itemsToDeleteIds.length} chats. ${errors.length} failed.`, {
-          autoClose: 5000,
-        });
+        toast.warning(
+          t('Deleted {deleted} of {total} chats. {failed} failed.', {
+            deleted: deletedCount,
+            total: itemsToDeleteIds.length,
+            failed: errors.length,
+          }),
+          {
+            autoClose: 5000,
+          },
+        );
       }
 
       // Reload the list after all deletions
@@ -237,14 +334,14 @@ export const Menu = () => {
 
   const handleBulkDeleteClick = useCallback(() => {
     if (selectedItems.length === 0) {
-      toast.info('Select at least one chat to delete');
+      toast.info(t('Select at least one chat to delete'));
       return;
     }
 
     const selectedChats = list.filter((item) => selectedItems.includes(item.id));
 
     if (selectedChats.length === 0) {
-      toast.error('Could not find selected chats');
+      toast.error(t('Could not find selected chats'));
       return;
     }
 
@@ -276,7 +373,13 @@ export const Menu = () => {
     if (open) {
       loadEntries();
     }
-  }, [open, loadEntries]);
+  }, [open, loadEntries, activeChatId]);
+
+  useEffect(() => {
+    if (open && list.length > 0 && !transcriptModule.get().component) {
+      prefetchComponent(() => loadTranscript().catch(() => undefined));
+    }
+  }, [open, list.length]);
 
   // Exit selection mode when sidebar is closed
   useEffect(() => {
@@ -328,11 +431,6 @@ export const Menu = () => {
     };
   }, []);
 
-  const handleDuplicate = async (id: string) => {
-    await duplicateCurrentChat(id);
-    loadEntries(); // Reload the list after duplication
-  };
-
   const handleSettingsClick = () => {
     setIsSettingsOpen(true);
     setOpen(false);
@@ -357,10 +455,10 @@ export const Menu = () => {
         variants={menuVariants}
         style={{ width: '340px' }}
         className={classNames(
-          'flex selection-accent flex-col side-menu fixed top-0 h-full rounded-r-2xl',
+          'selection-accent flex-col side-menu fixed top-0 h-full rounded-r-2xl',
           'bg-bolt-elements-background-depth-1 border-r border-bolt-elements-borderColor',
-          'shadow-sm text-sm',
-          isSettingsOpen ? 'z-40' : 'z-sidebar',
+          'shadow-sm text-sm z-sidebar',
+          isSettingsOpen ? 'hidden' : 'flex',
         )}
       >
         <div className="h-12 flex items-center justify-between px-4 border-b border-bolt-elements-borderColor bg-bolt-elements-background-depth-2 rounded-tr-2xl">
@@ -368,12 +466,12 @@ export const Menu = () => {
           <div className="flex items-center gap-3">
             <HelpButton onClick={() => setIsDocumentationOpen(true)} />
             <span className="font-medium text-sm text-bolt-elements-textPrimary truncate">
-              {profile?.username || 'Guest User'}
+              {participant?.participant.name || profile?.username || tr('Guest User')}
             </span>
             <div className="flex items-center justify-center w-[32px] h-[32px] overflow-hidden bg-bolt-elements-background-depth-3 text-bolt-elements-textSecondary rounded-full shrink-0">
               <img
                 src={profile?.avatar || DEFAULT_AVATAR}
-                alt={profile?.username || 'User'}
+                alt={profile?.username || tr('User')}
                 className="w-full h-full object-cover"
                 loading="eager"
                 decoding="sync"
@@ -390,17 +488,17 @@ export const Menu = () => {
                 className="flex-1 flex gap-2 items-center bg-purple-50 dark:bg-purple-500/10 text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-500/20 rounded-lg px-4 py-2 transition-colors"
               >
                 <span className="inline-block i-ph:plus-circle h-4 w-4" />
-                <span className="text-sm font-medium">Start new chat</span>
+                <span className="text-sm font-medium">{tr('Start new chat')}</span>
               </a>
               <button
                 onClick={toggleSelectionMode}
                 className={classNames(
                   'flex gap-1 items-center rounded-lg px-3 py-2 transition-colors',
                   selectionMode
-                    ? 'bg-purple-600 dark:bg-purple-500 text-white border border-purple-700 dark:border-purple-600'
+                    ? 'bg-purple-600 dark:bg-purple-500 text-accent-on border border-purple-700 dark:border-purple-600'
                     : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700',
                 )}
-                aria-label={selectionMode ? 'Exit selection mode' : 'Enter selection mode'}
+                aria-label={selectionMode ? tr('Exit selection mode') : tr('Enter selection mode')}
               >
                 <span className={selectionMode ? 'i-ph:x h-4 w-4' : 'i-ph:check-square h-4 w-4'} />
               </button>
@@ -412,18 +510,18 @@ export const Menu = () => {
               <input
                 className="w-full bg-bolt-elements-background-depth-2 relative pl-9 pr-3 py-2 rounded-lg focus:outline-none focus:ring-1 focus:ring-bolt-elements-borderColorActive/50 text-sm text-bolt-elements-textPrimary placeholder-bolt-elements-textTertiary border border-bolt-elements-borderColor"
                 type="search"
-                placeholder="Search chats..."
+                placeholder={tr('Search chats...')}
                 onChange={handleSearchChange}
-                aria-label="Search chats"
+                aria-label={tr('Search chats')}
               />
             </div>
           </div>
           <div className="flex items-center justify-between text-sm px-4 py-2">
-            <div className="font-medium text-gray-600 dark:text-gray-400">Your Chats</div>
+            <div className="font-medium text-gray-600 dark:text-gray-400">{tr('Your Chats')}</div>
             {selectionMode && (
               <div className="flex items-center gap-2">
                 <Button variant="ghost" size="sm" onClick={selectAll}>
-                  {selectedItems.length === filteredList.length ? 'Deselect all' : 'Select all'}
+                  {selectedItems.length === filteredList.length ? tr('Deselect all') : tr('Select all')}
                 </Button>
                 <Button
                   variant="destructive"
@@ -431,7 +529,7 @@ export const Menu = () => {
                   onClick={handleBulkDeleteClick}
                   disabled={selectedItems.length === 0}
                 >
-                  Delete selected
+                  {tr('Delete selected')}
                 </Button>
               </div>
             )}
@@ -439,54 +537,42 @@ export const Menu = () => {
           <div className="flex-1 overflow-auto modern-scrollbar px-3 pb-3">
             {filteredList.length === 0 && (
               <div className="px-4 text-gray-500 dark:text-gray-400 text-sm">
-                {list.length === 0 ? 'No previous conversations' : 'No matches found'}
+                {list.length === 0 ? tr('No previous conversations') : tr('No matches found')}
               </div>
             )}
             <DialogRoot open={dialogContent !== null}>
-              {binDates(filteredList).map(({ category, items }) => (
-                <div key={category} className="mt-2 first:mt-0 space-y-1">
-                  <div className="text-xs font-medium text-bolt-elements-textTertiary sticky top-0 z-1 bg-bolt-elements-background-depth-1 px-4 py-1">
-                    {category}
-                  </div>
-                  <div className="space-y-0.5 pr-1">
-                    {items.map((item) => (
-                      <HistoryItem
-                        key={item.id}
-                        item={item}
-                        exportChat={exportChat}
-                        onDelete={(event) => {
-                          event.preventDefault();
-                          event.stopPropagation();
-                          console.log('Delete triggered for item:', item);
-                          setDialogContentWithLogging({ type: 'delete', item });
-                        }}
-                        onDuplicate={() => handleDuplicate(item.id)}
-                        selectionMode={selectionMode}
-                        isSelected={selectedItems.includes(item.id)}
-                        onToggleSelection={toggleItemSelection}
-                      />
-                    ))}
-                  </div>
-                </div>
-              ))}
+              <Activity mode={open ? 'visible' : 'hidden'}>
+                <ChatHistoryList
+                  items={filteredList}
+                  activeChatId={activeChatId}
+                  selectionMode={selectionMode}
+                  selectedItems={selectedItems}
+                  onToggleSelection={toggleItemSelection}
+                  onDelete={setDialogContentWithLogging}
+                  onHistoryChange={loadEntries}
+                  onOpen={closeSidebar}
+                />
+              </Activity>
               <Dialog onBackdrop={closeDialog} onClose={closeDialog}>
                 {dialogContent?.type === 'delete' && (
                   <>
                     <div className="p-6 bg-bolt-elements-background-depth-1">
-                      <DialogTitle className="text-bolt-elements-textPrimary">Delete Chat?</DialogTitle>
-                      <DialogDescription className="mt-2 text-bolt-elements-textSecondary">
-                        <p>
-                          You are about to delete{' '}
-                          <span className="font-medium text-bolt-elements-textPrimary">
-                            {dialogContent.item.description}
-                          </span>
-                        </p>
-                        <p className="mt-2">Are you sure you want to delete this chat?</p>
+                      <DialogTitle className="text-bolt-elements-textPrimary">{tr('Delete Chat?')}</DialogTitle>
+                      <DialogDescription asChild>
+                        <div className="mt-2 text-sm text-bolt-elements-textSecondary">
+                          <p>
+                            {tr('You are about to delete')}{' '}
+                            <span className="font-medium text-bolt-elements-textPrimary">
+                              {dialogContent.item.description}
+                            </span>
+                          </p>
+                          <p className="mt-2">{tr('Are you sure you want to delete this chat?')}</p>
+                        </div>
                       </DialogDescription>
                     </div>
                     <div className="flex justify-end gap-3 px-6 py-4 bg-bolt-elements-background-depth-2 border-t border-bolt-elements-borderColor">
                       <DialogButton type="secondary" onClick={closeDialog}>
-                        Cancel
+                        {tr('Cancel')}
                       </DialogButton>
                       <DialogButton
                         type="danger"
@@ -496,7 +582,7 @@ export const Menu = () => {
                           closeDialog();
                         }}
                       >
-                        Delete
+                        {tr('Delete')}
                       </DialogButton>
                     </div>
                   </>
@@ -504,27 +590,32 @@ export const Menu = () => {
                 {dialogContent?.type === 'bulkDelete' && (
                   <>
                     <div className="p-6 bg-bolt-elements-background-depth-1">
-                      <DialogTitle className="text-bolt-elements-textPrimary">Delete Selected Chats?</DialogTitle>
-                      <DialogDescription className="mt-2 text-bolt-elements-textSecondary">
-                        <p>
-                          You are about to delete {dialogContent.items.length}{' '}
-                          {dialogContent.items.length === 1 ? 'chat' : 'chats'}:
-                        </p>
-                        <div className="mt-2 max-h-32 overflow-auto border border-bolt-elements-borderColor rounded-md bg-bolt-elements-background-depth-2 p-2">
-                          <ul className="list-disc pl-5 space-y-1">
-                            {dialogContent.items.map((item) => (
-                              <li key={item.id} className="text-sm">
-                                <span className="font-medium text-bolt-elements-textPrimary">{item.description}</span>
-                              </li>
-                            ))}
-                          </ul>
+                      <DialogTitle className="text-bolt-elements-textPrimary">
+                        {tr('Delete Selected Chats?')}
+                      </DialogTitle>
+                      <DialogDescription asChild>
+                        <div className="mt-2 text-sm text-bolt-elements-textSecondary">
+                          <p>
+                            {dialogContent.items.length === 1
+                              ? tr('You are about to delete 1 chat:')
+                              : tr('You are about to delete {count} chats:', { count: dialogContent.items.length })}
+                          </p>
+                          <div className="mt-2 max-h-32 overflow-auto border border-bolt-elements-borderColor rounded-md bg-bolt-elements-background-depth-2 p-2">
+                            <ul className="list-disc pl-5 space-y-1">
+                              {dialogContent.items.map((item) => (
+                                <li key={item.id} className="text-sm">
+                                  <span className="font-medium text-bolt-elements-textPrimary">{item.description}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                          <p className="mt-3">{tr('Are you sure you want to delete these chats?')}</p>
                         </div>
-                        <p className="mt-3">Are you sure you want to delete these chats?</p>
                       </DialogDescription>
                     </div>
                     <div className="flex justify-end gap-3 px-6 py-4 bg-bolt-elements-background-depth-2 border-t border-bolt-elements-borderColor">
                       <DialogButton type="secondary" onClick={closeDialog}>
-                        Cancel
+                        {tr('Cancel')}
                       </DialogButton>
                       <DialogButton
                         type="danger"
@@ -539,7 +630,7 @@ export const Menu = () => {
                           closeDialog();
                         }}
                       >
-                        Delete
+                        {tr('Delete')}
                       </DialogButton>
                     </div>
                   </>
@@ -568,16 +659,24 @@ export const Menu = () => {
             'hover:bg-bolt-elements-background-depth-2',
             'transition-colors',
           )}
-          aria-label="Open sidebar"
+          aria-label={tr('Open sidebar')}
         >
           <div className="i-ph:caret-right text-gray-500 dark:text-gray-400" />
         </button>
       )}
 
-      <Suspense fallback={null}>
-        <LazyControlPanel open={isSettingsOpen} onClose={handleSettingsClose} initialTab={settingsInitialTab as any} />
-      </Suspense>
-      <DocumentationPanel open={isDocumentationOpen} onClose={() => setIsDocumentationOpen(false)} />
+      <ControlPanel
+        open={isSettingsOpen}
+        onClose={handleSettingsClose}
+        initialTab={settingsInitialTab}
+        onOpenDocs={() => setIsDocumentationOpen(true)}
+        allowedTabs={participant ? PARTICIPANT_SETTINGS_TABS : undefined}
+      />
+      {isDocumentationOpen && (
+        <Suspense fallback={null}>
+          <DocumentationPanel open={isDocumentationOpen} onClose={() => setIsDocumentationOpen(false)} />
+        </Suspense>
+      )}
     </>
   );
 };

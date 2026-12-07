@@ -2,6 +2,7 @@ import type { UIMessage } from 'ai';
 import React, { useState } from 'react';
 import { toast } from 'react-toastify';
 import { Button } from '~/components/ui/Button';
+import { useT } from '~/lib/i18n';
 import { logStore } from '~/lib/stores/logs'; // Assuming logStore is imported from this location
 import { classNames } from '~/utils/classNames';
 import { MAX_FILES, isBinaryFile, shouldIncludeFile } from '~/utils/fileUtils';
@@ -13,6 +14,7 @@ interface ImportFolderButtonProps {
 }
 
 export const ImportFolderButton: React.FC<ImportFolderButtonProps> = ({ className, importChat }) => {
+  const t = useT();
   const [isLoading, setIsLoading] = useState(false);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -28,7 +30,7 @@ export const ImportFolderButton: React.FC<ImportFolderButtonProps> = ({ classNam
     if (filteredFiles.length === 0) {
       const error = new Error('No valid files found');
       logStore.logError('File import failed - no valid files', error, { folderName: 'Unknown Folder' });
-      toast.error('No files found in the selected folder');
+      toast.error(t('No files found in the selected folder'));
 
       return;
     }
@@ -40,7 +42,10 @@ export const ImportFolderButton: React.FC<ImportFolderButtonProps> = ({ classNam
         maxFiles: MAX_FILES,
       });
       toast.error(
-        `This folder contains ${filteredFiles.length.toLocaleString()} files. This product is not yet optimized for very large projects. Please select a folder with fewer than ${MAX_FILES.toLocaleString()} files.`,
+        t(
+          'This folder contains {count} files. This product is not yet optimized for very large projects. Please select a folder with fewer than {max} files.',
+          { count: filteredFiles.length.toLocaleString(), max: MAX_FILES.toLocaleString() },
+        ),
       );
 
       return;
@@ -49,7 +54,7 @@ export const ImportFolderButton: React.FC<ImportFolderButtonProps> = ({ classNam
     const folderName = filteredFiles[0]?.webkitRelativePath.split('/')[0] || 'Unknown Folder';
     setIsLoading(true);
 
-    const loadingToast = toast.loading(`Importing ${folderName}...`);
+    const loadingToast = toast.loading(t('Importing {name}...', { name: folderName }));
 
     try {
       const fileChecks = await Promise.all(
@@ -68,7 +73,7 @@ export const ImportFolderButton: React.FC<ImportFolderButtonProps> = ({ classNam
       if (textFiles.length === 0) {
         const error = new Error('No text files found');
         logStore.logError('File import failed - no text files', error, { folderName });
-        toast.error('No text files found in the selected folder');
+        toast.error(t('No text files found in the selected folder'));
 
         return;
       }
@@ -78,7 +83,7 @@ export const ImportFolderButton: React.FC<ImportFolderButtonProps> = ({ classNam
           folderName,
           binaryCount: binaryFilePaths.length,
         });
-        toast.info(`Skipping ${binaryFilePaths.length} binary files`);
+        toast.info(t('Skipping {count} binary files', { count: binaryFilePaths.length }));
       }
 
       const messages = await createChatFromFolder(textFiles, binaryFilePaths, folderName);
@@ -92,11 +97,11 @@ export const ImportFolderButton: React.FC<ImportFolderButtonProps> = ({ classNam
         textFileCount: textFiles.length,
         binaryFileCount: binaryFilePaths.length,
       });
-      toast.success('Folder imported successfully');
+      toast.success(t('Folder imported successfully'));
     } catch (error) {
       logStore.logError('Failed to import folder', error, { folderName });
       console.error('Failed to import folder:', error);
-      toast.error('Failed to import folder');
+      toast.error(t('Failed to import folder'));
     } finally {
       setIsLoading(false);
       toast.dismiss(loadingToast);
@@ -120,7 +125,7 @@ export const ImportFolderButton: React.FC<ImportFolderButtonProps> = ({ classNam
           const input = document.getElementById('folder-import');
           input?.click();
         }}
-        title="Import Folder"
+        title={t('Import Folder')}
         variant="default"
         size="lg"
         className={classNames(
@@ -135,7 +140,7 @@ export const ImportFolderButton: React.FC<ImportFolderButtonProps> = ({ classNam
         disabled={isLoading}
       >
         <span className="i-ph:upload-simple w-4 h-4" />
-        {isLoading ? 'Importing...' : 'Import Folder'}
+        {isLoading ? t('Importing...') : t('Import Folder')}
       </Button>
     </>
   );

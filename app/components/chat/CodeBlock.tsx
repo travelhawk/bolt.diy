@@ -1,15 +1,14 @@
 import { memo, useEffect, useState } from 'react';
-import { bundledLanguages, codeToHtml, type BundledLanguage } from 'shiki';
+import type { BundledLanguage } from 'shiki';
 import styles from './CodeBlock.module.scss';
+import { useT } from '~/lib/i18n';
+import { sanitizeCodeHtml } from '~/lib/security/sanitize';
 import { classNames } from '~/utils/classNames';
 import { createScopedLogger } from '~/utils/logger';
+import { highlightCode } from '~/utils/syntax-highlighter-client';
 
 const logger = createScopedLogger('CodeBlock');
 
-/**
- * Languages shiki handles without a bundled grammar, so they are absent from `bundledLanguages`
- * but still valid inputs to `codeToHtml`. Replaces shiki's removed `SpecialLanguage` / `isSpecialLang`.
- */
 const SPECIAL_LANGUAGES = ['ansi', 'plaintext', 'plain', 'text', 'txt'];
 type SpecialLanguage = (typeof SPECIAL_LANGUAGES)[number];
 
@@ -47,6 +46,7 @@ export const CodeBlock = memo(
     disableCopy = false,
     isStreaming = false,
   }: CodeBlockProps) => {
+    const t = useT();
     const [html, setHTML] = useState<string | undefined>(undefined);
     const [copied, setCopied] = useState(false);
 
@@ -76,23 +76,32 @@ export const CodeBlock = memo(
         setHTML(
           `<pre class="shiki" style="background-color:var(--shiki-bg,#1e1e1e);color:var(--shiki-fg,#d4d4d4);padding:1em;border-radius:0.5em;overflow-x:auto"><code>${escapeHtml(code)}</code></pre>`,
         );
-        return;
+        return undefined;
       }
 
-      let effectiveLanguage = language;
-
-      if (language && !isSpecialLanguage(language) && !(language in bundledLanguages)) {
-        logger.warn(`Unsupported language '${language}', falling back to plaintext`);
-        effectiveLanguage = 'plaintext';
+      if (isSpecialLanguage(language)) {
+        setHTML(`<pre><code>${escapeHtml(code)}</code></pre>`);
+        return undefined;
       }
 
+      const effectiveLanguage: BundledLanguage = language;
       logger.trace(`Language = ${effectiveLanguage}`);
 
-      const processCode = async () => {
-        setHTML(await codeToHtml(code, { lang: effectiveLanguage, theme }));
-      };
+      let cancelled = false;
 
-      processCode();
+      highlightCode(code, effectiveLanguage, theme)
+        .then((highlightedCode) => {
+          if (!cancelled) {
+            setHTML(highlightedCode);
+          }
+        })
+        .catch((error: unknown) => {
+          logger.error('Failed to highlight code', error);
+        });
+
+      return () => {
+        cancelled = true;
+      };
     }, [code, language, theme, isStreaming]);
 
     return (
@@ -109,20 +118,26 @@ export const CodeBlock = memo(
           {!disableCopy && (
             <button
               className={classNames(
-                'flex items-center bg-accent-500 p-[6px] justify-center before:bg-white before:rounded-l-md before:text-gray-500 before:border-r before:border-gray-300 rounded-md transition-theme',
+                'flex items-center bg-accent-500 text-accent-on p-[6px] justify-center before:bg-white before:rounded-l-md before:text-gray-500 before:border-r before:border-gray-300 rounded-md transition-theme',
                 {
                   'before:opacity-0': !copied,
                   'before:opacity-100': copied,
                 },
               )}
-              title="Copy Code"
+              title={t('Copy Code')}
               onClick={() => copyToClipboard()}
             >
               <div className="i-ph:clipboard-text-duotone"></div>
             </button>
           )}
         </div>
-        <div dangerouslySetInnerHTML={{ __html: html ?? '' }}></div>
+        {html === undefined ? (
+          <pre className="shiki">
+            <code>{code}</code>
+          </pre>
+        ) : (
+          <div dangerouslySetInnerHTML={{ __html: sanitizeCodeHtml(html) }} />
+        )}
       </div>
     );
   },

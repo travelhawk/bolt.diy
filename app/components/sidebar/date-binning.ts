@@ -1,9 +1,17 @@
-import { format, isAfter, isThisWeek, isThisYear, isToday, isYesterday, subDays } from 'date-fns';
-import type { ChatHistoryItem } from '~/lib/persistence';
+import { format } from 'date-fns/format';
+import { isAfter } from 'date-fns/isAfter';
+import { isThisWeek } from 'date-fns/isThisWeek';
+import { isThisYear } from 'date-fns/isThisYear';
+import { isToday } from 'date-fns/isToday';
+import { isYesterday } from 'date-fns/isYesterday';
+import { de } from 'date-fns/locale/de';
+import { subDays } from 'date-fns/subDays';
+import { getLocale, t } from '~/lib/i18n/t';
+import type { ChatHistoryEntry } from '~/lib/persistence';
 
-type Bin = { category: string; items: ChatHistoryItem[] };
+type Bin = { category: string; items: ChatHistoryEntry[] };
 
-export function binDates(_list: ChatHistoryItem[]) {
+export function binDates(_list: ChatHistoryEntry[]) {
   const list = _list.toSorted((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
 
   const binLookup: Record<string, Bin> = {};
@@ -30,30 +38,32 @@ export function binDates(_list: ChatHistoryItem[]) {
 }
 
 function dateCategory(date: Date) {
+  const locale = getLocale() === 'de' ? { locale: de } : undefined;
+
   if (isToday(date)) {
-    return 'Today';
+    return t('Today');
   }
 
   if (isYesterday(date)) {
-    return 'Yesterday';
+    return t('Yesterday');
   }
 
   if (isThisWeek(date)) {
     // e.g., "Mon" instead of "Monday"
-    return format(date, 'EEE');
+    return format(date, 'EEE', locale);
   }
 
   const thirtyDaysAgo = subDays(new Date(), 30);
 
   if (isAfter(date, thirtyDaysAgo)) {
-    return 'Past 30 Days';
+    return t('Past 30 Days');
   }
 
   if (isThisYear(date)) {
     // e.g., "Jan" instead of "January"
-    return format(date, 'LLL');
+    return format(date, 'LLL', locale);
   }
 
   // e.g., "Jan 2023" instead of "January 2023"
-  return format(date, 'LLL yyyy');
+  return format(date, 'LLL yyyy', locale);
 }

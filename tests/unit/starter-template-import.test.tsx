@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StarterTemplateImport } from '~/components/chat/StarterTemplateImport.client';
 import StarterTemplates from '~/components/chat/StarterTemplates';
+import { getLocale, setLocale, type Locale } from '~/lib/i18n/t';
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
@@ -30,7 +31,12 @@ vi.mock('~/utils/constants', () => ({
 }));
 
 describe('homepage starter project import', () => {
+  // Upstream strings are asserted in English (CLASSROOM_MODE=off renders English).
+  let previousLocale: Locale;
+
   beforeEach(() => {
+    previousLocale = getLocale();
+    setLocale('en');
     vi.clearAllMocks();
     mocks.searchParams = new URLSearchParams('template=Vite React');
     mocks.createChatFromMessages.mockResolvedValue('react-starter');
@@ -46,6 +52,7 @@ describe('homepage starter project import', () => {
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
+    setLocale(previousLocale);
   });
 
   it('routes the homepage icon to template creation instead of Git cloning', () => {
@@ -59,6 +66,7 @@ describe('homepage starter project import', () => {
     render(<StarterTemplateImport />);
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/chat/react-starter', { replace: true }));
     expect(mocks.getTemplates).toHaveBeenCalledWith('Vite React', 'React starter', expect.any(AbortSignal));
+
     const [database, title, messages] = mocks.createChatFromMessages.mock.calls[0];
     expect(database).toBe(mocks.db);
     expect(title).toBe('React starter');
@@ -110,6 +118,7 @@ describe('homepage starter project import', () => {
           resolveTemplate = resolve;
         }),
     );
+
     const { unmount } = render(<StarterTemplateImport />);
     unmount();
     await act(async () => {

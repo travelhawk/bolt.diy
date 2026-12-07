@@ -1,4 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
+import { CLASSROOM_ERROR_TYPES } from '~/components/classroom/participant/classroom-chat';
+import { t } from '~/lib/i18n';
 import type { LlmErrorAlertType } from '~/types/actions';
 import { classNames } from '~/utils/classNames';
 
@@ -17,7 +19,14 @@ export default function LlmErrorAlert({ alert, clearAlert }: Props) {
       case 'rate_limit':
         return 'i-ph:clock-duotone';
       case 'quota':
+      case 'budget':
         return 'i-ph:warning-circle-duotone';
+      case 'room_closed':
+        return 'i-ph:lock-duotone';
+      case 'session':
+        return 'i-ph:sign-in-duotone';
+      case 'ai_unavailable':
+        return 'i-ph:cloud-slash-duotone';
       default:
         return 'i-ph:warning-duotone';
     }
@@ -26,15 +35,22 @@ export default function LlmErrorAlert({ alert, clearAlert }: Props) {
   const getErrorMessage = () => {
     switch (errorType) {
       case 'authentication':
-        return `Authentication failed with ${provider}. Please check your API key.`;
+        return t('Authentication failed with {provider}. Please check your API key.', { provider: provider ?? '' });
       case 'rate_limit':
-        return `Rate limit exceeded for ${provider}. Please wait before retrying.`;
+        return provider
+          ? t('Rate limit exceeded for {provider}. Please wait before retrying.', { provider })
+          : t('Too many requests. Please wait a moment and try again.');
       case 'quota':
-        return `Quota exceeded for ${provider}. Please check your account limits.`;
+        return t('Quota exceeded for {provider}. Please check your account limits.', { provider: provider ?? '' });
       default:
-        return 'An error occurred while processing your request.';
+        return t('An error occurred while processing your request.');
     }
   };
+
+  // Code-Raum alerts carry a German server message: show it as the main text, without "details".
+  const classroomAlert = !provider || (errorType !== undefined && CLASSROOM_ERROR_TYPES.has(errorType));
+  const mainText = classroomAlert && description ? description : getErrorMessage();
+  const details = classroomAlert ? '' : description;
 
   return (
     <AnimatePresence>
@@ -62,7 +78,7 @@ export default function LlmErrorAlert({ alert, clearAlert }: Props) {
               transition={{ delay: 0.1 }}
               className="text-sm font-medium text-bolt-elements-textPrimary"
             >
-              {title}
+              {t(title)}
             </motion.h3>
 
             <motion.div
@@ -71,11 +87,11 @@ export default function LlmErrorAlert({ alert, clearAlert }: Props) {
               transition={{ delay: 0.2 }}
               className="mt-2 text-sm text-bolt-elements-textSecondary"
             >
-              <p>{getErrorMessage()}</p>
+              <p>{mainText}</p>
 
-              {description && (
+              {details && (
                 <div className="text-xs text-bolt-elements-textSecondary p-2 bg-bolt-elements-background-depth-3 rounded mt-4 mb-4">
-                  Error Details: {description}
+                  {t('Error details:')} {details}
                 </div>
               )}
             </motion.div>
@@ -87,6 +103,14 @@ export default function LlmErrorAlert({ alert, clearAlert }: Props) {
               transition={{ delay: 0.3 }}
             >
               <div className="flex gap-2">
+                {errorType === 'session' && (
+                  <a
+                    href="/start"
+                    className="px-2 py-1.5 rounded-md text-sm font-medium bg-accent-500 text-accent-on hover:bg-accent-600"
+                  >
+                    {t('Join again')}
+                  </a>
+                )}
                 <button
                   onClick={clearAlert}
                   className={classNames(
@@ -97,7 +121,7 @@ export default function LlmErrorAlert({ alert, clearAlert }: Props) {
                     'text-bolt-elements-button-secondary-text',
                   )}
                 >
-                  Dismiss
+                  {t('Dismiss')}
                 </button>
               </div>
             </motion.div>

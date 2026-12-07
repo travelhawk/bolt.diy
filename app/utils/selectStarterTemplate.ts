@@ -1,6 +1,7 @@
 import ignore from 'ignore';
 import { STARTER_TEMPLATES } from './constants';
 import { createCommandActionsString, detectProjectCommands } from './projectCommands';
+import { t } from '~/lib/i18n/t';
 import type { ProviderInfo } from '~/types/model';
 
 export const selectStarterTemplate = async (options: { message: string; model?: string; provider?: ProviderInfo }) => {
@@ -125,7 +126,7 @@ export async function getTemplates(templateName: string, title?: string, signal?
   }
 
   const assistantMessage = `
-Bolt is initializing your project with the required files using the ${template.name} template.
+${t('Bolt is initializing your project with the required files using the {template} template.', { template: template.name })}
 <boltArtifact id="imported-files" title="${title || 'Create initial files'}" type="bundled">
 ${filesToImport.files
   .map(
@@ -188,7 +189,7 @@ If you need to make changes to functionality, create new files instead of modify
 
   userMessage += `
 ---
-The template files are now in the active project. Inspect and patch only the relevant existing files, and create new files when needed. Use project_patch_file for targeted edits. A full replacement with project_write_file requires replacementReason explaining why a patch is insufficient.
+The template files are now in the active project. Read relevant existing files with numbered: true, then edit them using project_replace_lines with startLine, endLine, and the read revision as expectedRevision. Use project_write_file to create a file or replace its complete contents.
 ---
 Now that the Template is imported please continue with my original request
 

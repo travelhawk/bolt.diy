@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useMemo, useState } from 'react';
 import { isServerAgentTool } from '~/lib/common/agentLoop';
+import { useT } from '~/lib/i18n';
 import {
   getMessageParts,
   getToolCallId,
@@ -23,6 +24,7 @@ export function ToolApprovalTray({
   messages?: ApprovalMessage[];
   addToolOutput: ToolOutputHandler;
 }) {
+  const t = useT();
   const fullAccess = useToolAccessStore((state) => state.mode === 'full-access');
   const [respondingIds, setRespondingIds] = useState<Set<string>>(new Set());
 
@@ -63,9 +65,9 @@ export function ToolApprovalTray({
           exit={{ opacity: 0, y: 24, height: 0 }}
           transition={{ duration: 0.2 }}
           className="overflow-hidden rounded-lg border border-bolt-elements-borderColor bg-bolt-elements-background-depth-2 shadow-lg"
-          aria-label="Tool approval requests"
+          aria-label={t('Tool approval requests')}
         >
-          <div className="px-3 py-2 text-sm text-bolt-elements-textSecondary">Accept these tool requests?</div>
+          <div className="px-3 py-2 text-sm text-bolt-elements-textSecondary">{t('Accept these tool requests?')}</div>
           <ul className="divide-y divide-bolt-elements-borderColor">
             {pending.map((tool) => {
               const responding = respondingIds.has(tool.id);
@@ -86,15 +88,15 @@ export function ToolApprovalTray({
                       onClick={() => respond(tool, false)}
                       className="rounded-md border border-bolt-elements-borderColor px-3 py-1.5 text-xs text-bolt-elements-textSecondary hover:text-bolt-elements-textPrimary disabled:opacity-50"
                     >
-                      Reject
+                      {t('Reject')}
                     </button>
                     <button
                       type="button"
                       disabled={responding}
                       onClick={() => respond(tool, true)}
-                      className="rounded-md bg-accent-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-600 disabled:opacity-50"
+                      className="rounded-md bg-accent-500 px-3 py-1.5 text-xs font-medium text-accent-on hover:bg-accent-600 disabled:opacity-50"
                     >
-                      {responding ? 'Sending…' : 'Accept'}
+                      {responding ? t('Sending…') : t('Accept')}
                     </button>
                   </div>
                 </li>

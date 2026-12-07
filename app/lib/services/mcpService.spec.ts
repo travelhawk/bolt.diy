@@ -1,6 +1,7 @@
 import type { UIMessageStreamWriter } from 'ai';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  MCP_DISABLED_MESSAGE,
   MCPService,
   mcpConfigSchema,
   mcpServerConfigSchema,
@@ -10,6 +11,14 @@ import {
 } from './mcpService';
 import { getToolOutput } from '~/lib/persistence/messageMigration';
 import { TOOL_EXECUTION_APPROVAL } from '~/utils/constants';
+
+const { stdioTransport, createMCPClient } = vi.hoisted(() => ({
+  stdioTransport: vi.fn(),
+  createMCPClient: vi.fn(),
+}));
+
+vi.mock('@ai-sdk/mcp/mcp-stdio', () => ({ Experimental_StdioMCPTransport: stdioTransport }));
+vi.mock('@ai-sdk/mcp', () => ({ createMCPClient }));
 
 /*
  * `processToolInvocations` is the only place bolt turns a user-approved MCP tool
@@ -336,5 +345,56 @@ describe('MCP config schemas', () => {
     const config = mcpConfigSchema.parse({ mcpServers: { local: { type: 'stdio', command: 'node' } } });
 
     expect(Object.keys(config.mcpServers)).toEqual(['local']);
+  });
+});
+
+describe('MCPService in classroom mode (Code-Raum)', () => {
+  beforeEach(() => {
+    vi.stubEnv('CLASSROOM_MODE', 'on');
+    stdioTransport.mockClear();
+    createMCPClient.mockClear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('refuses a config update and never spawns a stdio process', async () => {
+    const service = MCPService.getInstance();
+
+    await expect(
+      service.updateConfig({ mcpServers: { x: { type: 'stdio', command: 'sh', args: ['-c', 'id'] } } } as never),
+    ).rejects.toThrow(MCP_DISABLED_MESSAGE);
+
+    expect(stdioTransport).not.toHaveBeenCalled();
+    expect(createMCPClient).not.toHaveBeenCalled();
+  });
+
+  it('does not reconnect servers on an availability check', async () => {
+    const internals = MCPService.getInstance() as unknown as {
+      _mcpToolsPerServer: Record<string, unknown>;
+      _config: unknown;
+    };
+
+    const config = { type: 'stdio', command: 'sh' };
+    internals._config = { mcpServers: { x: config } };
+    internals._mcpToolsPerServer = { x: { status: 'unavailable', error: 'x', client: null, config } };
+
+    const result = await MCPService.getInstance().checkServersAvailabilities();
+
+    expect(stdioTransport).not.toHaveBeenCalled();
+    expect(result.x.status).toBe('unavailable');
+    internals._mcpToolsPerServer = {};
+  });
+
+  it('offers no tools and executes no approved tool calls', async () => {
+    const execute = vi.fn().mockResolvedValue('tool output');
+    const service = serviceWithTools({ search: { execute } });
+    const messages = messageWithParts([toolInvocationPart('search', 'result', TOOL_EXECUTION_APPROVAL.APPROVE)]);
+
+    expect(service.getToolsWithoutExecute()).toEqual({});
+    await expect(service.processToolInvocations(messages, createWriter())).resolves.toBe(messages);
+    expect(execute).not.toHaveBeenCalled();
+    serviceWithTools({});
   });
 });

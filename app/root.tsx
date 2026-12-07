@@ -1,14 +1,19 @@
 import { useStore } from '@nanostores/react';
 import tailwindReset from '@unocss/reset/tailwind-compat.css?url';
-import xtermStyles from '@xterm/xterm/css/xterm.css?url';
 import { useEffect } from 'react';
-import { DndProvider } from 'react-dnd';
-import { HTML5Backend } from 'react-dnd-html5-backend';
-import { Links, Meta, Outlet, Scripts, ScrollRestoration, type LinksFunction } from 'react-router';
+import {
+  Links,
+  Meta,
+  Outlet,
+  Scripts,
+  ScrollRestoration,
+  type LinksFunction,
+  type LoaderFunctionArgs,
+  type ShouldRevalidateFunction,
+} from 'react-router';
 import { cssTransition, ToastContainer } from 'react-toastify';
 
 import reactToastifyStyles from 'react-toastify/dist/ReactToastify.css?url';
-import { ClientOnly } from 'remix-utils/client-only';
 
 import 'virtual:uno.css';
 
@@ -17,16 +22,21 @@ const toastAnimation = cssTransition({
   exit: 'animated fadeOutRight',
 });
 
+const interStylesheet = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap';
+
 export const links: LinksFunction = () => [
   {
     rel: 'icon',
     href: '/favicon.svg',
     type: 'image/svg+xml',
   },
+
+  // Preload critical styles for faster FCP
+  { rel: 'preload', href: tailwindReset, as: 'style' },
+  { rel: 'preload', href: globalStyles, as: 'style' },
   { rel: 'stylesheet', href: reactToastifyStyles },
   { rel: 'stylesheet', href: tailwindReset },
   { rel: 'stylesheet', href: globalStyles },
-  { rel: 'stylesheet', href: xtermStyles },
   {
     rel: 'preconnect',
     href: 'https://fonts.googleapis.com',
@@ -37,18 +47,26 @@ export const links: LinksFunction = () => [
     crossOrigin: 'anonymous',
   },
   {
-    rel: 'stylesheet',
-    href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap',
-  },
-  {
-    rel: 'preconnect',
-    href: 'https://unpkg.com',
-  },
-  {
-    rel: 'dns-prefetch',
-    href: 'https://unpkg.com',
+    rel: 'preload',
+    href: interStylesheet,
+    as: 'style',
   },
 ];
+
+// Code-Raum: central API gate in classroom mode (logic in app/lib/.server/classroom/api-gate.ts).
+export const middleware = [classroomApiGate];
+
+// Code-Raum: locale + classroom session for every page (logic in app/lib/.server/classroom/me.ts).
+export const loader = ({ request, context }: LoaderFunctionArgs) =>
+  getRootLoaderData(request, context?.cloudflare?.env);
+
+/*
+ * Code-Raum: load root data with the document only. Client navigation (e.g.
+ * between chats) stays independent of the server, as upstream; the session is
+ * refreshed through /api/classroom/me.
+ */
+export const shouldRevalidate: ShouldRevalidateFunction = ({ formMethod, defaultShouldRevalidate }) =>
+  formMethod ? defaultShouldRevalidate : false;
 
 const inlineThemeCode = stripIndents`
   setTutorialKitTheme();
@@ -57,8 +75,8 @@ const inlineThemeCode = stripIndents`
     try {
       const options = JSON.parse(localStorage.getItem('bolt_interface_options') || '{}');
       const root = document.documentElement;
-      root.dataset.accentIntensity = String(typeof options.accentIntensity === 'number' ? options.accentIntensity : 50);
-      root.style.setProperty('--interface-accent-strength', String(typeof options.accentIntensity === 'number' ? options.accentIntensity : 50) + '%');
+      root.dataset.accentIntensity = String(typeof options.accentIntensity === 'number' ? options.accentIntensity : ${DEFAULT_ACCENT_INTENSITY});
+      root.style.setProperty('--interface-accent-strength', String(typeof options.accentIntensity === 'number' ? options.accentIntensity : ${DEFAULT_ACCENT_INTENSITY}) + '%');
       root.dataset.cornerRadius = ['sharp', 'soft', 'round'].includes(options.cornerRadius) ? options.cornerRadius : 'soft';
       root.dataset.compactMode = String(Boolean(options.compactMode));
       root.dataset.animatedTransitions = String(options.animatedTransitions !== false);
@@ -66,31 +84,44 @@ const inlineThemeCode = stripIndents`
     let colorTheme = localStorage.getItem('bolt_theme');
 
     if (!colorTheme) {
-      colorTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark-dracula' : 'light';
+      colorTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     }
 
     const mode = colorTheme === 'dark' || colorTheme.startsWith('dark-') ? 'dark' : 'light';
     document.querySelector('html')?.setAttribute('data-theme', mode);
-    document.querySelector('html')?.setAttribute('data-color-theme', colorTheme === 'dark' ? 'dark-dracula' : colorTheme);
+    document.querySelector('html')?.setAttribute('data-color-theme', colorTheme);
   }
 `;
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const theme = useStore(themeStore);
+  const rootData = useClassroomRootSync();
+
+  useEffect(() => {
+    // Apply the preloaded font stylesheet without blocking the first render.
+    const stylesheet = document.createElement('link');
+    stylesheet.rel = 'stylesheet';
+    stylesheet.href = interStylesheet;
+    document.head.appendChild(stylesheet);
+
+    return () => {
+      stylesheet.remove();
+    };
+  }, []);
 
   useEffect(() => {
     const mode = theme === 'dark' || theme.startsWith('dark-') ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', mode);
-    document.documentElement.setAttribute('data-color-theme', theme === 'dark' ? 'dark-dracula' : theme);
+    document.documentElement.setAttribute('data-color-theme', theme);
   }, [theme]);
 
   // The theme script applies saved browser preferences before hydration.
   return (
     <html
-      lang="en"
+      lang={rootData.locale}
       suppressHydrationWarning
       data-theme={theme === 'dark' || theme.startsWith('dark-') ? 'dark' : 'light'}
-      data-color-theme={theme === 'dark' ? 'dark-dracula' : theme}
+      data-color-theme={theme}
       className="w-full h-full"
     >
       <head>
@@ -98,18 +129,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <Meta />
         <Links />
+        {/* cmd.diy: own tab icon in classroom mode; the later icon link wins. */}
+        {rootData.classroom && <link rel="icon" href="/cmd-favicon.svg" type="image/svg+xml" />}
         <script dangerouslySetInnerHTML={{ __html: inlineThemeCode }} />
       </head>
       <body className="w-full h-full">
-        {/*
-          The app boots a WebContainer and reads IndexedDB/localStorage, so it is
-          genuinely client-only. `ClientOnly` renders `fallback` on the server and
-          on the first client render (keeping hydration in sync), then swaps in the
-          real tree once mounted.
-        */}
-        <ClientOnly fallback={<div className="w-full h-full" />}>
-          {() => <DndProvider backend={HTML5Backend}>{children}</DndProvider>}
-        </ClientOnly>
+        {children}
         <ToastContainer
           closeButton={({ closeToast }) => {
             return (
@@ -142,11 +167,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
+import { PerformanceMonitor } from './components/debug/PerformanceMonitor';
+import { classroomApiGate } from './lib/.server/classroom/api-gate';
+import { getRootLoaderData } from './lib/.server/classroom/me';
+import { useClassroomRootSync } from './lib/classroom/hooks';
 import { journeys, observeWebVitals } from './lib/performance/metrics';
 import { prebootWebContainer } from './lib/performance/webcontainer-optimizer';
 import { logStore } from './lib/stores/logs';
 import { themeStore } from './lib/stores/theme';
 import globalStyles from './styles/index.scss?url';
+import { DEFAULT_ACCENT_INTENSITY } from './types/theme';
 import { stripIndents } from './utils/stripIndent';
 
 export default function App() {
@@ -169,32 +199,6 @@ export default function App() {
 
     // Pre-boot WebContainer in background
     prebootWebContainer();
-
-    // Initialize debug logging with improved error handling
-    import('./utils/debugLogger')
-      .then(({ debugLogger }) => {
-        /*
-         * The debug logger initializes itself and starts disabled by default
-         * It will only start capturing when enableDebugMode() is called
-         */
-        const status = debugLogger.getStatus();
-        logStore.logSystem('Debug logging ready', {
-          initialized: status.initialized,
-          capturing: status.capturing,
-          enabled: status.enabled,
-        });
-      })
-      .catch((error) => {
-        logStore.logError('Failed to initialize debug logging', error);
-      });
-
-    // Mark app as interactive
-    journeys.appLaunch.interactive({
-      theme,
-      performance: {
-        navigation: performance.getEntriesByType('navigation')[0],
-      },
-    });
   }, []);
 
   /*
@@ -204,5 +208,10 @@ export default function App() {
    * nesting and duplicate-element mounts. Remix v2 required the explicit wrap;
    * React Router 8 does not.
    */
-  return <Outlet />;
+  return (
+    <>
+      <Outlet />
+      <PerformanceMonitor />
+    </>
+  );
 }

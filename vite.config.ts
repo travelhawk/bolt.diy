@@ -6,6 +6,10 @@ import { defineConfig, type ViteDevServer } from 'vite';
 import { optimizeCssModules } from 'vite-plugin-optimize-css-modules';
 import { browserPolyfills } from './scripts/vite/browser-polyfills.ts';
 
+const ReactCompilerConfig = {
+  target: '19',
+};
+
 /*
  * Prevent miniflare from making an external network request to workers.cloudflare.com
  * for Request.cf during local dev, which causes 3-second TimeoutError warnings.
@@ -23,11 +27,65 @@ export default defineConfig((config) => {
       // Ensure process.cwd is defined as a function for path-browserify compatibility
       'process.cwd': '() => "/"',
     },
+    server: {
+      // Worker scripts need the same embedder policy as the app document.
+      headers: { 'Cross-Origin-Embedder-Policy': 'credentialless' },
+      // Warm up frequently used dependencies
+      warmup: {
+        clientFiles: [
+          './app/root.tsx',
+          './app/routes/_index.tsx',
+          './app/components/chat/Chat.client.tsx',
+          './app/components/chat/BaseChat.tsx',
+        ],
+      },
+      // Optimize HMR
+      hmr: {
+        overlay: true,
+      },
+    },
     resolve: {
       tsconfigPaths: true,
     },
     build: {
       target: 'esnext',
+      // Optimize chunk splitting for better caching
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            // Inspect the package path, excluding pnpm's peer dependency suffixes.
+            const dependency = id.split('/node_modules/').at(-1);
+
+            if (dependency && dependency !== id) {
+              if (/^(react|react-dom|react-router)\//.test(dependency)) {
+                return 'react-vendor';
+              }
+
+              if (/^(?:@ai-sdk\/|ai\/)/.test(dependency)) {
+                return 'ai-vendor';
+              }
+
+              if (dependency.startsWith('@radix-ui/') || dependency.startsWith('framer-motion/')) {
+                return 'ui-vendor';
+              }
+
+              if (dependency.startsWith('@codemirror/')) {
+                return 'editor';
+              }
+
+              if (dependency.startsWith('@xterm/')) {
+                return 'terminal';
+              }
+            }
+
+            return undefined;
+          },
+        },
+      },
+      // Increase chunk size warning limit (these are chunked appropriately)
+      chunkSizeWarningLimit: 1000,
+      // Enable CSS code splitting
+      cssCodeSplit: true,
     },
     optimizeDeps: {
       include: [
@@ -45,22 +103,10 @@ export default defineConfig((config) => {
         'framer-motion',
         'ai',
         '@ai-sdk/react',
-        '@ai-sdk/amazon-bedrock',
-        '@ai-sdk/anthropic',
-        '@ai-sdk/cerebras',
-        '@ai-sdk/cohere',
-        '@ai-sdk/deepseek',
-        '@ai-sdk/fireworks',
-        '@ai-sdk/google',
-        '@ai-sdk/mistral',
-        '@ai-sdk/mcp', // AI SDK 7 MCP integration
         '@modelcontextprotocol/sdk/client/index.js',
         '@modelcontextprotocol/sdk/inMemory.js',
         '@modelcontextprotocol/sdk/server/mcp.js',
         'zod',
-        '@ai-sdk/openai',
-        '@openrouter/ai-sdk-provider',
-        'ollama-ai-provider-v2',
         '@radix-ui/react-checkbox',
         '@radix-ui/react-collapsible',
         '@radix-ui/react-context-menu',
@@ -90,6 +136,7 @@ export default defineConfig((config) => {
         'remark-gfm',
         'rehype-raw',
         'rehype-sanitize',
+        'dompurify',
         'unist-util-visit',
         'shiki',
         '@codemirror/autocomplete',
@@ -119,11 +166,7 @@ export default defineConfig((config) => {
         'jszip',
         'file-saver',
         'path-browserify',
-        'chart.js',
-        'react-chartjs-2',
         'react-resizable-panels',
-        'react-dnd',
-        'react-dnd-html5-backend',
         'react-window',
         'react-qrcode-logo',
         'isomorphic-git',
@@ -138,6 +181,10 @@ export default defineConfig((config) => {
         'react-icons/fa',
         'react-icons/si',
         'react-icons/tb',
+        'prettier/standalone',
+        'prettier/plugins/babel',
+        'prettier/plugins/estree',
+        'prettier/plugins/typescript',
       ],
     },
     environments: {

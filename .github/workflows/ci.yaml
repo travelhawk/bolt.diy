@@ -16,7 +16,7 @@ jobs:
     name: Test
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    
+
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -24,15 +24,8 @@ jobs:
       - name: Setup and Build
         uses: ./.github/actions/setup-and-build
 
-      - name: Cache TypeScript compilation
-        uses: actions/cache@v4
-        with:
-          path: |
-            .tsbuildinfo
-            node_modules/.cache
-          key: ${{ runner.os }}-typescript-${{ hashFiles('**/tsconfig.json', 'app/**/*.ts', 'app/**/*.tsx') }}
-          restore-keys: |
-            ${{ runner.os }}-typescript-
+      - name: Build self-hosted Node server (Code-Raum)
+        run: pnpm run build:node
 
       - name: Run type check
         run: pnpm run typecheck
@@ -41,15 +34,31 @@ jobs:
         uses: actions/cache@v4
         with:
           path: node_modules/.cache/eslint
-          key: ${{ runner.os }}-eslint-${{ hashFiles('.eslintrc*', 'app/**/*.ts', 'app/**/*.tsx') }}
+          key: ${{ runner.os }}-eslint-${{ hashFiles('eslint.config.mjs', 'pnpm-lock.yaml') }}-${{ hashFiles('app/**/*.ts', 'app/**/*.tsx') }}
           restore-keys: |
-            ${{ runner.os }}-eslint-
+            ${{ runner.os }}-eslint-${{ hashFiles('eslint.config.mjs', 'pnpm-lock.yaml') }}-
 
       - name: Run ESLint
         run: pnpm run lint
 
-      - name: Run tests
-        run: pnpm run test
+      - name: Run tests with coverage
+        run: pnpm run test:coverage
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run deterministic browser tests
+        run: pnpm run test:e2e:ci
+
+      - name: Upload Playwright report
+        uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
 
       - name: Upload test coverage
         uses: actions/upload-artifact@v7
@@ -74,8 +83,24 @@ jobs:
       - name: Validate Docker production build
         run: |
           echo "🐳 Testing Docker production target..."
-          docker build --target bolt-ai-production . --no-cache --progress=plain
+          docker build --target bolt-ai-production -t bolt-ai:ci . --no-cache --progress=plain
           echo "✅ Production target builds successfully"
+
+      - name: Smoke test production container
+        run: |
+          container_id=$(docker run -d -p 127.0.0.1:5173:5173 bolt-ai:ci)
+          trap 'docker logs "$container_id"; docker rm -f "$container_id"' EXIT
+          for attempt in $(seq 1 30); do
+            # /api/health is only healthy when the SQLite data dir is writable
+            if curl -fsS http://127.0.0.1:5173/api/health -o /dev/null               && curl -fsS http://127.0.0.1:5173/ -o /dev/null; then
+              exit 0
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' "$container_id")" != "true" ]; then
+              exit 1
+            fi
+            sleep 2
+          done
+          exit 1
 
       - name: Validate Docker development build
         run: |

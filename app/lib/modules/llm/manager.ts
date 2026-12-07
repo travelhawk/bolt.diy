@@ -1,5 +1,6 @@
 import { BaseProvider } from './base-provider';
 import { setEnv } from './env';
+import { DEFAULT_PROVIDER_NAME, PROVIDER_LIST } from './provider-metadata';
 import * as providers from './registry';
 import type { ModelInfo, ProviderInfo } from './types';
 import type { IProviderSetting } from '~/types/model';
@@ -11,36 +12,28 @@ const logger = createScopedLogger('LLMManager');
  * Providers exposed to the app. Every other provider in ./registry stays
  * unregistered, so its models never reach the model picker.
  */
-const ENABLED_PROVIDERS = new Set([
-  'OpenRouter',
-  'Anthropic',
-  'OpenAI',
-  'Google',
-  'Groq',
-  'HuggingFace',
-  'Cohere',
-  'Mistral',
-  'Perplexity',
-  'Deepseek',
-  'xAI',
-  'Together',
-  'Fireworks',
-  'Cerebras',
-  'AmazonBedrock',
-  'Github',
-  'Moonshot',
-  'Hyperbolic',
-  'Z.ai',
-  'Ollama',
-  'LMStudio',
-  'OpenAILike',
-]);
+const ENABLED_PROVIDERS = new Set(PROVIDER_LIST.map(({ name }) => name));
 
 export class LLMManager {
   private static _instance: LLMManager;
   private _providers: Map<string, BaseProvider> = new Map();
   private _modelList: ModelInfo[] = [];
   private _env: Record<string, string> = {};
+
+  /*
+   * Code-Raum: when the lock returns a provider, it is the only one visible
+   * (classroom mode, set by app/lib/.server/classroom/ai/provider.ts).
+   */
+  private static _providerLock?: () => BaseProvider | undefined;
+
+  static setProviderLock(lock?: () => BaseProvider | undefined) {
+    LLMManager._providerLock = lock;
+  }
+
+  private get _activeProviders(): Map<string, BaseProvider> {
+    const locked = LLMManager._providerLock?.();
+    return locked ? new Map([[locked.name, locked]]) : this._providers;
+  }
 
   private constructor(_env: Record<string, string>) {
     this._registerProvidersFromDirectory();
@@ -103,11 +96,11 @@ export class LLMManager {
   }
 
   getProvider(name: string): BaseProvider | undefined {
-    return this._providers.get(name);
+    return this._activeProviders.get(name);
   }
 
   getAllProviders(): BaseProvider[] {
-    return Array.from(this._providers.values());
+    return Array.from(this._activeProviders.values());
   }
 
   getModelList(): ModelInfo[] {
@@ -122,19 +115,24 @@ export class LLMManager {
   }): Promise<ModelInfo[]> {
     const { apiKeys, providerSettings, serverEnv, enabledProviderNames } = options;
 
-    let enabledProviders = Array.from(this._providers.values()).map((p) => p.name);
+    const activeProviders = this._activeProviders;
+
+    let enabledProviders = Array.from(activeProviders.values()).map((p) => p.name);
 
     if (enabledProviderNames) {
       enabledProviders = enabledProviders.filter((name) => enabledProviderNames.includes(name));
     }
 
-    if (!enabledProviderNames && providerSettings && Object.keys(providerSettings).length > 0) {
+    // Code-Raum: cookie provider settings cannot switch off the locked provider.
+    const locked = activeProviders !== this._providers;
+
+    if (!locked && !enabledProviderNames && providerSettings && Object.keys(providerSettings).length > 0) {
       enabledProviders = enabledProviders.filter((name) => providerSettings[name]?.enabled);
     }
 
     // Get dynamic models from all providers that support them
     const dynamicModels = await Promise.all(
-      Array.from(this._providers.values())
+      Array.from(activeProviders.values())
         .filter((provider) => enabledProviders.includes(provider.name))
         .filter(
           (provider): provider is BaseProvider & Required<Pick<ProviderInfo, 'getDynamicModels'>> =>
@@ -171,7 +169,7 @@ export class LLMManager {
         }),
     );
 
-    const staticModels = Array.from(this._providers.values())
+    const staticModels = Array.from(activeProviders.values())
       .filter((provider) => enabledProviders.includes(provider.name))
       .flatMap((provider) => provider.staticModels || []);
 
@@ -187,7 +185,7 @@ export class LLMManager {
     return modelList;
   }
   getStaticModelList() {
-    return [...this._providers.values()].flatMap((p) => p.staticModels || []);
+    return [...this._activeProviders.values()].flatMap((p) => p.staticModels || []);
   }
   async getModelListFromProvider(
     providerArg: BaseProvider,
@@ -197,7 +195,7 @@ export class LLMManager {
       serverEnv?: Record<string, string>;
     },
   ): Promise<ModelInfo[]> {
-    const provider = this._providers.get(providerArg.name);
+    const provider = this._activeProviders.get(providerArg.name);
 
     if (!provider) {
       throw new Error(`Provider ${providerArg.name} not found`);
@@ -255,7 +253,7 @@ export class LLMManager {
     return modelList;
   }
   getStaticModelListFromProvider(providerArg: BaseProvider) {
-    const provider = this._providers.get(providerArg.name);
+    const provider = this._activeProviders.get(providerArg.name);
 
     if (!provider) {
       throw new Error(`Provider ${providerArg.name} not found`);
@@ -270,7 +268,7 @@ export class LLMManager {
      * order of ./registry, which would otherwise make the default depend on
      * which provider happens to be listed first.
      */
-    const openRouter = this._providers.get('OpenRouter');
+    const openRouter = this._activeProviders.get(DEFAULT_PROVIDER_NAME) ?? LLMManager._providerLock?.();
 
     if (openRouter) {
       return openRouter;

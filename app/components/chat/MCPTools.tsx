@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import McpServerList from '~/components/@settings/tabs/mcp/McpServerList';
+import { useClassroomMode } from '~/components/classroom/participant/classroom-chat';
 import { Dialog, DialogRoot, DialogClose, DialogTitle, DialogButton } from '~/components/ui/Dialog';
+import { useT } from '~/lib/i18n';
 import { useMCPStore } from '~/lib/stores/mcp';
 import { classNames } from '~/utils/classNames';
 
@@ -9,7 +11,13 @@ interface McpToolsProps {
   onOpenChange: (open: boolean) => void;
 }
 
-export function McpTools({ open, onOpenChange }: McpToolsProps) {
+export function McpTools(props: McpToolsProps) {
+  // Code-Raum: no MCP on a classroom server.
+  return useClassroomMode() ? null : <McpToolsDialog {...props} />;
+}
+
+function McpToolsDialog({ open, onOpenChange }: McpToolsProps) {
+  const t = useT();
   const isInitialized = useMCPStore((state) => state.isInitialized);
   const serverTools = useMCPStore((state) => state.serverTools);
   const initialize = useMCPStore((state) => state.initialize);
@@ -32,7 +40,9 @@ export function McpTools({ open, onOpenChange }: McpToolsProps) {
     try {
       await checkServersAvailabilities();
     } catch (e) {
-      setError(`Failed to check server availability: ${e instanceof Error ? e.message : String(e)}`);
+      setError(
+        t('Failed to check server availability: {error}', { error: e instanceof Error ? e.message : String(e) }),
+      );
     } finally {
       setIsCheckingServers(false);
     }
@@ -51,7 +61,7 @@ export function McpTools({ open, onOpenChange }: McpToolsProps) {
           <div className="space-y-4 max-h-[80vh] overflow-y-auto pr-2">
             <DialogTitle>
               <div className="i-bolt:mcp text-xl"></div>
-              MCP tools
+              {t('MCP tools')}
             </DialogTitle>
 
             <div className="space-y-4">
@@ -74,7 +84,7 @@ export function McpTools({ open, onOpenChange }: McpToolsProps) {
                     ) : (
                       <div className="i-ph:arrow-counter-clockwise w-3 h-3" />
                     )}
-                    Check availability
+                    {t('Check availability')}
                   </button>
                 </div>
                 {serverEntries.length > 0 ? (
@@ -87,8 +97,8 @@ export function McpTools({ open, onOpenChange }: McpToolsProps) {
                   />
                 ) : (
                   <div className="py-4 text-center text-bolt-elements-textSecondary">
-                    <p>No MCP servers configured</p>
-                    <p className="text-xs mt-1">Configure servers in Settings → MCP Servers</p>
+                    <p>{t('No MCP servers configured')}</p>
+                    <p className="text-xs mt-1">{t('Configure servers in Settings → MCP Servers')}</p>
                   </div>
                 )}
               </div>
@@ -99,7 +109,7 @@ export function McpTools({ open, onOpenChange }: McpToolsProps) {
             <div className="flex justify-end gap-2 mt-6">
               <div className="flex gap-2">
                 <DialogClose asChild>
-                  <DialogButton type="secondary">Close</DialogButton>
+                  <DialogButton type="secondary">{t('Close')}</DialogButton>
                 </DialogClose>
               </div>
             </div>

@@ -2,6 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { motion } from 'framer-motion';
 import React, { useState } from 'react';
 import { useGitHubConnection } from '~/lib/hooks';
+import { useT } from '~/lib/i18n';
 import { classNames } from '~/utils/classNames';
 
 interface GitHubAuthDialogProps {
@@ -11,6 +12,7 @@ interface GitHubAuthDialogProps {
 }
 
 export function GitHubAuthDialog({ isOpen, onClose, onSuccess }: GitHubAuthDialogProps) {
+  const t = useT();
   const { connect, isConnecting, error } = useGitHubConnection();
   const [token, setToken] = useState('');
   const [tokenType, setTokenType] = useState<'classic' | 'fine-grained'>('classic');
@@ -54,7 +56,7 @@ export function GitHubAuthDialog({ isOpen, onClose, onSuccess }: GitHubAuthDialo
           >
             <div className="p-6 space-y-6">
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-bolt-elements-textPrimary">Connect to GitHub</h2>
+                <h2 className="text-lg font-semibold text-bolt-elements-textPrimary">{t('Connect to GitHub')}</h2>
                 <button
                   onClick={handleClose}
                   className="p-1 rounded-md hover:bg-bolt-elements-item-backgroundActive/10"
@@ -66,14 +68,17 @@ export function GitHubAuthDialog({ isOpen, onClose, onSuccess }: GitHubAuthDialo
               <div className="text-xs text-bolt-elements-textSecondary bg-bolt-elements-background-depth-1 p-3 rounded-lg">
                 <p className="flex items-center gap-1 mb-1">
                   <span className="i-ph:lightbulb w-3.5 h-3.5 text-bolt-elements-icon-success" />
-                  <span className="font-medium">Tip:</span> You need a GitHub token to deploy repositories.
+                  <span className="font-medium">{t('Tip:')}</span>{' '}
+                  {t('You need a GitHub token to deploy repositories.')}
                 </p>
-                <p>Required scopes: repo, read:org, read:user</p>
+                <p>{t('Required scopes: {scopes}', { scopes: 'repo, read:org, read:user' })}</p>
               </div>
 
               <form onSubmit={handleConnect} className="space-y-4">
                 <div>
-                  <label className="block text-sm text-bolt-elements-textSecondary mb-2">Token Type</label>
+                  <label className="mb-2 block text-sm font-medium text-bolt-elements-textPrimary">
+                    {t('Token Type')}
+                  </label>
                   <select
                     value={tokenType}
                     onChange={(e) => setTokenType(e.target.value as 'classic' | 'fine-grained')}
@@ -87,23 +92,25 @@ export function GitHubAuthDialog({ isOpen, onClose, onSuccess }: GitHubAuthDialo
                       'disabled:opacity-50',
                     )}
                   >
-                    <option value="classic">Personal Access Token (Classic)</option>
-                    <option value="fine-grained">Fine-grained Token</option>
+                    <option value="classic">{t('Personal Access Token (Classic)')}</option>
+                    <option value="fine-grained">{t('Fine-grained Token')}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-sm text-bolt-elements-textSecondary mb-2">
-                    {tokenType === 'classic' ? 'Personal Access Token' : 'Fine-grained Token'}
+                  <label className="mb-2 block text-sm font-medium text-bolt-elements-textPrimary">
+                    {tokenType === 'classic' ? t('Personal Access Token') : t('Fine-grained Token')}
                   </label>
                   <input
                     type="password"
                     value={token}
                     onChange={(e) => setToken(e.target.value)}
                     disabled={isConnecting}
-                    placeholder={`Enter your GitHub ${
-                      tokenType === 'classic' ? 'personal access token' : 'fine-grained token'
-                    }`}
+                    placeholder={
+                      tokenType === 'classic'
+                        ? t('Enter your GitHub personal access token')
+                        : t('Enter your GitHub fine-grained token')
+                    }
                     className={classNames(
                       'w-full px-3 py-2 rounded-lg text-sm',
                       'bg-bolt-elements-background-depth-1',
@@ -120,7 +127,7 @@ export function GitHubAuthDialog({ isOpen, onClose, onSuccess }: GitHubAuthDialo
                       rel="noopener noreferrer"
                       className="text-bolt-elements-borderColorActive hover:underline inline-flex items-center gap-1"
                     >
-                      Get your token
+                      {t('Get your token')}
                       <div className="i-ph:arrow-square-out w-4 h-4" />
                     </a>
                   </div>
@@ -138,7 +145,7 @@ export function GitHubAuthDialog({ isOpen, onClose, onSuccess }: GitHubAuthDialo
                     onClick={handleClose}
                     className="px-4 py-2 text-sm text-bolt-elements-textSecondary hover:text-bolt-elements-textPrimary"
                   >
-                    Cancel
+                    {t('Cancel')}
                   </button>
                   <button
                     type="submit"
@@ -146,19 +153,19 @@ export function GitHubAuthDialog({ isOpen, onClose, onSuccess }: GitHubAuthDialo
                     className={classNames(
                       'px-4 py-2 rounded-lg text-sm flex items-center gap-2',
                       'bg-[#303030] text-white',
-                      'hover:bg-[#5E41D0] hover:text-white',
+                      'hover:bg-[#0F4D3A] hover:text-white',
                       'disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200',
                     )}
                   >
                     {isConnecting ? (
                       <>
                         <div className="i-ph:spinner-gap animate-spin" />
-                        Connecting...
+                        {t('Connecting...')}
                       </>
                     ) : (
                       <>
                         <div className="i-ph:plug-charging w-4 h-4" />
-                        Connect
+                        {t('Connect')}
                       </>
                     )}
                   </button>

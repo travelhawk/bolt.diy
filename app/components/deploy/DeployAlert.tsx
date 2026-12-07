@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
+import { useT } from '~/lib/i18n';
 import type { DeployAlert } from '~/types/actions';
 import { classNames } from '~/utils/classNames';
 
@@ -9,6 +10,7 @@ interface DeployAlertProps {
 }
 
 export default function DeployChatAlert({ alert, clearAlert, postMessage }: DeployAlertProps) {
+  const t = useT();
   const { type, title, description, content, url, stage, buildStatus, deployStatus } = alert;
 
   // Determine if we should show the deployment progress
@@ -79,7 +81,7 @@ export default function DeployChatAlert({ alert, clearAlert, postMessage }: Depl
                         )}
                       >
                         {buildStatus === 'running' ? (
-                          <div className="i-svg-spinners:90-ring-with-bg text-white text-xs"></div>
+                          <div className="i-svg-spinners:90-ring-with-bg text-accent-on text-xs"></div>
                         ) : buildStatus === 'complete' ? (
                           <div className="i-ph:check text-white text-xs"></div>
                         ) : buildStatus === 'failed' ? (
@@ -88,7 +90,7 @@ export default function DeployChatAlert({ alert, clearAlert, postMessage }: Depl
                           <span className="text-white text-xs">1</span>
                         )}
                       </div>
-                      <span className="ml-2">Build</span>
+                      <span className="ml-2">{t('Build')}</span>
                     </div>
 
                     {/* Connector Line */}
@@ -114,7 +116,7 @@ export default function DeployChatAlert({ alert, clearAlert, postMessage }: Depl
                         )}
                       >
                         {deployStatus === 'running' ? (
-                          <div className="i-svg-spinners:90-ring-with-bg text-white text-xs"></div>
+                          <div className="i-svg-spinners:90-ring-with-bg text-accent-on text-xs"></div>
                         ) : deployStatus === 'complete' ? (
                           <div className="i-ph:check text-white text-xs"></div>
                         ) : deployStatus === 'failed' ? (
@@ -123,7 +125,7 @@ export default function DeployChatAlert({ alert, clearAlert, postMessage }: Depl
                           <span className="text-white text-xs">2</span>
                         )}
                       </div>
-                      <span className="ml-2">Deploy</span>
+                      <span className="ml-2">{t('Deploy')}</span>
                     </div>
                   </div>
                 </div>
@@ -142,7 +144,7 @@ export default function DeployChatAlert({ alert, clearAlert, postMessage }: Depl
                     rel="noopener noreferrer"
                     className="text-bolt-elements-item-contentAccent hover:underline flex items-center"
                   >
-                    <span className="mr-1">View deployed site</span>
+                    <span className="mr-1">{t('View deployed site')}</span>
                     <div className="i-ph:arrow-square-out"></div>
                   </a>
                 </div>
@@ -172,7 +174,7 @@ export default function DeployChatAlert({ alert, clearAlert, postMessage }: Depl
                     )}
                   >
                     <div className="i-ph:chat-circle-duotone"></div>
-                    Ask Bolt
+                    {t('Ask Bolt')}
                   </button>
                 )}
                 <button
@@ -185,7 +187,7 @@ export default function DeployChatAlert({ alert, clearAlert, postMessage }: Depl
                     'text-bolt-elements-button-secondary-text',
                   )}
                 >
-                  Dismiss
+                  {t('Dismiss')}
                 </button>
               </div>
             </motion.div>
