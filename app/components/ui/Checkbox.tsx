@@ -17,7 +17,7 @@ const Checkbox = React.forwardRef<
       'disabled:cursor-not-allowed disabled:opacity-50',
       'data-[state=checked]:bg-purple-500 dark:data-[state=checked]:bg-purple-500',
       'data-[state=checked]:border-purple-500 dark:data-[state=checked]:border-purple-500',
-      'data-[state=checked]:text-white',
+      'data-[state=checked]:text-accent-on',
       className,
     )}
     {...props}

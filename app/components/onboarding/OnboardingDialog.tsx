@@ -9,7 +9,7 @@ import { useMCPStore } from '~/lib/stores/mcp';
 import { DEFAULT_AVATARS, DEFAULT_AVATAR, updateProfile } from '~/lib/stores/profile';
 import { providersStore, updateProviderSettings } from '~/lib/stores/settings';
 import { setTheme, themeStore } from '~/lib/stores/theme';
-import { THEMES, type Theme } from '~/types/theme';
+import { DEFAULT_ACCENT_INTENSITY, THEMES, type Theme } from '~/types/theme';
 import { PROVIDER_LIST } from '~/utils/constants';
 
 const EMPTY_MCP_CONFIG = { mcpServers: {} };
@@ -49,13 +49,18 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
     try {
       const saved = JSON.parse(localStorage.getItem('bolt_interface_options') || '{}');
       return {
-        accentIntensity: typeof saved.accentIntensity === 'number' ? saved.accentIntensity : 50,
+        accentIntensity: typeof saved.accentIntensity === 'number' ? saved.accentIntensity : DEFAULT_ACCENT_INTENSITY,
         cornerRadius: ['sharp', 'soft', 'round'].includes(saved.cornerRadius) ? saved.cornerRadius : 'soft',
         compactMode: Boolean(saved.compactMode),
         animatedTransitions: saved.animatedTransitions !== false,
       };
     } catch {
-      return { accentIntensity: 50, cornerRadius: 'soft', compactMode: false, animatedTransitions: true };
+      return {
+        accentIntensity: DEFAULT_ACCENT_INTENSITY,
+        cornerRadius: 'soft',
+        compactMode: false,
+        animatedTransitions: true,
+      };
     }
   });
 
@@ -166,24 +171,24 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
   return (
     <DialogRoot open>
       <Dialog
-        backdropClassName="!bg-[#09080f]/80 !backdrop-blur-md bg-[radial-gradient(ellipse_at_top,_rgba(91,33,182,0.18),_transparent_55%)]"
-        className="w-[min(560px,calc(100vw-2rem))] max-h-[90vh] overflow-y-auto !rounded-xl !border-[#302e39] !bg-[#1b1a22] p-6 !text-[#f4f1fa]"
+        backdropClassName="!bg-[#0d0e0f]/80 !backdrop-blur-md"
+        className="cmd-accent-dark w-[min(560px,calc(100vw-2rem))] max-h-[90vh] overflow-y-auto !rounded-xl !border-[#2c3033] !bg-[#16181a] p-6 !text-[#f4f5f6]"
         showCloseButton={false}
       >
         <div className="mb-5">
-          <div className="mb-2 text-xs font-medium text-[#a09baa]">
+          <div className="mb-2 text-xs font-medium text-[#9ba1a6]">
             {tr('Step {step} of {total}', { step: step + 1, total: SETUP_STEPS.length })}
           </div>
           <div className="mb-3 flex gap-1" aria-hidden="true">
             {SETUP_STEPS.map(({ title }, index) => (
               <span
                 key={title}
-                className={`h-1 flex-1 rounded-full ${index <= step ? 'bg-[#8b5cf6]' : 'bg-[#393641]'}`}
+                className={`h-1 flex-1 rounded-full ${index <= step ? 'bg-accent-500' : 'bg-[#353a3e]'}`}
               />
             ))}
           </div>
-          <DialogTitle className="text-xl font-semibold">{tr(SETUP_STEPS[step].title)}</DialogTitle>
-          <DialogDescription className="mt-1 text-sm !text-[#a09baa]">
+          <DialogTitle className="text-xl font-semibold !text-[#f4f5f6]">{tr(SETUP_STEPS[step].title)}</DialogTitle>
+          <DialogDescription className="mt-1 text-sm !text-[#9ba1a6]">
             {tr(SETUP_STEPS[step].description)}
           </DialogDescription>
         </div>
@@ -198,7 +203,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
               autoFocus
               value={name}
               onChange={(event) => setName(event.target.value)}
-              className="w-full rounded-md border border-[#302e39] bg-[#121116] px-3 py-2 text-sm text-[#f4f1fa] outline-none focus:border-[#8b5cf6]"
+              className="w-full rounded-md border border-[#2c3033] bg-[#0f1112] px-3 py-2 text-sm text-[#f4f5f6] outline-none focus:border-accent-500"
             />
             <div>
               <span className="mb-2 block text-sm font-medium">{tr('Choose an avatar')}</span>
@@ -210,12 +215,12 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
                     aria-label={tr('Use {name} avatar', { name: preset.name })}
                     aria-pressed={avatar === preset.src}
                     onClick={() => setAvatar(preset.src)}
-                    className={`h-14 w-14 overflow-hidden rounded-full border-2 ${avatar === preset.src ? 'border-[#8b5cf6] ring-2 ring-[#8b5cf6]/40' : 'border-[#393641]'}`}
+                    className={`h-14 w-14 overflow-hidden rounded-full border-2 ${avatar === preset.src ? 'border-accent-500 ring-2 ring-accent-500/40' : 'border-[#353a3e]'}`}
                   >
                     <img src={preset.src} alt="" className="h-full w-full object-cover" />
                   </button>
                 ))}
-                <label className="flex h-14 cursor-pointer items-center rounded-md border border-dashed border-[#393641] px-3 text-xs text-[#a09baa] hover:bg-[#25232d]">
+                <label className="flex h-14 cursor-pointer items-center rounded-md border border-dashed border-[#353a3e] px-3 text-xs text-[#9ba1a6] hover:bg-[#2c3033]">
                   <input
                     type="file"
                     accept="image/*"
@@ -258,7 +263,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
                   <img
                     src={avatar}
                     alt={tr('Uploaded avatar preview')}
-                    className="h-14 w-14 rounded-full border border-[#393641] object-cover"
+                    className="h-14 w-14 rounded-full border border-[#353a3e] object-cover"
                   />
                 )}
               </div>
@@ -280,7 +285,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
               id="onboarding-provider"
               value={providerName}
               onChange={(event) => setProviderName(event.target.value)}
-              className="w-full rounded-md border border-[#302e39] bg-[#121116] px-3 py-2 text-sm text-[#f4f1fa]"
+              className="w-full rounded-md border border-[#2c3033] bg-[#0f1112] px-3 py-2 text-sm text-[#f4f5f6]"
             >
               <option value="">{tr('None for now')}</option>
               {PROVIDER_LIST.map((provider) => (
@@ -289,7 +294,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
                 </option>
               ))}
             </select>
-            <label className="block text-sm font-medium text-[#f4f1fa]" htmlFor="onboarding-api-key">
+            <label className="block text-sm font-medium text-[#f4f5f6]" htmlFor="onboarding-api-key">
               {tr('API key')}
             </label>
             <input
@@ -298,7 +303,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
               autoComplete="new-password"
               value={apiKey}
               onChange={(event) => setApiKey(event.target.value)}
-              className="w-full rounded-md border border-[#302e39] bg-[#121116] px-3 py-2 text-sm text-[#f4f1fa] outline-none focus:border-[#8b5cf6]"
+              className="w-full rounded-md border border-[#2c3033] bg-[#0f1112] px-3 py-2 text-sm text-[#f4f5f6] outline-none focus:border-accent-500"
             />
           </div>
         )}
@@ -314,7 +319,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
               value={mcpText}
               onChange={(event) => setMcpText(event.target.value)}
               rows={9}
-              className="w-full resize-y rounded-md border border-[#302e39] bg-[#121116] px-3 py-2 font-mono text-xs text-[#f4f1fa] outline-none focus:border-[#8b5cf6]"
+              className="w-full resize-y rounded-md border border-[#2c3033] bg-[#0f1112] px-3 py-2 font-mono text-xs text-[#f4f5f6] outline-none focus:border-accent-500"
             />
             {error && (
               <p role="alert" className="text-sm text-red-500">
@@ -334,7 +339,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
                 id="onboarding-theme"
                 value={selectedTheme}
                 onChange={(event) => setSelectedTheme(event.target.value as Theme)}
-                className="w-full rounded-md border border-[#302e39] bg-[#121116] px-3 py-2 text-sm text-[#f4f1fa]"
+                className="w-full rounded-md border border-[#2c3033] bg-[#0f1112] px-3 py-2 text-sm text-[#f4f5f6]"
               >
                 {(['light', 'dark'] as const).map((mode) => (
                   <optgroup key={mode} label={mode === 'light' ? tr('Light themes') : tr('Dark themes')}>
@@ -348,10 +353,10 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
               </select>
             </div>
 
-            <div className="rounded-md bg-[#22212a] p-3">
+            <div className="rounded-md bg-[#1f2224] p-3">
               <label className="flex items-center justify-between gap-3 text-sm">
                 <span>
-                  {tr('Accent intensity')} <span className="text-[#a09baa]">({interfaceOptions.accentIntensity}%)</span>
+                  {tr('Accent intensity')} <span className="text-[#9ba1a6]">({interfaceOptions.accentIntensity}%)</span>
                 </span>
                 <input
                   aria-label={tr('Accent intensity')}
@@ -362,12 +367,12 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
                   onChange={(event) =>
                     setInterfaceOptions({ ...interfaceOptions, accentIntensity: Number(event.target.value) })
                   }
-                  className="w-1/2 accent-[#8b5cf6]"
+                  className="w-1/2 accent-accent-500"
                 />
               </label>
             </div>
 
-            <div className="flex items-center justify-between gap-3 rounded-md bg-[#22212a] p-3">
+            <div className="flex items-center justify-between gap-3 rounded-md bg-[#1f2224] p-3">
               <span className="text-sm">{tr('Corner radius')}</span>
               <div className="flex gap-1" role="group" aria-label={tr('Corner radius')}>
                 {(['sharp', 'soft', 'round'] as const).map((radius) => (
@@ -376,7 +381,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
                     type="button"
                     aria-pressed={interfaceOptions.cornerRadius === radius}
                     onClick={() => setInterfaceOptions({ ...interfaceOptions, cornerRadius: radius })}
-                    className={`appearance-none rounded-md px-2 py-1 text-xs capitalize ${interfaceOptions.cornerRadius === radius ? 'bg-[#8b5cf6] text-white' : 'bg-[#302e39] text-[#b8b3c2]'}`}
+                    className={`appearance-none rounded-md px-2 py-1 text-xs capitalize ${interfaceOptions.cornerRadius === radius ? 'bg-accent-500 text-accent-on' : 'bg-[#2c3033] text-[#b5babe]'}`}
                   >
                     {tr(radius)}
                   </button>
@@ -392,17 +397,17 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
             ).map(([key, label, description]) => (
               <label
                 key={key}
-                className="flex cursor-pointer items-center justify-between gap-3 rounded-md bg-[#22212a] p-3"
+                className="flex cursor-pointer items-center justify-between gap-3 rounded-md bg-[#1f2224] p-3"
               >
                 <span>
                   <span className="block text-sm">{tr(label)}</span>
-                  <span className="text-xs text-[#a09baa]">{tr(description)}</span>
+                  <span className="text-xs text-[#9ba1a6]">{tr(description)}</span>
                 </span>
                 <input
                   type="checkbox"
                   checked={interfaceOptions[key]}
                   onChange={(event) => setInterfaceOptions({ ...interfaceOptions, [key]: event.target.checked })}
-                  className="h-4 w-4 accent-[#8b5cf6]"
+                  className="h-4 w-4 accent-accent-500"
                 />
               </label>
             ))}
@@ -415,7 +420,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
               <button
                 type="button"
                 onClick={() => setStep((current) => current - 1)}
-                className="appearance-none rounded-md border border-[#393641] bg-[#302e39] px-4 py-2 text-sm text-[#eeeaf5] hover:bg-[#3b3846] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8b5cf6]"
+                className="appearance-none rounded-md border border-[#353a3e] bg-[#2c3033] px-4 py-2 text-sm text-[#eceeef] hover:bg-[#3a3f43] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
               >
                 {tr('Back')}
               </button>
@@ -424,7 +429,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
               type="button"
               disabled={saving}
               onClick={() => void next()}
-              className="rounded-md bg-[#8b5cf6] px-4 py-2 text-sm font-medium text-white hover:bg-[#9a6bff] disabled:opacity-60"
+              className="rounded-md bg-accent-500 px-4 py-2 text-sm font-medium text-accent-on hover:bg-accent-400 disabled:opacity-60"
             >
               {saving ? tr('Saving…') : step === 3 ? tr('Finish setup') : tr('Continue')}
             </button>

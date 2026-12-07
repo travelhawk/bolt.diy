@@ -106,7 +106,7 @@ export default function LlmErrorAlert({ alert, clearAlert }: Props) {
                 {errorType === 'session' && (
                   <a
                     href="/start"
-                    className="px-2 py-1.5 rounded-md text-sm font-medium bg-accent-500 text-white hover:bg-accent-600"
+                    className="px-2 py-1.5 rounded-md text-sm font-medium bg-accent-500 text-accent-on hover:bg-accent-600"
                   >
                     {t('Join again')}
                   </a>

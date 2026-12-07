@@ -9,7 +9,7 @@ import { t, useT } from '~/lib/i18n';
 import { getAllChats } from '~/lib/persistence/chats';
 import { openDatabase } from '~/lib/persistence/db';
 import { setTheme, themeStore } from '~/lib/stores/theme';
-import { THEMES } from '~/types/theme';
+import { DEFAULT_ACCENT_INTENSITY, THEMES } from '~/types/theme';
 import { classNames } from '~/utils/classNames';
 import { isMac } from '~/utils/os';
 
@@ -34,7 +34,7 @@ export default function SettingsTab() {
   const [interfaceOptions, setInterfaceOptions] = useState(() => {
     const saved = JSON.parse(localStorage.getItem('bolt_interface_options') || '{}');
     return {
-      accentIntensity: typeof saved.accentIntensity === 'number' ? saved.accentIntensity : 50,
+      accentIntensity: typeof saved.accentIntensity === 'number' ? saved.accentIntensity : DEFAULT_ACCENT_INTENSITY,
       cornerRadius: ['sharp', 'soft', 'round'].includes(saved.cornerRadius) ? saved.cornerRadius : 'soft',
       compactMode: Boolean(saved.compactMode),
       animatedTransitions: saved.animatedTransitions !== false,
@@ -342,7 +342,7 @@ export default function SettingsTab() {
             </h3>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {THEMES.filter((theme) => theme.mode === mode).map((theme) => {
-                const selected = activeTheme === theme.id || (activeTheme === 'dark' && theme.id === 'dark-dracula');
+                const selected = activeTheme === theme.id;
 
                 return (
                   <button
@@ -454,7 +454,7 @@ export default function SettingsTab() {
                 aria-checked={interfaceOptions[key]}
                 aria-label={tr(title)}
                 onClick={() => setInterfaceOptions({ ...interfaceOptions, [key]: !interfaceOptions[key] })}
-                className={`flex h-4 w-4 shrink-0 appearance-none items-center justify-center rounded border p-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bolt-elements-borderColorActive ${interfaceOptions[key] ? 'border-purple-500 bg-purple-500 text-white' : 'border-bolt-elements-borderColor bg-bolt-elements-background-depth-1 text-transparent hover:bg-bolt-elements-background-depth-3'}`}
+                className={`flex h-4 w-4 shrink-0 appearance-none items-center justify-center rounded border p-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bolt-elements-borderColorActive ${interfaceOptions[key] ? 'border-purple-500 bg-purple-500 text-accent-on' : 'border-bolt-elements-borderColor bg-bolt-elements-background-depth-1 text-transparent hover:bg-bolt-elements-background-depth-3'}`}
               >
                 {interfaceOptions[key] && <span aria-hidden="true" className="i-ph:check-bold text-[10px]" />}
               </button>
