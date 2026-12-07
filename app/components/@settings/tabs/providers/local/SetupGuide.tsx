@@ -127,7 +127,7 @@ function SetupGuide({ onBack }: { onBack: () => void }) {
                   <Button
                     variant="outline"
                     size="sm"
-                    className="w-full bg-purple-500/10 hover:bg-purple-500/20 border-purple-500/30 hover:border-purple-500/50 transition-all duration-300 gap-2 group shadow-sm font-medium"
+                    className="w-full !bg-purple-500/10 hover:!bg-purple-500/20 border-purple-500/30 hover:border-purple-500/50 transition-all duration-300 gap-2 group shadow-sm font-medium"
                     _asChild
                   >
                     <a
@@ -150,7 +150,7 @@ function SetupGuide({ onBack }: { onBack: () => void }) {
                   <Button
                     variant="outline"
                     size="sm"
-                    className="w-full bg-purple-500/10 hover:bg-purple-500/20 border-purple-500/30 hover:border-purple-500/50 transition-all duration-300 gap-2 group shadow-sm font-medium"
+                    className="w-full !bg-purple-500/10 hover:!bg-purple-500/20 border-purple-500/30 hover:border-purple-500/50 transition-all duration-300 gap-2 group shadow-sm font-medium"
                     _asChild
                   >
                     <a
@@ -375,7 +375,7 @@ function SetupGuide({ onBack }: { onBack: () => void }) {
               <Button
                 variant="outline"
                 size="sm"
-                className="bg-blue-500/10 hover:bg-blue-500/20 border-blue-500/30 hover:border-blue-500/50 transition-all duration-300 gap-2 group shadow-sm font-medium"
+                className="!bg-blue-500/10 hover:!bg-blue-500/20 border-blue-500/30 hover:border-blue-500/50 transition-all duration-300 gap-2 group shadow-sm font-medium"
                 _asChild
               >
                 <a

@@ -9,7 +9,7 @@ import { t, useT } from '~/lib/i18n';
 import { getAllChats } from '~/lib/persistence/chats';
 import { openDatabase } from '~/lib/persistence/db';
 import { setTheme, themeStore } from '~/lib/stores/theme';
-import { DEFAULT_ACCENT_INTENSITY, THEMES } from '~/types/theme';
+import { DEFAULT_ACCENT_INTENSITY, MIN_ACCENT_INTENSITY, THEMES } from '~/types/theme';
 import { classNames } from '~/utils/classNames';
 import { isMac } from '~/utils/os';
 
@@ -34,7 +34,10 @@ export default function SettingsTab() {
   const [interfaceOptions, setInterfaceOptions] = useState(() => {
     const saved = JSON.parse(localStorage.getItem('bolt_interface_options') || '{}');
     return {
-      accentIntensity: typeof saved.accentIntensity === 'number' ? saved.accentIntensity : DEFAULT_ACCENT_INTENSITY,
+      accentIntensity:
+        typeof saved.accentIntensity === 'number'
+          ? Math.max(MIN_ACCENT_INTENSITY, saved.accentIntensity)
+          : DEFAULT_ACCENT_INTENSITY,
       cornerRadius: ['sharp', 'soft', 'round'].includes(saved.cornerRadius) ? saved.cornerRadius : 'soft',
       compactMode: Boolean(saved.compactMode),
       animatedTransitions: saved.animatedTransitions !== false,
@@ -401,7 +404,7 @@ export default function SettingsTab() {
               <input
                 aria-label={tr('Accent intensity')}
                 type="range"
-                min="75"
+                min={MIN_ACCENT_INTENSITY}
                 max="100"
                 value={interfaceOptions.accentIntensity}
                 onChange={(event) =>

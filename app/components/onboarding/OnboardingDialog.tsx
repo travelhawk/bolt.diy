@@ -9,7 +9,7 @@ import { useMCPStore } from '~/lib/stores/mcp';
 import { DEFAULT_AVATARS, DEFAULT_AVATAR, updateProfile } from '~/lib/stores/profile';
 import { providersStore, updateProviderSettings } from '~/lib/stores/settings';
 import { setTheme, themeStore } from '~/lib/stores/theme';
-import { DEFAULT_ACCENT_INTENSITY, THEMES, type Theme } from '~/types/theme';
+import { DEFAULT_ACCENT_INTENSITY, MIN_ACCENT_INTENSITY, THEMES, type Theme } from '~/types/theme';
 import { PROVIDER_LIST } from '~/utils/constants';
 
 const EMPTY_MCP_CONFIG = { mcpServers: {} };
@@ -49,7 +49,10 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
     try {
       const saved = JSON.parse(localStorage.getItem('bolt_interface_options') || '{}');
       return {
-        accentIntensity: typeof saved.accentIntensity === 'number' ? saved.accentIntensity : DEFAULT_ACCENT_INTENSITY,
+        accentIntensity:
+          typeof saved.accentIntensity === 'number'
+            ? Math.max(MIN_ACCENT_INTENSITY, saved.accentIntensity)
+            : DEFAULT_ACCENT_INTENSITY,
         cornerRadius: ['sharp', 'soft', 'round'].includes(saved.cornerRadius) ? saved.cornerRadius : 'soft',
         compactMode: Boolean(saved.compactMode),
         animatedTransitions: saved.animatedTransitions !== false,
@@ -361,7 +364,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
                 <input
                   aria-label={tr('Accent intensity')}
                   type="range"
-                  min="75"
+                  min={MIN_ACCENT_INTENSITY}
                   max="100"
                   value={interfaceOptions.accentIntensity}
                   onChange={(event) =>

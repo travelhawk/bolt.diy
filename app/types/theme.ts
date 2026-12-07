@@ -42,6 +42,9 @@ export type ThemeMode = 'light' | 'dark';
 
 // Primary buttons mix the accent at this strength. 85 keeps white icons on Tannengrün at AA.
 export const DEFAULT_ACCENT_INTENSITY = 85;
+
+// Lowest strength that keeps text on accent fills at AA. index.scss enforces the same floor.
+export const MIN_ACCENT_INTENSITY = 75;
 export function getThemeMode(theme: Theme | string): ThemeMode {
   return theme.startsWith('dark-') || theme === 'dark' ? 'dark' : 'light';
 }
