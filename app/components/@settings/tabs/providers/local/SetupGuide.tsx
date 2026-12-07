@@ -350,7 +350,7 @@ function SetupGuide({ onBack }: { onBack: () => void }) {
       <Card className="bg-bolt-elements-background-depth-2 shadow-sm">
         <CardHeader className="pb-6">
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500/20 to-blue-600/20 flex items-center justify-center ring-1 ring-blue-500/30">
+            <div className="w-12 h-12 rounded-xl bg-blue-500/15 flex items-center justify-center ring-1 ring-blue-500/30">
               <Monitor className="w-6 h-6 text-blue-500" />
             </div>
             <div className="flex-1">
@@ -375,7 +375,7 @@ function SetupGuide({ onBack }: { onBack: () => void }) {
               <Button
                 variant="outline"
                 size="sm"
-                className="bg-gradient-to-r from-blue-500/10 to-blue-600/10 hover:from-blue-500/20 hover:to-blue-600/20 border-blue-500/30 hover:border-blue-500/50 transition-all duration-300 gap-2 group shadow-sm hover:shadow-lg hover:shadow-blue-500/20 font-medium"
+                className="bg-blue-500/10 hover:bg-blue-500/20 border-blue-500/30 hover:border-blue-500/50 transition-all duration-300 gap-2 group shadow-sm font-medium"
                 _asChild
               >
                 <a
@@ -453,7 +453,7 @@ function SetupGuide({ onBack }: { onBack: () => void }) {
       <Card className="bg-bolt-elements-background-depth-2 shadow-sm">
         <CardHeader className="pb-6">
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-green-500/20 to-green-600/20 flex items-center justify-center ring-1 ring-green-500/30">
+            <div className="w-12 h-12 rounded-xl bg-green-500/15 flex items-center justify-center ring-1 ring-green-500/30">
               <Globe className="w-6 h-6 text-green-500" />
             </div>
             <div className="flex-1">
@@ -592,7 +592,7 @@ function SetupGuide({ onBack }: { onBack: () => void }) {
       <Card className="bg-bolt-elements-background-depth-2 shadow-sm">
         <CardHeader className="pb-6">
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-orange-500/20 to-red-500/20 flex items-center justify-center ring-1 ring-orange-500/30">
+            <div className="w-12 h-12 rounded-xl bg-orange-500/15 flex items-center justify-center ring-1 ring-orange-500/30">
               <Wifi className="w-6 h-6 text-orange-500" />
             </div>
             <div>

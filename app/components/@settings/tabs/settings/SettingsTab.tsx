@@ -401,7 +401,7 @@ export default function SettingsTab() {
               <input
                 aria-label={tr('Accent intensity')}
                 type="range"
-                min="0"
+                min="75"
                 max="100"
                 value={interfaceOptions.accentIntensity}
                 onChange={(event) =>

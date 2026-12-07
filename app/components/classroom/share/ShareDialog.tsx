@@ -189,7 +189,7 @@ export function ShareDialog({
                   <Button
                     type="submit"
                     disabled={state.step === 'sending'}
-                    className="bg-accent-700 text-accent-on hover:bg-accent-800 dark:bg-accent-500 dark:hover:bg-accent-600 gap-2"
+                    className="bg-accent-700 text-accent-on hover:!bg-accent-800 dark:bg-accent-500 dark:hover:!bg-accent-600 gap-2"
                   >
                     {state.step === 'sending' && <span className="i-svg-spinners:90-ring-with-bg" aria-hidden="true" />}
                     {state.step === 'sending' ? t('Sharing…') : t('Share publicly')}
