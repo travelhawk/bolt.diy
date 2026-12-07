@@ -11,6 +11,9 @@ import type { RoomTask, RoomTaskList } from '~/lib/classroom/types';
 /** A newly released task must show up within 10 s. */
 export const TASKS_POLL_MS = 5000;
 
+/** A poll that hangs longer is cancelled, so the next one can run (and the list shows as stale). */
+export const TASKS_POLL_TIMEOUT_MS = 8000;
+
 export interface RoomTasksState {
   status: 'idle' | 'loading' | 'ready' | 'error';
   tasks: RoomTask[];

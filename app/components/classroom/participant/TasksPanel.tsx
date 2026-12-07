@@ -10,6 +10,7 @@ import {
   taskSeenKey,
   TasksRequestError,
   TASKS_POLL_MS,
+  TASKS_POLL_TIMEOUT_MS,
   type RoomTasksState,
 } from './room-tasks';
 import { requestTaskTakeover } from './task-takeover';
@@ -50,9 +51,15 @@ function useRoomTasksPolling(roomId: string, pollMs: number, callbacks: PollCall
 
       inflight = true;
 
+      // Each poll has its own deadline: a hung request must not block the following polls.
+      const request = new AbortController();
+      const abortRequest = () => request.abort();
+      const deadline = setTimeout(abortRequest, TASKS_POLL_TIMEOUT_MS);
+      controller.signal.addEventListener('abort', abortRequest);
+
       try {
         const previous = roomTasksStore.get();
-        const result = await fetchRoomTasks(previous.marker, controller.signal);
+        const result = await fetchRoomTasks(previous.marker, request.signal);
 
         if (!active) {
           return;
@@ -98,6 +105,8 @@ function useRoomTasksPolling(roomId: string, pollMs: number, callbacks: PollCall
           void refreshClassroom();
         }
       } finally {
+        clearTimeout(deadline);
+        controller.signal.removeEventListener('abort', abortRequest);
         inflight = false;
       }
     };

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TasksButton } from './TasksPanel';
-import { resetRoomTasksForTests, TASKS_POLL_MS } from './room-tasks';
+import { resetRoomTasksForTests, TASKS_POLL_MS, TASKS_POLL_TIMEOUT_MS } from './room-tasks';
 import { taskTakeoverRequest } from './task-takeover';
 import type { RoomTask, RoomTaskList } from '~/lib/classroom/types';
 import { setLocale } from '~/lib/i18n';
@@ -184,5 +184,52 @@ describe('TasksButton (participant task panel)', () => {
     await advance(TASKS_POLL_MS);
     expect(screen.getByText('Begrüßung')).toBeInTheDocument();
     expect(screen.getByText('Aktualisieren fehlgeschlagen. Neuer Versuch in wenigen Sekunden.')).toBeInTheDocument();
+  });
+
+  it('cancels a hung poll after the timeout, shows the list as stale and keeps polling', async () => {
+    tasks = [task('t-1', 'Begrüßung', 100)];
+
+    const answer = fetchMock.getMockImplementation() as (
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => Promise<Response>;
+
+    let hang = false;
+
+    fetchMock.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+      if (!hang) {
+        return answer(input, init);
+      }
+
+      // Like a half-open connection: never answers, only an abort ends it.
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+      });
+    });
+
+    render(<TasksButton roomId="room-1" />);
+    await advance(0);
+    expect(screen.getByText('Begrüßung')).toBeInTheDocument();
+
+    hang = true;
+    await advance(TASKS_POLL_MS);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    // While the request hangs, the next tick waits for it.
+    await advance(TASKS_POLL_MS);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    await advance(TASKS_POLL_TIMEOUT_MS - TASKS_POLL_MS);
+    expect(screen.getByText('Aktualisieren fehlgeschlagen. Neuer Versuch in wenigen Sekunden.')).toBeInTheDocument();
+
+    hang = false;
+    version = 2;
+    tasks = [task('t-2', 'Wetter-App', 200), ...tasks];
+    await advance(TASKS_POLL_MS);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(screen.getByText('Wetter-App')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Aktualisieren fehlgeschlagen. Neuer Versuch in wenigen Sekunden.'),
+    ).not.toBeInTheDocument();
   });
 });
