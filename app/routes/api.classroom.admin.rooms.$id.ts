@@ -6,6 +6,7 @@ import {
   requireRoom,
   roomToInput,
   toAdminRoom,
+  toAvailableModels,
   updateRoom,
   validateRoomInput,
 } from '~/lib/.server/classroom/rooms';
@@ -41,8 +42,8 @@ export const action = classroomRoute(
       }
     }
 
-    const availableModels =
-      'models' in patch ? new Map((await listBackendModels()).map((model) => [model.id, model.name])) : null;
+    const availableModels = 'models' in patch ? toAvailableModels(await listBackendModels()) : null;
+
     const input = validateRoomInput(
       { ...roomToInput(room), ...patch },
       { availableModels, checkEndsAt: 'endsAt' in patch },

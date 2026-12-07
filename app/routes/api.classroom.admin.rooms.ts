@@ -1,7 +1,15 @@
+import { getDb, transaction } from '~/lib/.server/classroom/db';
 import { jsonOk } from '~/lib/.server/classroom/errors';
 import { classroomRoute, getOrigin, readJsonObject } from '~/lib/.server/classroom/http';
 import { listBackendModels } from '~/lib/.server/classroom/models';
-import { createRoom, listRooms, toAdminRoom, validateRoomInput } from '~/lib/.server/classroom/rooms';
+import {
+  createRoom,
+  listRooms,
+  toAdminRoom,
+  toAvailableModels,
+  validateRoomInput,
+} from '~/lib/.server/classroom/rooms';
+import { createRoomTasks, validateTaskList } from '~/lib/.server/classroom/tasks';
 
 /** GET /api/classroom/admin/rooms -> all rooms. */
 export const loader = classroomRoute(
@@ -12,13 +20,23 @@ export const loader = classroomRoute(
   { methods: ['GET'], admin: true },
 );
 
-/** POST /api/classroom/admin/rooms -> create a room (FR-04). Returns the room with its password. */
+/**
+ * POST /api/classroom/admin/rooms -> create a room (FR-04). Returns the room with its password.
+ * Optional `tasks: [{title, body, startReleased?}]` are created with it (FR-17, images are uploaded afterwards).
+ */
 export const action = classroomRoute(
   async ({ request }) => {
-    const body = await readJsonObject(request);
+    const body = await readJsonObject(request, 256 * 1024);
     const models = await listBackendModels();
-    const input = validateRoomInput(body, { availableModels: new Map(models.map((model) => [model.id, model.name])) });
-    const { room } = createRoom(input);
+    const input = validateRoomInput(body, { availableModels: toAvailableModels(models) });
+    const tasks = validateTaskList(body.tasks);
+
+    const { room } = transaction(getDb(), () => {
+      const created = createRoom(input);
+      createRoomTasks(created.room.id, tasks);
+
+      return created;
+    });
 
     return jsonOk({ room: toAdminRoom(room, { origin: getOrigin(request), includePassword: true }) }, { status: 201 });
   },

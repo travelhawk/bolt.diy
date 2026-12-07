@@ -328,4 +328,17 @@ export const deClassroom: Record<string, string> = {
     'Der Speicher für geteilte Projekte in diesem Raum ist voll (max. {size}). Bitte die Leitung, alte geteilte Projekte zu löschen.',
   'Only GitHub and GitLab repositories can be loaded here.':
     'Hier lassen sich nur Repositorys von GitHub und GitLab laden.',
+
+  // Classroom: room tasks (FR-17), server errors
+  'Task not found.': 'Aufgabe nicht gefunden.',
+  'Image not found.': 'Bild nicht gefunden.',
+  'A room can have at most {count} tasks.': 'Ein Raum kann höchstens {count} Aufgaben haben.',
+  'A task can have at most {count} images.': 'Eine Aufgabe kann höchstens {count} Bilder haben.',
+  'The image is too large (max. 3 MB).': 'Das Bild ist zu groß (max. 3 MB).',
+  'Only PNG, JPG or WebP images are allowed.': 'Erlaubt sind nur Bilder im Format PNG, JPG oder WebP.',
+  'Please choose an image.': 'Bitte wähl ein Bild aus.',
+  'Please enter a title with 1 to 80 characters.': 'Bitte gib einen Titel mit 1 bis 80 Zeichen ein.',
+  'Please enter a task text with 1 to 4,000 characters.': 'Bitte gib einen Aufgabentext mit 1 bis 4.000 Zeichen ein.',
+  'This model cannot read images. Please choose a model that reads images or remove the images.':
+    'Dieses Modell kann keine Bilder lesen. Bitte wähl ein Modell, das Bilder liest, oder entferne die Bilder.',
 };

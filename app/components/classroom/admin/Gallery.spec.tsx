@@ -13,6 +13,8 @@ function share(id: string, title: string, authorName: string, createdAt: number)
     participantId: `p-${id}`,
     sizeBytes: 1200,
     url: `https://example.org/s/${id}`,
+    taskId: null,
+    taskTitle: null,
   };
 }
 

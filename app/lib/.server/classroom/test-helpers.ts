@@ -38,6 +38,11 @@ export function useClassroomTestEnv(extraEnv: Record<string, string> = {}) {
   });
 }
 
+/** Smallest byte sequences that pass the magic-byte check (FR-17). */
+export const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3]);
+export const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46]);
+export const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 20, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38]);
+
 export function roomInput(overrides: Partial<RoomInput> = {}): RoomInput {
   return {
     name: 'Code Night',
