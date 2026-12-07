@@ -20,7 +20,7 @@ const logLevelOptions: SelectOption[] = [
     value: 'all',
     label: 'All Types',
     icon: 'i-ph:funnel',
-    color: '#9333ea',
+    color: 'rgb(var(--cmd-accent-500))',
   },
   {
     value: 'provider',

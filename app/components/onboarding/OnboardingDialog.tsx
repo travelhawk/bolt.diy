@@ -187,7 +187,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
               />
             ))}
           </div>
-          <DialogTitle className="text-xl font-semibold">{tr(SETUP_STEPS[step].title)}</DialogTitle>
+          <DialogTitle className="text-xl font-semibold !text-[#f4f5f6]">{tr(SETUP_STEPS[step].title)}</DialogTitle>
           <DialogDescription className="mt-1 text-sm !text-[#9ba1a6]">
             {tr(SETUP_STEPS[step].description)}
           </DialogDescription>
@@ -220,7 +220,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
                     <img src={preset.src} alt="" className="h-full w-full object-cover" />
                   </button>
                 ))}
-                <label className="flex h-14 cursor-pointer items-center rounded-md border border-dashed border-[#353a3e] px-3 text-xs text-[#9ba1a6] hover:bg-[#25232d]">
+                <label className="flex h-14 cursor-pointer items-center rounded-md border border-dashed border-[#353a3e] px-3 text-xs text-[#9ba1a6] hover:bg-[#2c3033]">
                   <input
                     type="file"
                     accept="image/*"
@@ -353,7 +353,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
               </select>
             </div>
 
-            <div className="rounded-md bg-[#22212a] p-3">
+            <div className="rounded-md bg-[#1f2224] p-3">
               <label className="flex items-center justify-between gap-3 text-sm">
                 <span>
                   {tr('Accent intensity')} <span className="text-[#9ba1a6]">({interfaceOptions.accentIntensity}%)</span>
@@ -372,7 +372,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
               </label>
             </div>
 
-            <div className="flex items-center justify-between gap-3 rounded-md bg-[#22212a] p-3">
+            <div className="flex items-center justify-between gap-3 rounded-md bg-[#1f2224] p-3">
               <span className="text-sm">{tr('Corner radius')}</span>
               <div className="flex gap-1" role="group" aria-label={tr('Corner radius')}>
                 {(['sharp', 'soft', 'round'] as const).map((radius) => (
@@ -397,7 +397,7 @@ export default function OnboardingDialog({ onComplete }: { onComplete: () => voi
             ).map(([key, label, description]) => (
               <label
                 key={key}
-                className="flex cursor-pointer items-center justify-between gap-3 rounded-md bg-[#22212a] p-3"
+                className="flex cursor-pointer items-center justify-between gap-3 rounded-md bg-[#1f2224] p-3"
               >
                 <span>
                   <span className="block text-sm">{tr(label)}</span>
