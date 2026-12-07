@@ -82,7 +82,7 @@ export function RoomBeamer({ roomId, pollMs = BEAMER_TASK_POLL_MS }: { roomId: s
         <h1 className="max-w-full break-words pr-40 text-[clamp(1.5rem,4vh,3rem)] font-bold leading-tight">
           {room.name}
         </h1>
-        <div className="grid flex-1 gap-[3vw] lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <div className="grid flex-1 gap-[3vw] lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
           <BeamerTask task={currentTask} />
           <aside className="flex min-w-0 flex-col items-center gap-[2.5vh] text-center">
             <RoomQr value={room.joinUrl} className="w-[min(42vh,70vw)] shadow-none lg:w-[min(42vh,26vw)]" />
@@ -90,7 +90,7 @@ export function RoomBeamer({ roomId, pollMs = BEAMER_TASK_POLL_MS }: { roomId: s
               <p className="text-[clamp(0.9rem,2vh,1.5rem)] font-medium uppercase tracking-wide text-gray-600">
                 {tr('Link')}
               </p>
-              <p className="break-all font-mono text-[clamp(1rem,3vh,2.25rem)] font-semibold leading-tight">
+              <p className="break-all font-mono text-[clamp(0.9rem,2.4vh,1.9rem)] font-semibold leading-tight">
                 {displayLink(room.joinUrl)}
               </p>
             </div>
@@ -98,7 +98,7 @@ export function RoomBeamer({ roomId, pollMs = BEAMER_TASK_POLL_MS }: { roomId: s
               <p className="text-[clamp(0.9rem,2vh,1.5rem)] font-medium uppercase tracking-wide text-gray-600">
                 {tr('Password')}
               </p>
-              <p className="break-all font-mono text-[clamp(1.5rem,5.5vh,4rem)] font-bold leading-tight">
+              <p className="font-mono text-[clamp(1.25rem,4.5vh,3.25rem)] font-bold leading-tight [overflow-wrap:anywhere]">
                 {room.password || '–'}
               </p>
             </div>

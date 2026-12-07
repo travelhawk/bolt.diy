@@ -385,7 +385,7 @@ function TaskCard({ task, current, onTakeover }: { task: RoomTask; current: bool
       <button
         type="button"
         onClick={onTakeover}
-        className="inline-flex items-center justify-center gap-1.5 self-start rounded-md bg-accent-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-bolt-elements-button-primary-backgroundHover"
+        className="inline-flex items-center justify-center gap-1.5 self-start rounded-md bg-bolt-elements-button-primary-background px-3 py-1.5 text-xs font-medium text-bolt-elements-button-primary-text hover:bg-bolt-elements-button-primary-backgroundHover"
       >
         <span className="i-ph:arrow-bend-down-left" aria-hidden="true" />
         {tr('Take over into chat')}
