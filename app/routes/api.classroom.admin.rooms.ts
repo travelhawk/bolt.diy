@@ -9,7 +9,7 @@ import {
   toAvailableModels,
   validateRoomInput,
 } from '~/lib/.server/classroom/rooms';
-import { createRoomTasks, validateTaskList } from '~/lib/.server/classroom/tasks';
+import { createRoomTasks, ROOM_CREATE_BODY_BYTES, validateTaskList } from '~/lib/.server/classroom/tasks';
 
 /** GET /api/classroom/admin/rooms -> all rooms. */
 export const loader = classroomRoute(
@@ -26,7 +26,7 @@ export const loader = classroomRoute(
  */
 export const action = classroomRoute(
   async ({ request }) => {
-    const body = await readJsonObject(request, 256 * 1024);
+    const body = await readJsonObject(request, ROOM_CREATE_BODY_BYTES);
     const models = await listBackendModels();
     const input = validateRoomInput(body, { availableModels: toAvailableModels(models) });
     const tasks = validateTaskList(body.tasks);

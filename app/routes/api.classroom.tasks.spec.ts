@@ -263,6 +263,26 @@ describe('classroom tasks API (FR-17)', () => {
     expect(tooMany.body).toMatchObject({ code: 'task_limit', message: 'Ein Raum kann höchstens 20 Aufgaben haben.' });
   });
 
+  it('creates a room with the largest valid task list, also in 4-byte characters (duplicate flow)', async () => {
+    const admin = await adminClient();
+    const emoji = '\u{1F680}';
+
+    const list = Array.from({ length: TASK_LIMITS.tasksPerRoom }, () => ({
+      title: emoji.repeat(TASK_LIMITS.titleMaxChars),
+      body: emoji.repeat(TASK_LIMITS.bodyMaxChars),
+    }));
+
+    const payload = roomBody({ tasks: list });
+
+    expect(new TextEncoder().encode(JSON.stringify(payload)).byteLength).toBeGreaterThan(256 * 1024);
+
+    const response = await admin.call('POST', '/api/classroom/admin/rooms', payload);
+    expect(response.status).toBe(201);
+
+    const created = await admin.call('GET', `/api/classroom/admin/rooms/${response.body.room.id}/tasks`);
+    expect(created.body.tasks).toHaveLength(TASK_LIMITS.tasksPerRoom);
+  });
+
   it('uploads images as raw bytes, checked by magic bytes, size and count', async () => {
     const admin = await adminClient();
     const room = await createRoom(admin);

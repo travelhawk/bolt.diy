@@ -434,6 +434,15 @@ export function createRoomTasks(roomId: string, inputs: TaskInput[], now = Date.
   });
 }
 
+/**
+ * Body limit for a room create request with tasks (duplicate flow): any task
+ * list that passes validation must fit. Limits count characters, the body
+ * bytes: 6 bytes per character covers 4-byte UTF-8 plus JSON escaping, plus
+ * 64 KB for the room fields.
+ */
+export const ROOM_CREATE_BODY_BYTES =
+  TASK_LIMITS.tasksPerRoom * (TASK_LIMITS.titleMaxChars + TASK_LIMITS.bodyMaxChars) * 6 + 64 * 1024;
+
 /** Parse the optional `tasks` array of a room create request. */
 export function validateTaskList(value: unknown): TaskInput[] {
   if (value === undefined || value === null) {
