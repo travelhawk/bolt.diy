@@ -197,6 +197,20 @@ describe('task takeover into the chat (FR-17)', () => {
     expect(getTakenTask('chat-1')).toEqual({ id: 't-2', title: 'Wetter-App' });
   });
 
+  it('ignores a task taken over in another room when the chat is shared in a new room', async () => {
+    render(<ChatHarness model={FLASH} />);
+    act(() => chatIdStore.set('chat-r'));
+    act(() => requestTaskTakeover(TASK));
+    await waitFor(() => expect(getTakenTask('chat-r', 'room-1')).toEqual({ id: 't-2', title: 'Wetter-App' }));
+
+    // Same browser project, later opened in a duplicated room of the next session.
+    expect(getTakenTask('chat-r', 'room-2')).toBeNull();
+
+    // Entries stored before the room was recorded count as none, too.
+    window.localStorage.setItem('cmd.diy.tasks.taken.legacy', JSON.stringify({ id: 't-9', title: 'Alt' }));
+    expect(getTakenTask('legacy', 'room-1')).toBeNull();
+  });
+
   it('does not give a task taken over on "/" to an existing project opened from the history', async () => {
     render(<ChatHarness model={FLASH} />);
 

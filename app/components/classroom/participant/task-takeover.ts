@@ -190,7 +190,11 @@ export function useClassroomTaskTakeover(bindings: ChatTakeoverBindings): void {
       const current = latest.current;
       const readsImages = modelReadsImages(current.session, current.model);
 
-      rememberTakenTask(current.chatIdStore.get(), { id: request.task.id, title: request.task.title });
+      rememberTakenTask(
+        current.chatIdStore.get(),
+        { id: request.task.id, title: request.task.title },
+        current.session?.room.id,
+      );
 
       void applyTaskTakeover(request.task, {
         readsImages,

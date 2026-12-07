@@ -42,9 +42,10 @@ export function ShareButton() {
 
   /*
    * FR-17: preselect the task last taken over in this project. A task that was
-   * withdrawn since then keeps its assignment, so it stays selectable.
+   * withdrawn since then keeps its assignment, so it stays selectable. A task
+   * taken over in another room is ignored.
    */
-  const taken = open ? getTakenTask(currentChatId) : null;
+  const taken = open ? getTakenTask(currentChatId, classroom.room.id) : null;
   const taskOptions: ShareTaskOption[] = roomTasks.tasks.map((task) => ({ id: task.id, title: task.title }));
 
   if (taken && !taskOptions.some((task) => task.id === taken.id)) {

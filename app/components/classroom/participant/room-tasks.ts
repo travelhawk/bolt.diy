@@ -87,23 +87,31 @@ export interface TakenTask {
 
 const TAKEN_PREFIX = 'cmd.diy.tasks.taken.';
 
-/** Taken over in a chat that has no id yet (a new chat before its first message). */
-let pendingTaken: TakenTask | null = null;
+/*
+ * Stored with the room it was taken over in: browser chats outlive rooms, and
+ * a task id from another room must not be preselected when sharing.
+ */
+interface StoredTakenTask extends TakenTask {
+  roomId?: string;
+}
 
-function readTaken(chatId: string): TakenTask | null {
+/** Taken over in a chat that has no id yet (a new chat before its first message). */
+let pendingTaken: StoredTakenTask | null = null;
+
+function readTaken(chatId: string): StoredTakenTask | null {
   try {
     const raw = window.localStorage.getItem(TAKEN_PREFIX + chatId);
-    const parsed = raw ? (JSON.parse(raw) as Partial<TakenTask>) : null;
+    const parsed = raw ? (JSON.parse(raw) as Partial<StoredTakenTask>) : null;
 
     return parsed && typeof parsed.id === 'string' && typeof parsed.title === 'string'
-      ? { id: parsed.id, title: parsed.title }
+      ? { id: parsed.id, title: parsed.title, roomId: typeof parsed.roomId === 'string' ? parsed.roomId : undefined }
       : null;
   } catch {
     return null;
   }
 }
 
-function writeTaken(chatId: string, task: TakenTask): void {
+function writeTaken(chatId: string, task: StoredTakenTask): void {
   try {
     window.localStorage.setItem(TAKEN_PREFIX + chatId, JSON.stringify(task));
   } catch {
@@ -111,18 +119,29 @@ function writeTaken(chatId: string, task: TakenTask): void {
   }
 }
 
-/** Remember the task taken over in this chat (project). */
-export function rememberTakenTask(chatId: string | undefined, task: TakenTask): void {
+/** Remember the task taken over in this chat (project), in the given room. */
+export function rememberTakenTask(chatId: string | undefined, task: TakenTask, roomId?: string): void {
+  const stored: StoredTakenTask = { id: task.id, title: task.title, ...(roomId ? { roomId } : {}) };
+
   if (chatId) {
-    writeTaken(chatId, task);
+    writeTaken(chatId, stored);
   } else {
-    pendingTaken = task;
+    pendingTaken = stored;
   }
 }
 
-/** The task last taken over in this chat, or null. */
-export function getTakenTask(chatId: string | undefined): TakenTask | null {
-  return chatId ? readTaken(chatId) : pendingTaken;
+/**
+ * The task last taken over in this chat, or null. With `roomId`, a task taken
+ * over in another room (or stored without a room) counts as none.
+ */
+export function getTakenTask(chatId: string | undefined, roomId?: string): TakenTask | null {
+  const stored = chatId ? readTaken(chatId) : pendingTaken;
+
+  if (!stored || (roomId !== undefined && stored.roomId !== roomId)) {
+    return null;
+  }
+
+  return { id: stored.id, title: stored.title };
 }
 
 function currentPathname(): string {
