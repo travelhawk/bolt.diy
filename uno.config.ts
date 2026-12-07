@@ -38,9 +38,14 @@ const BASE_COLORS = {
    * cmd one brand accent. The values live in app/styles/variables.scss as --cmd-accent-* (RGB channels):
    * Tannengrün #0F4D3A at 500 on light ground, Mint #7FB39E at 500 on dark ground.
    */
-  accent: Object.fromEntries(
-    [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map((step) => [step, `rgb(var(--cmd-accent-${step}) / %alpha)`]),
-  ) as Record<number, string>,
+  accent: {
+    ...Object.fromEntries(
+      [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map((step) => [step, `rgb(var(--cmd-accent-${step}) / %alpha)`]),
+    ),
+
+    // Text and icons on an accent fill: white on Tannengrün, Tinte on Mint.
+    on: 'rgb(var(--cmd-on-accent) / %alpha)',
+  } as Record<string, string>,
   green: {
     50: '#F0FDF4',
     100: '#DCFCE7',

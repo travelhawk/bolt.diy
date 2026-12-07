@@ -13,9 +13,11 @@
   --cmd-accent-800: 8 43 33;
   --cmd-accent-900: 6 31 24;
   --cmd-accent-950: 3 18 14;
+  --cmd-on-accent: 255 255 255;
 }
 
-:root[data-theme='dark'] {
+:root[data-theme='dark'],
+.cmd-accent-dark {
   /* Mint #7FB39E at 500, Mint leuchtend #9FE3C6 at 400 */
   --cmd-accent-50: 241 251 246;
   --cmd-accent-100: 227 247 238;
@@ -28,6 +30,12 @@
   --cmd-accent-800: 69 110 93;
   --cmd-accent-900: 52 85 71;
   --cmd-accent-950: 35 61 50;
+  --cmd-on-accent: 22 24 26;
+}
+
+/* Always-dark surfaces (onboarding dialog) use the dark accent in both themes. */
+.cmd-accent-dark {
+  --bolt-elements-button-primary-text: rgb(var(--cmd-accent-500));
 }
 
 /* Color Tokens Light Theme */

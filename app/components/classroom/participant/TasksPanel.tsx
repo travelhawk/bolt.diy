@@ -225,7 +225,7 @@ export function TasksButton({ roomId, pollMs = TASKS_POLL_MS }: { roomId: string
         <span className="hidden sm:inline">{tr('Tasks')}</span>
         {showBadge && (
           <span
-            className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-500 px-1 text-[10px] font-semibold leading-none text-white"
+            className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-500 px-1 text-[10px] font-semibold leading-none text-accent-on"
             data-testid="classroom-tasks-badge"
           >
             {unseen}

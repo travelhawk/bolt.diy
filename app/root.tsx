@@ -75,8 +75,8 @@ const inlineThemeCode = stripIndents`
     try {
       const options = JSON.parse(localStorage.getItem('bolt_interface_options') || '{}');
       const root = document.documentElement;
-      root.dataset.accentIntensity = String(typeof options.accentIntensity === 'number' ? options.accentIntensity : 85);
-      root.style.setProperty('--interface-accent-strength', String(typeof options.accentIntensity === 'number' ? options.accentIntensity : 85) + '%');
+      root.dataset.accentIntensity = String(typeof options.accentIntensity === 'number' ? options.accentIntensity : ${DEFAULT_ACCENT_INTENSITY});
+      root.style.setProperty('--interface-accent-strength', String(typeof options.accentIntensity === 'number' ? options.accentIntensity : ${DEFAULT_ACCENT_INTENSITY}) + '%');
       root.dataset.cornerRadius = ['sharp', 'soft', 'round'].includes(options.cornerRadius) ? options.cornerRadius : 'soft';
       root.dataset.compactMode = String(Boolean(options.compactMode));
       root.dataset.animatedTransitions = String(options.animatedTransitions !== false);
@@ -176,6 +176,7 @@ import { prebootWebContainer } from './lib/performance/webcontainer-optimizer';
 import { logStore } from './lib/stores/logs';
 import { themeStore } from './lib/stores/theme';
 import globalStyles from './styles/index.scss?url';
+import { DEFAULT_ACCENT_INTENSITY } from './types/theme';
 import { stripIndents } from './utils/stripIndent';
 
 export default function App() {

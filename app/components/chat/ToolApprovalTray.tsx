@@ -94,7 +94,7 @@ export function ToolApprovalTray({
                       type="button"
                       disabled={responding}
                       onClick={() => respond(tool, true)}
-                      className="rounded-md bg-accent-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-600 disabled:opacity-50"
+                      className="rounded-md bg-accent-500 px-3 py-1.5 text-xs font-medium text-accent-on hover:bg-accent-600 disabled:opacity-50"
                     >
                       {responding ? t('Sending…') : t('Accept')}
                     </button>
