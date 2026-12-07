@@ -85,4 +85,14 @@ export default [
   { file: 'routes/api.classroom.admin.rooms.$id.shares.ts', path: '/api/classroom/admin/rooms/:id/shares' },
   { file: 'routes/api.classroom.admin.rooms.$id.join.ts', path: '/api/classroom/admin/rooms/:id/join' },
   { file: 'routes/api.classroom.admin.shares.$id.ts', path: '/api/classroom/admin/shares/:id' },
+
+  // Code-Raum (classroom) room tasks (FR-17)
+  { file: 'routes/api.classroom.tasks.ts', path: '/api/classroom/tasks' },
+  { file: 'routes/api.classroom.task-images.$id.ts', path: '/api/classroom/task-images/:id' },
+  { file: 'routes/api.classroom.admin.rooms.$id.tasks.ts', path: '/api/classroom/admin/rooms/:id/tasks' },
+  { file: 'routes/api.classroom.admin.tasks.$id.ts', path: '/api/classroom/admin/tasks/:id' },
+  { file: 'routes/api.classroom.admin.tasks.$id.release.ts', path: '/api/classroom/admin/tasks/:id/release' },
+  { file: 'routes/api.classroom.admin.tasks.$id.withdraw.ts', path: '/api/classroom/admin/tasks/:id/withdraw' },
+  { file: 'routes/api.classroom.admin.tasks.$id.images.ts', path: '/api/classroom/admin/tasks/:id/images' },
+  { file: 'routes/api.classroom.admin.task-images.$id.ts', path: '/api/classroom/admin/task-images/:id' },
 ] satisfies RouteConfig;

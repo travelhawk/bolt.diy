@@ -134,6 +134,8 @@ const EXPECTED: Record<string, ApiAccess> = {
   '/api/classroom/me': 'public',
   '/api/classroom/share': 'session',
   '/api/classroom/share/:id': 'public',
+  '/api/classroom/tasks': 'session',
+  '/api/classroom/task-images/:id': 'session',
   '/api/classroom/admin/login': 'public',
   '/api/classroom/admin/logout': 'public',
 };
