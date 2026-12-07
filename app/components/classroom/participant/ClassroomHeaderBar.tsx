@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { toast } from 'react-toastify';
 import { BudgetBar } from './BudgetBar';
+import { TasksButton } from './TasksPanel';
 import { useParticipant } from './classroom-chat';
 import { useT } from '~/lib/i18n';
 import { classNames } from '~/utils/classNames';
@@ -16,7 +17,7 @@ export async function leaveRoom(slug: string, navigate: (url: string) => void = 
   navigate(`/r/${encodeURIComponent(slug)}`);
 }
 
-/** Header strip for participants: room, name, remaining budget, leave. Renders nothing outside participant mode. */
+/** Header strip for participants: room, name, tasks, remaining budget, leave. Renders nothing outside participant mode. */
 export function ClassroomHeaderBar() {
   const t = useT();
   const session = useParticipant();
@@ -41,7 +42,7 @@ export function ClassroomHeaderBar() {
   };
 
   return (
-    <div className="ml-auto flex items-center gap-3 pl-3 min-w-0 shrink-0" data-testid="classroom-header-bar">
+    <div className="ml-auto flex items-center gap-2 sm:gap-3 pl-3 min-w-0 shrink-0" data-testid="classroom-header-bar">
       <div className="hidden md:flex flex-col min-w-0 text-right leading-tight">
         <span className="text-sm font-medium text-bolt-elements-textPrimary truncate max-w-[12rem]" title={room.name}>
           {room.name}
@@ -50,6 +51,7 @@ export function ClassroomHeaderBar() {
           {participant.name}
         </span>
       </div>
+      <TasksButton roomId={room.id} />
       {closed ? (
         <span
           role="status"

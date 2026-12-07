@@ -54,6 +54,8 @@ const DOM_TESTS = [
   'app/components/classroom/admin/RoomForm.spec.tsx',
   'app/components/classroom/admin/RoomBeamer.spec.tsx',
   'app/components/classroom/admin/TaskForm.spec.tsx',
+  'app/components/classroom/participant/TasksPanel.spec.tsx',
+  'app/components/classroom/participant/task-takeover.spec.tsx',
   'app/components/deploy/shared/useDeployment.spec.ts',
   'app/components/workbench/FileTree.spec.tsx',
   'app/components/workbench/preview-resize.spec.tsx',

@@ -388,4 +388,22 @@ export const deClassroom: Record<string, string> = {
   'Current task': 'Aktuelle Aufgabe',
   'Without task': 'Ohne Aufgabe',
   'No shared projects for this filter.': 'Keine geteilten Projekte für diesen Filter.',
+
+  // Classroom: room tasks (FR-17), participants
+  'New task: {title}': 'Neue Aufgabe: {title}',
+  'Tasks, {count} new': 'Aufgaben, {count} neu',
+  'The tasks could not be loaded.': 'Die Aufgaben ließen sich nicht laden.',
+  'No tasks yet. New tasks from the leader appear here.':
+    'Noch keine Aufgaben. Neue Aufgaben der Leitung erscheinen hier.',
+  'Image {number} of {title}': 'Bild {number} zu {title}',
+  'Take over into chat': 'In den Chat übernehmen',
+  'The selected model cannot read images. Only the text was taken over.':
+    'Das gewählte Modell kann keine Bilder lesen. Nur der Text wurde übernommen.',
+  'Some task images could not be loaded. The text was taken over.':
+    'Einige Aufgabenbilder ließen sich nicht laden. Der Text wurde übernommen.',
+  'Task: {title}': 'Aufgabe: {title}',
+  'Model cannot read images': 'Modell liest keine Bilder',
+  'Message too large': 'Nachricht zu groß',
+  'The chat is too large to send, often because of images. Remove images or start a new chat and take over the task again.':
+    'Der Chat ist zu groß zum Senden, oft wegen Bildern. Entferne Bilder oder starte einen neuen Chat und übernimm die Aufgabe noch einmal.',
 };

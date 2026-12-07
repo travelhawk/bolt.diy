@@ -19,6 +19,7 @@ import {
   useClassroomChatConfig,
   useParticipant,
 } from '~/components/classroom/participant/classroom-chat';
+import { useClassroomTaskTakeover } from '~/components/classroom/participant/task-takeover';
 import { Menu } from '~/components/sidebar/Menu.client';
 import type { ElementInfo } from '~/components/workbench/Inspector';
 import { API_KEYS_UPDATED_EVENT, type ApiKeysUpdatedDetail } from '~/lib/api/apiKeys';
@@ -264,6 +265,17 @@ export const ChatImpl = memo(
      * gone too, hence the useState initializer.
      */
     const [input, setInput] = useState(Cookies.get(PROMPT_COOKIE_KEY) || '');
+
+    // Code-Raum: "In den Chat übernehmen" from the task panel fills input and image attachments (FR-17).
+    useClassroomTaskTakeover({
+      model,
+      setInput,
+      uploadedFiles,
+      setUploadedFiles,
+      setImageDataList,
+      textareaRef,
+      chatIdStore: chatId,
+    });
 
     /*
      * v5 removed the data array from useChat in favour of an onData

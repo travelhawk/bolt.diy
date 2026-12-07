@@ -10,7 +10,16 @@ import { classNames } from '~/utils/classNames';
 export const SHARE_TITLE_MAX = 120;
 
 type ShareState =
-  { step: 'confirm' } | { step: 'sending' } | { step: 'done'; url: string } | { step: 'error'; message: string };
+  | { step: 'confirm' }
+  | { step: 'sending' }
+  | { step: 'done'; url: string; taskId: string | null }
+  | { step: 'error'; message: string };
+
+/** A task the project can be assigned to (FR-17). */
+export interface ShareTaskOption {
+  id: string;
+  title: string;
+}
 
 export interface ShareDialogProps {
   open: boolean;
@@ -18,13 +27,28 @@ export interface ShareDialogProps {
   defaultTitle: string;
   collectFiles: () => Promise<CollectedShareFiles>;
   share?: typeof postShare;
+
+  /** Released tasks of the room; with none, no task choice is shown. */
+  tasks?: ShareTaskOption[];
+
+  /** Preselected task: the one last taken over in this project. */
+  initialTaskId?: string | null;
 }
 
 /** "Teilen" dialog: public notice + title → upload → link with copy button (FR-11). */
-export function ShareDialog({ open, onOpenChange, defaultTitle, collectFiles, share = postShare }: ShareDialogProps) {
+export function ShareDialog({
+  open,
+  onOpenChange,
+  defaultTitle,
+  collectFiles,
+  share = postShare,
+  tasks = [],
+  initialTaskId = null,
+}: ShareDialogProps) {
   const t = useT();
   const [state, setState] = useState<ShareState>({ step: 'confirm' });
   const [title, setTitle] = useState(defaultTitle);
+  const [taskId, setTaskId] = useState('');
   const [copied, setCopied] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
 
@@ -32,11 +56,14 @@ export function ShareDialog({ open, onOpenChange, defaultTitle, collectFiles, sh
     if (open) {
       setState({ step: 'confirm' });
       setTitle(defaultTitle.slice(0, SHARE_TITLE_MAX));
+      setTaskId(initialTaskId && tasks.some((task) => task.id === initialTaskId) ? initialTaskId : '');
       setCopied(false);
     } else {
       controllerRef.current?.abort();
     }
-  }, [open, defaultTitle]);
+
+    // Tasks refresh in the background; only opening the dialog resets the choice.
+  }, [open, defaultTitle, initialTaskId]);
 
   useEffect(() => () => controllerRef.current?.abort(), []);
 
@@ -54,13 +81,22 @@ export function ShareDialog({ open, onOpenChange, defaultTitle, collectFiles, sh
         return;
       }
 
-      const result = await share({ title: title.trim(), files: collected.files, signal: controller.signal });
+      const result = await share({
+        title: title.trim(),
+        files: collected.files,
+        taskId: taskId || null,
+        signal: controller.signal,
+      });
 
       if (controller.signal.aborted) {
         return;
       }
 
-      setState(result.ok ? { step: 'done', url: result.url } : { step: 'error', message: result.message });
+      setState(
+        result.ok
+          ? { step: 'done', url: result.url, taskId: result.taskId ?? null }
+          : { step: 'error', message: result.message },
+      );
     } catch {
       if (!controller.signal.aborted) {
         setState({ step: 'error', message: t('Sharing did not work. Please try again.') });
@@ -114,6 +150,24 @@ export function ShareDialog({ open, onOpenChange, defaultTitle, collectFiles, sh
                     autoFocus
                   />
                 </label>
+                {tasks.length > 0 && (
+                  <label className="flex flex-col gap-1.5 text-sm text-bolt-elements-textSecondary">
+                    {t('Task')}
+                    <select
+                      value={taskId}
+                      onChange={(event) => setTaskId(event.target.value)}
+                      disabled={state.step === 'sending'}
+                      className="h-10 w-full min-w-0 rounded-md border border-bolt-elements-borderColor bg-bolt-elements-background-depth-1 px-3 text-sm text-bolt-elements-textPrimary"
+                    >
+                      {tasks.map((task) => (
+                        <option key={task.id} value={task.id}>
+                          {task.title}
+                        </option>
+                      ))}
+                      <option value="">{t('Without task')}</option>
+                    </select>
+                  </label>
+                )}
                 <div className="flex items-start gap-2 rounded-md border border-bolt-elements-borderColor bg-bolt-elements-background-depth-2 p-3 text-sm text-bolt-elements-textSecondary">
                   <span className="i-ph:globe-hemisphere-west mt-0.5 shrink-0" aria-hidden="true" />
                   <span>{t('Code and preview become public. Do not share passwords or personal data.')}</span>
@@ -136,6 +190,16 @@ export function ShareDialog({ open, onOpenChange, defaultTitle, collectFiles, sh
 
             {state.step === 'done' && (
               <div className="flex flex-col gap-3">
+                {tasks.length > 0 && (
+                  <p className="flex items-center gap-1.5 text-sm text-bolt-elements-textSecondary">
+                    <span className="i-ph:clipboard-text shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 truncate">
+                      {t('Task: {title}', {
+                        title: tasks.find((task) => task.id === state.taskId)?.title ?? t('Without task'),
+                      })}
+                    </span>
+                  </p>
+                )}
                 <div className="flex gap-2">
                   <Input
                     readOnly
