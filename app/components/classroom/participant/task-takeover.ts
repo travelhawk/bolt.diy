@@ -3,6 +3,7 @@ import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction }
 import { toast } from 'react-toastify';
 import { useParticipant, type ParticipantSession } from './classroom-chat';
 import { onChatIdChange, rememberTakenTask } from './room-tasks';
+import { takePendingTakeover } from './task-template';
 import type { RoomTask, TaskImage } from '~/lib/classroom/types';
 import { t } from '~/lib/i18n/t';
 
@@ -164,9 +165,21 @@ export function useClassroomTaskTakeover(bindings: ChatTakeoverBindings): void {
   useEffect(() => {
     let previous = chatIdStore.get();
 
+    // "Mit Vorlage starten" (FR-19) opened this chat: take the task over now.
+    const takeOverPending = (id: string | undefined) => {
+      const task = takePendingTakeover(id);
+
+      if (task) {
+        requestTaskTakeover(task);
+      }
+    };
+
+    takeOverPending(previous);
+
     return chatIdStore.listen((next) => {
       onChatIdChange(previous, next);
       previous = next;
+      takeOverPending(next);
     });
   }, [chatIdStore]);
 

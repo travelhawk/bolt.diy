@@ -1,5 +1,5 @@
 import type { UIMessage } from 'ai';
-import type { SharedProject } from '~/lib/classroom/types';
+import type { SharedFiles, SharedProject } from '~/lib/classroom/types';
 import { t } from '~/lib/i18n';
 import { filesToSnapshotFileMap } from '~/lib/persistence/chat-snapshot';
 import { createChatFromMessages, getMessagesByUrlIdRaw, setSnapshot } from '~/lib/persistence/db';
@@ -16,30 +16,18 @@ export function remixTitle(project: Pick<SharedProject, 'title'>): string {
   return t('Remix of {title}', { title: project.title });
 }
 
-/** Creates the chat and its snapshot, returns the new chat's urlId. */
-export async function remixSharedProject(
+/**
+ * Create a new chat with a hidden user message, an assistant note and a
+ * snapshot of `files`. Returns the new chat's urlId and internal id.
+ */
+export async function createProjectChat(
   database: IDBDatabase,
-  project: Pick<SharedProject, 'title' | 'files' | 'authorName'>,
-): Promise<string> {
-  const title = remixTitle(project);
+  input: { title: string; userText: string; assistantText: string; files: SharedFiles },
+): Promise<{ urlId: string; id: string }> {
+  const userMessage = createMessage({ role: 'user', text: input.userText, flags: ['hidden'] });
+  const assistantMessage = createMessage({ role: 'assistant', text: input.assistantText });
 
-  const userMessage = createMessage({
-    role: 'user',
-    text: t('Remix of "{title}"', { title: project.title }),
-    flags: ['hidden'],
-  });
-
-  const assistantMessage = createMessage({
-    role: 'assistant',
-    text: project.authorName
-      ? t('Copied the project "{title}" by {author}. You can now change it.', {
-          title: project.title,
-          author: project.authorName,
-        })
-      : t('Copied the project "{title}". You can now change it.', { title: project.title }),
-  });
-
-  const urlId = await createChatFromMessages(database, title, [userMessage, assistantMessage] as UIMessage[]);
+  const urlId = await createChatFromMessages(database, input.title, [userMessage, assistantMessage] as UIMessage[]);
   const chat = await getMessagesByUrlIdRaw(database, urlId);
 
   if (!chat) {
@@ -48,8 +36,28 @@ export async function remixSharedProject(
 
   await setSnapshot(database, chat.id, {
     chatIndex: assistantMessage.id!,
-    files: filesToSnapshotFileMap(project.files),
+    files: filesToSnapshotFileMap(input.files),
     preserveMessagesOnRestore: true,
+  });
+
+  return { urlId, id: chat.id };
+}
+
+/** Creates the chat and its snapshot, returns the new chat's urlId. */
+export async function remixSharedProject(
+  database: IDBDatabase,
+  project: Pick<SharedProject, 'title' | 'files' | 'authorName'>,
+): Promise<string> {
+  const { urlId } = await createProjectChat(database, {
+    title: remixTitle(project),
+    userText: t('Remix of "{title}"', { title: project.title }),
+    assistantText: project.authorName
+      ? t('Copied the project "{title}" by {author}. You can now change it.', {
+          title: project.title,
+          author: project.authorName,
+        })
+      : t('Copied the project "{title}". You can now change it.', { title: project.title }),
+    files: project.files,
   });
 
   return urlId;

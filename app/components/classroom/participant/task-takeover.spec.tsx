@@ -197,6 +197,24 @@ describe('task takeover into the chat (FR-17)', () => {
     expect(getTakenTask('chat-1')).toEqual({ id: 't-2', title: 'Wetter-App' });
   });
 
+  it('takes over the task after "Mit Vorlage starten" opened this chat (FR-19), once and only here', async () => {
+    sessionStorage.setItem('cmd.diy.tasks.pendingTakeover', JSON.stringify({ chatId: 'chat-new', task: TASK }));
+    chatIdStore.set('chat-other');
+
+    const { unmount } = render(<ChatHarness model={FLASH} />);
+    expect(screen.getByLabelText('Eingabe')).toHaveValue('');
+    unmount();
+
+    chatIdStore.set('chat-new');
+    render(<ChatHarness model={FLASH} />);
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Eingabe')).toHaveValue('Wetter-App\n\nBaue eine Wetter-App.\nNutze die Skizze.'),
+    );
+    expect(sessionStorage.getItem('cmd.diy.tasks.pendingTakeover')).toBeNull();
+    expect(getTakenTask('chat-new', 'room-1')).toEqual({ id: 't-2', title: 'Wetter-App' });
+  });
+
   it('ignores a task taken over in another room when the chat is shared in a new room', async () => {
     render(<ChatHarness model={FLASH} />);
     act(() => chatIdStore.set('chat-r'));

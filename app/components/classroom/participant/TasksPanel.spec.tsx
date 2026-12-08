@@ -7,8 +7,11 @@ import type { RoomTask, RoomTaskList } from '~/lib/classroom/types';
 import { setLocale } from '~/lib/i18n';
 
 const toastInfo = vi.hoisted(() => vi.fn());
+const toastError = vi.hoisted(() => vi.fn());
+const openTaskTemplate = vi.hoisted(() => vi.fn());
 
-vi.mock('react-toastify', () => ({ toast: { info: toastInfo, error: vi.fn(), success: vi.fn() } }));
+vi.mock('react-toastify', () => ({ toast: { info: toastInfo, error: toastError, success: vi.fn() } }));
+vi.mock('./task-template', () => ({ openTaskTemplate, StorageBlockedError: class extends Error {} }));
 
 function task(id: string, title: string, releasedAt: number, images: RoomTask['images'] = []): RoomTask {
   return { id, title, body: `Text zu ${title}\nZeile 2`, releasedAt, updatedAt: releasedAt, images };
@@ -155,6 +158,31 @@ describe('TasksButton (participant task panel)', () => {
 
     expect(taskTakeoverRequest.get()?.task).toMatchObject({ id: 't-1', title: 'Wetter-App' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.every(([url]) => String(url).startsWith('/api/classroom/tasks'))).toBe(true);
+  });
+
+  it('offers "Mit Vorlage starten" only for tasks with a template and opens the template workspace (FR-19)', async () => {
+    tasks = [{ ...task('t-2', 'Wetter-App', 200), hasTemplate: true }, task('t-1', 'Begrüßung', 100)];
+    openTaskTemplate.mockReset();
+    toastError.mockClear();
+    render(<TasksButton roomId="room-1" />);
+    await advance(0);
+
+    const panel = screen.getByRole('dialog', { name: 'Aufgaben' });
+    const buttons = within(panel).getAllByRole('button', { name: 'Mit Vorlage starten' });
+    expect(buttons).toHaveLength(1);
+    expect(within(panel).getAllByRole('button', { name: 'In den Chat übernehmen' })).toHaveLength(2);
+
+    openTaskTemplate.mockRejectedValueOnce(new Error('404'));
+    await act(async () => {
+      fireEvent.click(buttons[0]);
+    });
+    expect(openTaskTemplate).toHaveBeenCalledWith(expect.objectContaining({ id: 't-2', hasTemplate: true }), 'room-1');
+    expect(toastError).toHaveBeenCalledWith('Die Vorlage ließ sich nicht laden. Bitte versuch es noch einmal.');
+    expect(buttons[0]).not.toBeDisabled();
+
+    // The template itself is only loaded by the workspace helper; the panel sends nothing else.
+    expect(taskTakeoverRequest.get()).toBeNull();
     expect(fetchMock.mock.calls.every(([url]) => String(url).startsWith('/api/classroom/tasks'))).toBe(true);
   });
 

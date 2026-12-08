@@ -14,6 +14,7 @@ import {
   type RoomTasksState,
 } from './room-tasks';
 import { requestTaskTakeover } from './task-takeover';
+import { openTaskTemplate, StorageBlockedError } from './task-template';
 import { refreshClassroom } from '~/lib/classroom/store';
 import type { RoomTask } from '~/lib/classroom/types';
 import { t, useT } from '~/lib/i18n';
@@ -242,6 +243,17 @@ export function TasksButton({ roomId, pollMs = TASKS_POLL_MS }: { roomId: string
             requestTaskTakeover(task);
             setOpen(false);
           }}
+          onStartTemplate={async (task) => {
+            try {
+              await openTaskTemplate(task, roomId);
+            } catch (error) {
+              toast.error(
+                error instanceof StorageBlockedError
+                  ? t('Your browser does not allow saving projects. Turn off private mode and try again.')
+                  : t('The template could not be loaded. Please try again.'),
+              );
+            }
+          }}
         />
       )}
     </>
@@ -254,12 +266,14 @@ export function TasksDrawer({
   onClose,
   onRetry,
   onTakeover,
+  onStartTemplate,
 }: {
   state: RoomTasksState;
   autoFocus: boolean;
   onClose: () => void;
   onRetry: () => void;
   onTakeover: (task: RoomTask) => void;
+  onStartTemplate?: (task: RoomTask) => Promise<void>;
 }) {
   const tr = useT();
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -341,6 +355,7 @@ export function TasksDrawer({
                 task={task}
                 current={task.id === state.currentTaskId}
                 onTakeover={() => onTakeover(task)}
+                onStartTemplate={task.hasTemplate && onStartTemplate ? () => onStartTemplate(task) : undefined}
               />
             ))}
           </ol>
@@ -352,8 +367,19 @@ export function TasksDrawer({
   return typeof document === 'undefined' ? panel : createPortal(panel, document.body);
 }
 
-function TaskCard({ task, current, onTakeover }: { task: RoomTask; current: boolean; onTakeover: () => void }) {
+function TaskCard({
+  task,
+  current,
+  onTakeover,
+  onStartTemplate,
+}: {
+  task: RoomTask;
+  current: boolean;
+  onTakeover: () => void;
+  onStartTemplate?: () => Promise<void>;
+}) {
   const tr = useT();
+  const [starting, setStarting] = useState(false);
 
   return (
     <li
@@ -391,14 +417,30 @@ function TaskCard({ task, current, onTakeover }: { task: RoomTask; current: bool
           ))}
         </ul>
       )}
-      <button
-        type="button"
-        onClick={onTakeover}
-        className="inline-flex items-center justify-center gap-1.5 self-start rounded-md bg-bolt-elements-button-primary-background px-3 py-1.5 text-xs font-medium text-bolt-elements-button-primary-text hover:bg-bolt-elements-button-primary-backgroundHover"
-      >
-        <span className="i-ph:arrow-bend-down-left" aria-hidden="true" />
-        {tr('Take over into chat')}
-      </button>
+      <div className="flex flex-wrap gap-2">
+        {onStartTemplate && (
+          <button
+            type="button"
+            disabled={starting}
+            onClick={() => {
+              setStarting(true);
+              void onStartTemplate().finally(() => setStarting(false));
+            }}
+            className="inline-flex items-center justify-center gap-1.5 rounded-md bg-accent-500 px-3 py-1.5 text-xs font-medium text-accent-on hover:bg-accent-600 disabled:opacity-60"
+          >
+            <span className={starting ? 'i-svg-spinners:90-ring-with-bg' : 'i-ph:rocket-launch'} aria-hidden="true" />
+            {tr('Start with template')}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onTakeover}
+          className="inline-flex items-center justify-center gap-1.5 rounded-md bg-bolt-elements-button-primary-background px-3 py-1.5 text-xs font-medium text-bolt-elements-button-primary-text hover:bg-bolt-elements-button-primary-backgroundHover"
+        >
+          <span className="i-ph:arrow-bend-down-left" aria-hidden="true" />
+          {tr('Take over into chat')}
+        </button>
+      </div>
     </li>
   );
 }

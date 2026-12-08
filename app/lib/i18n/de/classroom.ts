@@ -429,6 +429,12 @@ export const deClassroom: Record<string, string> = {
   'The task is saved, but not the start template.': 'Die Aufgabe ist gespeichert, aber nicht die Startvorlage.',
   'Room created, but not all start templates could be copied. Check the tasks.':
     'Raum angelegt, aber nicht alle Startvorlagen ließen sich kopieren. Prüf die Aufgaben.',
+  'Start with template': 'Mit Vorlage starten',
+  'The template could not be loaded. Please try again.':
+    'Die Vorlage ließ sich nicht laden. Bitte versuch es noch einmal.',
+  'Start template for "{title}"': 'Startvorlage für „{title}“',
+  'Loaded the start template "{title}". You can now change it.':
+    'Die Startvorlage „{title}“ ist geladen. Du kannst sie jetzt ändern.',
 
   // Classroom: automatic error fix (FR-20)
   'Fixing automatically in {seconds} s.': 'Wird in {seconds} s automatisch behoben.',
