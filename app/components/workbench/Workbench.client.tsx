@@ -13,6 +13,7 @@ import type { ElementInfo } from './Inspector';
 import { DEFAULT_TERMINAL_SIZE, TerminalTabs } from './terminal/TerminalTabs';
 
 import { ExportChatButton } from '~/components/chat/chatExportAndImport/ExportChatButton';
+import { ShowCodeToggle, useSimpleView } from '~/components/classroom/participant/ShowCodeToggle';
 import {
   type OnChangeCallback as OnEditorChange,
   type OnScrollCallback as OnEditorScroll,
@@ -325,7 +326,11 @@ export const Workbench = memo(
     const currentDocument = useStore(workbenchStore.currentDocument);
     const unsavedFiles = useStore(workbenchStore.unsavedFiles);
     const files = useStore(workbenchStore.files);
-    const selectedView = useStore(workbenchStore.currentView);
+    const storedView = useStore(workbenchStore.currentView);
+
+    // cmd.diy: the simple view shows only the preview, without slider and terminal (FR-18).
+    const simpleView = useSimpleView();
+    const selectedView: WorkbenchViewType = simpleView ? 'preview' : storedView;
     const showTerminal = useStore(workbenchStore.showTerminal);
     const userSelectedView = useStore(workbenchStore.userSelectedView);
     const { showChat } = useStore(chatStore);
@@ -356,12 +361,12 @@ export const Workbench = memo(
      * restore the user's preference
      */
     useEffect(() => {
-      if (!userSelectedView || userSelectedView === 'preview' || selectedView !== 'preview') {
+      if (!userSelectedView || userSelectedView === 'preview' || storedView !== 'preview') {
         return;
       }
 
       workbenchStore.currentView.set(userSelectedView);
-    }, [selectedView, userSelectedView]);
+    }, [storedView, userSelectedView]);
 
     // Track which views have been loaded for lazy rendering
     useEffect(() => {
@@ -415,6 +420,11 @@ export const Workbench = memo(
       workbenchStore.currentView.set('diff');
     }, []);
 
+    const handleShowCode = useCallback(() => {
+      workbenchStore.currentView.set('code');
+      workbenchStore.toggleTerminal(true);
+    }, []);
+
     const handleSyncFiles = useCallback(async () => {
       setIsSyncing(true);
 
@@ -461,8 +471,11 @@ export const Workbench = memo(
                       }
                     }}
                   />
-                  <Slider selected={selectedView} options={localizedSliderOptions} setSelected={setSelectedView} />
+                  {!simpleView && (
+                    <Slider selected={selectedView} options={localizedSliderOptions} setSelected={setSelectedView} />
+                  )}
                   <div className="ml-auto" />
+                  <ShowCodeToggle onShowCode={handleShowCode} />
                   {selectedView === 'code' && (
                     <div className="flex overflow-y-auto">
                       {/* Export Chat Button */}
@@ -524,7 +537,13 @@ export const Workbench = memo(
                     }}
                   />
                 </div>
-                <Group orientation="vertical" className="flex-1 min-h-0">
+                <Group
+                  orientation="vertical"
+                  className={classNames('flex-1 min-h-0', {
+                    // The terminal stays mounted: the bolt shell runs the AI's commands.
+                    '[&>[data-separator]]:!hidden [&>[data-panel]:last-child]:!hidden': simpleView,
+                  })}
+                >
                   <Panel defaultSize={showTerminal ? 100 - DEFAULT_TERMINAL_SIZE : '100%'} minSize={20}>
                     <div className="relative h-full overflow-hidden">
                       <View initial={{ x: '0%' }} animate={{ x: selectedView === 'code' ? '0%' : '-100%' }}>

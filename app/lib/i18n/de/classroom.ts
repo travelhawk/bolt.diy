@@ -406,4 +406,8 @@ export const deClassroom: Record<string, string> = {
   'Message too large': 'Nachricht zu groß',
   'The chat is too large to send, often because of images. Remove images or start a new chat and take over the task again.':
     'Der Chat ist zu groß zum Senden, oft wegen Bildern. Entferne Bilder oder starte einen neuen Chat und übernimm die Aufgabe noch einmal.',
+
+  // Classroom: simple view (FR-18)
+  'Show code': 'Code anzeigen',
+  'Hide code': 'Code ausblenden',
 };

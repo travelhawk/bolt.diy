@@ -41,7 +41,7 @@ afterEach(() => {
 
 describe('simple view', () => {
   it('is on for participants by default and off outside participant mode', async () => {
-    vi.stubGlobal('localStorage', memoryStorage());
+    vi.stubGlobal('window', { localStorage: memoryStorage() });
 
     const { classroomStore, isSimpleView } = await load();
 
@@ -56,7 +56,7 @@ describe('simple view', () => {
 
   it('keeps "show code" across a reload', async () => {
     const storage = memoryStorage();
-    vi.stubGlobal('localStorage', storage);
+    vi.stubGlobal('window', { localStorage: storage });
 
     const first = await load();
     first.classroomStore.set(participant);
@@ -73,12 +73,14 @@ describe('simple view', () => {
   });
 
   it('falls back to the simple view when storage is blocked', async () => {
-    vi.stubGlobal('localStorage', {
-      getItem: () => {
-        throw new Error('blocked');
-      },
-      setItem: () => {
-        throw new Error('blocked');
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: () => {
+          throw new Error('blocked');
+        },
+        setItem: () => {
+          throw new Error('blocked');
+        },
       },
     });
 

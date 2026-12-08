@@ -10,8 +10,13 @@ import { isParticipantStore } from './store';
 export const SHOW_CODE_STORAGE_KEY = 'cmd.diy.view.showCode';
 
 function readShowCode(): boolean {
+  // Server render: no storage (and Node warns on a bare `localStorage`).
+  if (typeof window === 'undefined') {
+    return false;
+  }
+
   try {
-    return globalThis.localStorage?.getItem(SHOW_CODE_STORAGE_KEY) === '1';
+    return window.localStorage.getItem(SHOW_CODE_STORAGE_KEY) === '1';
   } catch {
     return false;
   }
@@ -33,8 +38,12 @@ export function isSimpleView(): boolean {
 export function setShowCode(show: boolean): void {
   showCodeStore.set(show);
 
+  if (typeof window === 'undefined') {
+    return;
+  }
+
   try {
-    globalThis.localStorage?.setItem(SHOW_CODE_STORAGE_KEY, show ? '1' : '0');
+    window.localStorage.setItem(SHOW_CODE_STORAGE_KEY, show ? '1' : '0');
   } catch {
     // Private mode or full storage: the choice holds until reload.
   }

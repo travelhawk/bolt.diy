@@ -46,6 +46,7 @@ const DOM_TESTS = [
   'app/components/classroom/participant/BudgetBar.spec.tsx',
   'app/components/classroom/participant/classroom-chat.spec.tsx',
   'app/components/classroom/participant/JoinForm.spec.tsx',
+  'app/components/classroom/participant/ShowCodeToggle.spec.tsx',
   'app/components/chat/UserMessage.spec.tsx',
   'app/components/chat/useSelectorMenu.spec.tsx',
   'app/components/classroom/share/ShareDialog.spec.tsx',
