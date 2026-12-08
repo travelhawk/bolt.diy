@@ -476,7 +476,8 @@ export const Workbench = memo(
                   )}
                   <div className="ml-auto" />
                   <ShowCodeToggle onShowCode={handleShowCode} />
-                  {selectedView === 'code' && (
+                  {/* cmd.diy: download and sync stay reachable in the simple view (FR-18) */}
+                  {(selectedView === 'code' || simpleView) && (
                     <div className="flex overflow-y-auto">
                       {/* Export Chat Button */}
                       <ExportChatButton exportChat={exportChat} />
