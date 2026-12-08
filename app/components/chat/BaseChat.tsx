@@ -498,6 +498,14 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
                         sendMessage?.({} as any, message);
                         clearAlert?.();
                       }}
+
+                      // cmd.diy: sending would use up and clear the draft (FR-20)
+                      hasDraft={
+                        input.trim() !== '' ||
+                        uploadedFiles.length > 0 ||
+                        imageDataList.length > 0 ||
+                        Boolean(selectedElement)
+                      }
                     />
                   )}
                   {llmErrorAlert && <LlmErrorAlert alert={llmErrorAlert} clearAlert={() => clearLlmErrorAlert?.()} />}

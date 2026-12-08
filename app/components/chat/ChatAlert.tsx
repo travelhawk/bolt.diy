@@ -8,9 +8,10 @@ interface Props {
   alert: ActionAlert;
   clearAlert: () => void;
   postMessage: (message: string) => void;
+  hasDraft?: boolean; // cmd.diy: the automatic fix waits while the input holds a draft (FR-20)
 }
 
-export default function ChatAlert({ alert, clearAlert, postMessage }: Props) {
+export default function ChatAlert({ alert, clearAlert, postMessage, hasDraft = false }: Props) {
   const t = useT();
   const { description, content, source } = alert;
 
@@ -28,7 +29,7 @@ export default function ChatAlert({ alert, clearAlert, postMessage }: Props) {
   const fixMessage = `*${isPreview ? t('Fix this preview error') : t('Fix this terminal error')}* \n\`\`\`${isPreview ? 'js' : 'sh'}\n${content}\n\`\`\`\n`;
 
   // cmd.diy: participants get the fix request sent automatically after a countdown (FR-20)
-  const autoFix = useAutoFix(alert, () => postMessage(fixMessage));
+  const autoFix = useAutoFix(alert, () => postMessage(fixMessage), hasDraft);
 
   return (
     <AnimatePresence>
