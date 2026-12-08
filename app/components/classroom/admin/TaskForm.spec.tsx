@@ -306,6 +306,12 @@ describe('TaskForm (FR-17)', () => {
     const select = await screen.findByRole('combobox', { name: 'Geteiltes Projekt als Vorlage' });
     expect(screen.getByRole('group', { name: 'Vorbereitung' })).toBeInTheDocument();
     fireEvent.change(select, { target: { value: 's-1' } });
+
+    // Removing the unsaved choice resets the picker, so the same project can be picked again.
+    fireEvent.click(screen.getByRole('button', { name: 'Vorlage entfernen' }));
+    expect(screen.getByTestId('task-template-current')).toHaveTextContent('Keine Vorlage');
+    expect(select).toHaveValue('');
+    fireEvent.change(select, { target: { value: 's-1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
 

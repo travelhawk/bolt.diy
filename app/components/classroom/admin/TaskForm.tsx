@@ -382,6 +382,7 @@ export function TaskForm({
       <TemplateField
         current={templateChoice === undefined ? (saved?.template ?? null) : templateChoice}
         changed={templateChoice !== undefined}
+        chosenShareId={templateChoice?.shareId ?? ''}
         shares={shares}
         disabled={busy}
         onLoad={() => void loadShares()}
@@ -459,6 +460,7 @@ function ImageTile({
 function TemplateField({
   current,
   changed,
+  chosenShareId,
   shares,
   disabled,
   onLoad,
@@ -467,6 +469,9 @@ function TemplateField({
 }: {
   current: { title: string } | null;
   changed: boolean;
+
+  /** Share picked but not saved yet; '' for none. */
+  chosenShareId: string;
   shares: SharesState;
   disabled: boolean;
   onLoad: () => void;
@@ -517,7 +522,7 @@ function TemplateField({
         ) : (
           <select
             aria-label={tr('Shared project as template')}
-            defaultValue=""
+            value={chosenShareId}
             disabled={disabled}
             onChange={(event) => onChoose(shares.shares.find((share) => share.id === event.target.value))}
             className={classNames(inputClass, 'h-9 rounded-md border px-2 text-sm')}
