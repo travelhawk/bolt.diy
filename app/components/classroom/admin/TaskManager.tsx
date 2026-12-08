@@ -161,6 +161,13 @@ export function TaskManager({ roomId }: { roomId: string }) {
                   </ul>
                 )}
 
+                {task.template && (
+                  <p className="flex items-center gap-1.5 text-xs text-bolt-elements-textSecondary">
+                    <span className="i-ph:package" aria-hidden="true" />
+                    {tr('Start template: {title}', { title: task.template.title })}
+                  </p>
+                )}
+
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs text-bolt-elements-textTertiary">
                     {tr('{count} shared', { count: task.shareCount })}

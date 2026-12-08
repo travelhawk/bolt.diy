@@ -413,6 +413,22 @@ export const deClassroom: Record<string, string> = {
 
   // Classroom: start template per task (FR-19)
   'Template not found.': 'Vorlage nicht gefunden.',
+  'Start template': 'Startvorlage',
+  'Start template: {title}': 'Startvorlage: {title}',
+  'No template': 'Keine Vorlage',
+  'applied when you save': 'wird beim Speichern übernommen',
+  'Remove template': 'Vorlage entfernen',
+  'Replace template': 'Vorlage ersetzen',
+  'Choose template': 'Vorlage wählen',
+  'Shared project as template': 'Geteiltes Projekt als Vorlage',
+  'Choose a shared project': 'Geteiltes Projekt wählen',
+  'No shared projects yet. Share a project in a room first.':
+    'Noch keine geteilten Projekte. Teil zuerst ein Projekt in einem Raum.',
+  'The files are copied into the task. Participants start with them and save AI costs.':
+    'Die Dateien werden in die Aufgabe kopiert. Teilnehmende starten damit und sparen KI-Kosten.',
+  'The task is saved, but not the start template.': 'Die Aufgabe ist gespeichert, aber nicht die Startvorlage.',
+  'Room created, but not all start templates could be copied. Check the tasks.':
+    'Raum angelegt, aber nicht alle Startvorlagen ließen sich kopieren. Prüf die Aufgaben.',
 
   // Classroom: automatic error fix (FR-20)
   'Fixing automatically in {seconds} s.': 'Wird in {seconds} s automatisch behoben.',

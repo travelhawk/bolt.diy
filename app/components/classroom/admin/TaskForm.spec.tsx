@@ -261,4 +261,69 @@ describe('TaskForm (FR-17)', () => {
     expect(fetchMock.mock.calls[1][0]).toBe('/api/classroom/admin/task-images/img-9');
     expect((fetchMock.mock.calls[1][1] as RequestInit).method).toBe('DELETE');
   });
+
+  it('picks a shared project of any room as start template, and removes it, on save (FR-19)', async () => {
+    const share = (id: string, title: string, roomId: string, roomName: string) => ({
+      id,
+      title,
+      roomId,
+      roomName,
+      createdAt: 1,
+      authorName: 'Mia',
+      participantId: null,
+      sizeBytes: 100,
+      url: `/s/${id}`,
+      taskId: null,
+      taskTitle: null,
+    });
+
+    const template = { title: 'Grundgerüst', sizeBytes: 100, fileCount: 2, createdAt: 1 };
+
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+
+      if (url === '/api/classroom/admin/shares') {
+        return Response.json({
+          shares: [share('s-1', 'Grundgerüst', 'prep', 'Vorbereitung'), share('s-2', 'Quiz', 'room-1', 'Abend')],
+        });
+      }
+
+      if (url === '/api/classroom/admin/tasks/task-1/template') {
+        return Response.json({ task: savedTask({ template: init?.method === 'DELETE' ? null : template }) });
+      }
+
+      return Response.json({ ok: true });
+    });
+
+    const onSaved = vi.fn();
+    const { unmount } = render(<TaskForm roomId="room-1" task={savedTask()} onSaved={onSaved} onCancel={vi.fn()} />);
+
+    expect(screen.getByTestId('task-template-current')).toHaveTextContent('Keine Vorlage');
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Vorlage wählen' }));
+
+    const select = await screen.findByRole('combobox', { name: 'Geteiltes Projekt als Vorlage' });
+    expect(screen.getByRole('group', { name: 'Vorbereitung' })).toBeInTheDocument();
+    fireEvent.change(select, { target: { value: 's-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+
+    const setCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/template'))!;
+    expect((setCall[1] as RequestInit).method).toBe('POST');
+    expect(JSON.parse(String((setCall[1] as RequestInit).body))).toEqual({ shareId: 's-1' });
+    unmount();
+
+    // Editing a task with a template: show it and remove it.
+    fetchMock.mockClear();
+    render(<TaskForm roomId="room-1" task={savedTask({ template })} onSaved={onSaved} onCancel={vi.fn()} />);
+    expect(screen.getByTestId('task-template-current')).toHaveTextContent('Grundgerüst');
+    fireEvent.click(screen.getByRole('button', { name: 'Vorlage entfernen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(2));
+
+    expect(fetchMock.mock.calls.map(([url, init]) => [String(url), (init as RequestInit).method])).toEqual([
+      ['/api/classroom/admin/tasks/task-1/template', 'DELETE'],
+    ]);
+  });
 });

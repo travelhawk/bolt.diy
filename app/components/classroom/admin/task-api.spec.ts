@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { copyTaskImages } from './task-api';
+import { copyTaskImages, copyTaskTemplates } from './task-api';
 import type { AdminTask, TaskImage } from '~/lib/classroom/types';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -88,5 +88,44 @@ describe('copyTaskImages (room duplicate, FR-17)', () => {
 
     await expect(copyTaskImages([task('a', 'old')], 'new')).resolves.toBe(0);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('copyTaskTemplates (room duplicate, FR-19)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('copies each template to the matching new task by source task id and counts failures', async () => {
+    const template = { title: 'Grundgerüst', sizeBytes: 10, fileCount: 1, createdAt: 1 };
+
+    const source = [{ ...task('src-a', 'old'), template }, task('src-b', 'old'), { ...task('src-c', 'old'), template }];
+
+    const targets = [task('new-a', 'new'), task('new-b', 'new'), task('new-c', 'new')];
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+      const url = String(input);
+
+      if (url === '/api/classroom/admin/rooms/new/tasks') {
+        return Response.json({ tasks: targets, currentTask: null, marker: 'new.1' });
+      }
+
+      if (url === '/api/classroom/admin/tasks/new-c/template') {
+        return Response.json({ error: true, code: 'too_large', message: 'Zu groß.' }, { status: 413 });
+      }
+
+      return Response.json({ task: targets[0] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(copyTaskTemplates(source, 'new')).resolves.toBe(1);
+
+    const posts = fetchMock.mock.calls
+      .filter(([, init]) => (init as RequestInit | undefined)?.method === 'POST')
+      .map(([url, init]) => [String(url), JSON.parse(String((init as RequestInit).body))]);
+    expect(posts).toEqual([
+      ['/api/classroom/admin/tasks/new-a/template', { fromTaskId: 'src-a' }],
+      ['/api/classroom/admin/tasks/new-c/template', { fromTaskId: 'src-c' }],
+    ]);
   });
 });

@@ -1,5 +1,5 @@
 import { adminRequest } from './api';
-import type { AdminTask, AdminTaskList, TaskImage } from '~/lib/classroom/types';
+import type { AdminShareSummary, AdminTask, AdminTaskList, TaskImage } from '~/lib/classroom/types';
 
 /*
  * Client calls for room tasks (FR-17), admin side. Errors are AdminApiError
@@ -87,6 +87,66 @@ export async function copyTaskImages(source: AdminTask[], targetRoomId: string):
       } catch {
         failed++;
       }
+    }
+  }
+
+  return failed;
+}
+
+/* ---------- start templates (FR-19) ---------- */
+
+/** Shared projects of all rooms, newest first: the choices for a template. */
+export async function listAllShares(): Promise<AdminShareSummary[]> {
+  return (await adminRequest<{ shares: AdminShareSummary[] }>('/api/classroom/admin/shares')).shares;
+}
+
+/** Copy the files of a shared project into the task (sets or replaces the template). */
+export async function setTaskTemplate(taskId: string, shareId: string): Promise<AdminTask> {
+  return (
+    await adminRequest<{ task: AdminTask }>(`${taskPath(taskId)}/template`, { method: 'POST', body: { shareId } })
+  ).task;
+}
+
+export async function removeTaskTemplate(taskId: string): Promise<AdminTask> {
+  return (await adminRequest<{ task: AdminTask }>(`${taskPath(taskId)}/template`, { method: 'DELETE' })).task;
+}
+
+/**
+ * Copy the templates of `source` tasks to the tasks of a new room (duplicate
+ * flow), matched by creation order. Returns the number that failed.
+ */
+export async function copyTaskTemplates(source: AdminTask[], targetRoomId: string): Promise<number> {
+  const withTemplate = source.filter((task) => task.template);
+
+  if (withTemplate.length === 0) {
+    return 0;
+  }
+
+  let targets: AdminTask[];
+
+  try {
+    targets = (await listTasks(targetRoomId)).tasks;
+  } catch {
+    return withTemplate.length;
+  }
+
+  let failed = 0;
+
+  for (const [index, task] of source.entries()) {
+    if (!task.template) {
+      continue;
+    }
+
+    try {
+      const target = targets[index];
+
+      if (!target) {
+        throw new Error('missing task');
+      }
+
+      await adminRequest(`${taskPath(target.id)}/template`, { method: 'POST', body: { fromTaskId: task.id } });
+    } catch {
+      failed++;
     }
   }
 
