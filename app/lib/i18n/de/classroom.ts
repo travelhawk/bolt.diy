@@ -410,4 +410,7 @@ export const deClassroom: Record<string, string> = {
   // Classroom: simple view (FR-18)
   'Show code': 'Code anzeigen',
   'Hide code': 'Code ausblenden',
+
+  // Classroom: automatic error fix (FR-20)
+  'Fixing automatically in {seconds} s.': 'Wird in {seconds} s automatisch behoben.',
 };

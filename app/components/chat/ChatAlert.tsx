@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
+import { AutoFixCountdown, useAutoFix } from '~/components/classroom/participant/auto-fix'; // cmd.diy: FR-20
 import { useT } from '~/lib/i18n';
 import type { ActionAlert } from '~/types/actions';
 import { classNames } from '~/utils/classNames';
@@ -23,6 +24,11 @@ export default function ChatAlert({ alert, clearAlert, postMessage }: Props) {
     : t(
         'We encountered an error while running terminal commands. Would you like Bolt to analyze and help resolve this issue?',
       );
+
+  const fixMessage = `*${isPreview ? t('Fix this preview error') : t('Fix this terminal error')}* \n\`\`\`${isPreview ? 'js' : 'sh'}\n${content}\n\`\`\`\n`;
+
+  // cmd.diy: participants get the fix request sent automatically after a countdown (FR-20)
+  const autoFix = useAutoFix(alert, () => postMessage(fixMessage));
 
   return (
     <AnimatePresence>
@@ -74,13 +80,11 @@ export default function ChatAlert({ alert, clearAlert, postMessage }: Props) {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.3 }}
             >
-              <div className={classNames(' flex gap-2')}>
+              {/* cmd.diy: countdown replaces the buttons while the automatic fix is pending (FR-20) */}
+              {autoFix.secondsLeft !== null && <AutoFixCountdown autoFix={autoFix} />}
+              <div className={classNames(autoFix.secondsLeft !== null ? 'hidden' : 'flex', 'gap-2')}>
                 <button
-                  onClick={() =>
-                    postMessage(
-                      `*${isPreview ? t('Fix this preview error') : t('Fix this terminal error')}* \n\`\`\`${isPreview ? 'js' : 'sh'}\n${content}\n\`\`\`\n`,
-                    )
-                  }
+                  onClick={() => postMessage(fixMessage)}
                   className={classNames(
                     `px-2 py-1.5 rounded-md text-sm font-medium`,
                     'bg-bolt-elements-button-primary-background',
