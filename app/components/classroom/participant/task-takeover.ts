@@ -1,7 +1,7 @@
 import { atom, type ReadableAtom } from 'nanostores';
 import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { toast } from 'react-toastify';
-import { useParticipant, type ParticipantSession } from './classroom-chat';
+import { pickRoomModel, useParticipant, type ParticipantSession } from './classroom-chat';
 import { onChatIdChange, rememberTakenTask } from './room-tasks';
 import { takePendingTakeover } from './task-template';
 import type { RoomTask, TaskImage } from '~/lib/classroom/types';
@@ -201,7 +201,13 @@ export function useClassroomTaskTakeover(bindings: ChatTakeoverBindings): void {
       taskTakeoverRequest.set(null);
 
       const current = latest.current;
-      const readsImages = modelReadsImages(current.session, current.model);
+
+      /*
+       * The chat switches to a room model in an effect. A takeover on the first render (after
+       * "Mit Vorlage starten" reloads the page) can run before that, so use the same room model here.
+       */
+      const effectiveModel = current.session ? pickRoomModel(current.session, current.model) : current.model;
+      const readsImages = modelReadsImages(current.session, effectiveModel);
 
       rememberTakenTask(
         current.chatIdStore.get(),
