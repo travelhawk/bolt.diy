@@ -3,7 +3,7 @@ import { getDb, transaction } from './db';
 import { ClassroomError, errors } from './errors';
 import { logEvent } from './log';
 import { detectTaskImageMime, TASK_LIMITS, type TaskImageMime } from '~/lib/classroom/tasks';
-import type { AdminTask, RoomTask, TaskImage, TaskStatus } from '~/lib/classroom/types';
+import type { AdminTask, RoomTask, TaskImage, TaskStatus, TaskTemplateInfo } from '~/lib/classroom/types';
 import { t } from '~/lib/i18n/t';
 
 /*
@@ -243,7 +243,45 @@ function shareCounts(roomId: string): Map<string, number> {
   return new Map(rows.map((row) => [row.task_id, Number(row.n)]));
 }
 
-function toAdminTask(row: TaskRow, images: TaskImage[], shareCount: number): AdminTask {
+/** Start template metadata per task (FR-19), without the files. */
+function templatesByTask(taskIds: string[]): Map<string, TaskTemplateInfo> {
+  const result = new Map<string, TaskTemplateInfo>();
+
+  if (taskIds.length === 0) {
+    return result;
+  }
+
+  const rows = getDb()
+    .prepare(
+      `SELECT task_id, title, size_bytes, file_count, created_at FROM task_templates
+       WHERE task_id IN (${taskIds.map(() => '?').join(', ')})`,
+    )
+    .all(...taskIds) as Array<{
+    task_id: string;
+    title: string;
+    size_bytes: number;
+    file_count: number;
+    created_at: number;
+  }>;
+
+  for (const row of rows) {
+    result.set(row.task_id, {
+      title: row.title,
+      sizeBytes: Number(row.size_bytes),
+      fileCount: Number(row.file_count),
+      createdAt: Number(row.created_at),
+    });
+  }
+
+  return result;
+}
+
+function toAdminTask(
+  row: TaskRow,
+  images: TaskImage[],
+  shareCount: number,
+  template: TaskTemplateInfo | null,
+): AdminTask {
   return {
     id: row.id,
     roomId: row.room_id,
@@ -257,6 +295,7 @@ function toAdminTask(row: TaskRow, images: TaskImage[], shareCount: number): Adm
     updatedAt: row.updated_at,
     images,
     shareCount,
+    template,
   };
 }
 
@@ -266,15 +305,25 @@ export function listAdminTasks(roomId: string): AdminTask[] {
     .prepare('SELECT * FROM tasks WHERE room_id = ? ORDER BY position, rowid')
     .all(roomId) as unknown as TaskRow[];
 
-  const images = imagesByTask(rows.map((row) => row.id));
+  const ids = rows.map((row) => row.id);
+  const images = imagesByTask(ids);
+  const templates = templatesByTask(ids);
   const counts = shareCounts(roomId);
 
-  return rows.map((row) => toAdminTask(row, images.get(row.id) ?? [], counts.get(row.id) ?? 0));
+  return rows.map((row) =>
+    toAdminTask(row, images.get(row.id) ?? [], counts.get(row.id) ?? 0, templates.get(row.id) ?? null),
+  );
 }
 
 export function getAdminTask(id: string): AdminTask {
   const row = requireTask(id);
-  return toAdminTask(row, imagesByTask([row.id]).get(row.id) ?? [], shareCounts(row.room_id).get(row.id) ?? 0);
+
+  return toAdminTask(
+    row,
+    imagesByTask([row.id]).get(row.id) ?? [],
+    shareCounts(row.room_id).get(row.id) ?? 0,
+    templatesByTask([row.id]).get(row.id) ?? null,
+  );
 }
 
 const RELEASED_ORDER = 'ORDER BY released_at DESC, position DESC, rowid DESC';
@@ -294,7 +343,9 @@ export function listReleasedTasks(roomId: string): RoomTask[] {
     .prepare(`SELECT * FROM tasks WHERE room_id = ? AND status = 'released' ${RELEASED_ORDER}`)
     .all(roomId) as unknown as TaskRow[];
 
-  const images = imagesByTask(rows.map((row) => row.id));
+  const ids = rows.map((row) => row.id);
+  const images = imagesByTask(ids);
+  const templates = templatesByTask(ids);
 
   return rows.map((row) => ({
     id: row.id,
@@ -303,6 +354,7 @@ export function listReleasedTasks(roomId: string): RoomTask[] {
     releasedAt: row.released_at ?? row.updated_at,
     updatedAt: row.updated_at,
     images: images.get(row.id) ?? [],
+    hasTemplate: templates.has(row.id),
   }));
 }
 
@@ -597,7 +649,7 @@ export function deleteTaskImage(imageId: string, now = Date.now()): void {
 }
 
 /**
- * Copy all tasks with their images into another room (FR-04 duplicate).
+ * Copy all tasks with their images and start templates into another room (FR-04 duplicate, FR-19).
  * In the copy, tasks are drafts except those released at start.
  */
 export function copyRoomTasks(fromRoomId: string, toRoomId: string, now = Date.now()): number {
@@ -642,6 +694,11 @@ export function copyRoomTasks(fromRoomId: string, toRoomId: string, now = Date.n
            SELECT ?, ?, ?, mime, size_bytes, data, ? FROM task_images WHERE id = ?`,
         ).run(randomId(16), id, toRoomId, now + index, image.id);
       });
+
+      db.prepare(
+        `INSERT INTO task_templates (task_id, room_id, title, files_gz, size_bytes, file_count, created_at)
+         SELECT ?, ?, title, files_gz, size_bytes, file_count, ? FROM task_templates WHERE task_id = ?`,
+      ).run(id, toRoomId, now, row.id);
     }
 
     bumpVersion(toRoomId);

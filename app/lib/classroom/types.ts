@@ -190,6 +190,29 @@ export interface AdminTask {
 
   /** Shared projects assigned to this task. */
   shareCount: number;
+
+  /** Start template copied from a shared project (FR-19); null = none. */
+  template?: TaskTemplateInfo | null;
+}
+
+/** Metadata of a task's start template (FR-19). The files are a copy, independent of the share. */
+export interface TaskTemplateInfo {
+  title: string;
+  sizeBytes: number;
+  fileCount: number;
+  createdAt: number;
+}
+
+/** GET /api/classroom/tasks/:id/template (participants, released tasks of the own room). */
+export interface TaskTemplateFiles {
+  title: string;
+  files: SharedFiles;
+}
+
+/** GET /api/classroom/admin/shares: shared projects of all rooms, for picking a template (FR-19). */
+export interface AdminShareSummary extends ShareSummary {
+  roomId: string;
+  roomName: string;
 }
 
 /** A released task as participants see it. */
@@ -200,6 +223,9 @@ export interface RoomTask {
   releasedAt: number;
   updatedAt: number;
   images: TaskImage[];
+
+  /** The task has a start template (FR-19). */
+  hasTemplate?: boolean;
 }
 
 /** GET /api/classroom/admin/rooms/:id/tasks */

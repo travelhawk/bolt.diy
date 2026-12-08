@@ -406,4 +406,36 @@ export const deClassroom: Record<string, string> = {
   'Message too large': 'Nachricht zu groß',
   'The chat is too large to send, often because of images. Remove images or start a new chat and take over the task again.':
     'Der Chat ist zu groß zum Senden, oft wegen Bildern. Entferne Bilder oder starte einen neuen Chat und übernimm die Aufgabe noch einmal.',
+
+  // Classroom: simple view (FR-18)
+  'Show code': 'Code anzeigen',
+  'Hide code': 'Code ausblenden',
+
+  // Classroom: start template per task (FR-19)
+  'Template not found.': 'Vorlage nicht gefunden.',
+  'Start template': 'Startvorlage',
+  'Start template: {title}': 'Startvorlage: {title}',
+  'No template': 'Keine Vorlage',
+  'applied when you save': 'wird beim Speichern übernommen',
+  'Remove template': 'Vorlage entfernen',
+  'Replace template': 'Vorlage ersetzen',
+  'Choose template': 'Vorlage wählen',
+  'Shared project as template': 'Geteiltes Projekt als Vorlage',
+  'Choose a shared project': 'Geteiltes Projekt wählen',
+  'No shared projects yet. Share a project in a room first.':
+    'Noch keine geteilten Projekte. Teil zuerst ein Projekt in einem Raum.',
+  'The files are copied into the task. Participants start with them and save AI costs.':
+    'Die Dateien werden in die Aufgabe kopiert. Teilnehmende starten damit und sparen KI-Kosten.',
+  'The task is saved, but not the start template.': 'Die Aufgabe ist gespeichert, aber nicht die Startvorlage.',
+  'Room created, but not all start templates could be copied. Check the tasks.':
+    'Raum angelegt, aber nicht alle Startvorlagen ließen sich kopieren. Prüf die Aufgaben.',
+  'Start with template': 'Mit Vorlage starten',
+  'The template could not be loaded. Please try again.':
+    'Die Vorlage ließ sich nicht laden. Bitte versuch es noch einmal.',
+  'Start template for "{title}"': 'Startvorlage für „{title}“',
+  'Loaded the start template "{title}". You can now change it.':
+    'Die Startvorlage „{title}“ ist geladen. Du kannst sie jetzt ändern.',
+
+  // Classroom: automatic error fix (FR-20)
+  'Fixing automatically in {seconds} s.': 'Wird in {seconds} s automatisch behoben.',
 };

@@ -84,6 +84,7 @@ export default [
   { file: 'routes/api.classroom.admin.rooms.$id.usage.ts', path: '/api/classroom/admin/rooms/:id/usage' },
   { file: 'routes/api.classroom.admin.rooms.$id.shares.ts', path: '/api/classroom/admin/rooms/:id/shares' },
   { file: 'routes/api.classroom.admin.rooms.$id.join.ts', path: '/api/classroom/admin/rooms/:id/join' },
+  { file: 'routes/api.classroom.admin.shares.ts', path: '/api/classroom/admin/shares' },
   { file: 'routes/api.classroom.admin.shares.$id.ts', path: '/api/classroom/admin/shares/:id' },
 
   // Code-Raum (classroom) room tasks (FR-17)
@@ -95,4 +96,8 @@ export default [
   { file: 'routes/api.classroom.admin.tasks.$id.withdraw.ts', path: '/api/classroom/admin/tasks/:id/withdraw' },
   { file: 'routes/api.classroom.admin.tasks.$id.images.ts', path: '/api/classroom/admin/tasks/:id/images' },
   { file: 'routes/api.classroom.admin.task-images.$id.ts', path: '/api/classroom/admin/task-images/:id' },
+
+  // Code-Raum (classroom) task templates (FR-19)
+  { file: 'routes/api.classroom.tasks.$id.template.ts', path: '/api/classroom/tasks/:id/template' },
+  { file: 'routes/api.classroom.admin.tasks.$id.template.ts', path: '/api/classroom/admin/tasks/:id/template' },
 ] satisfies RouteConfig;

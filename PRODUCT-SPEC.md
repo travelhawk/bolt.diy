@@ -1,7 +1,7 @@
 # cmd.diy (bolt.diy Kurs-Edition) — Product Specification
 
-- Version: 1.1 (FR-17 Aufgaben ergänzt am 07.12.2026)
-- Datum: 2026-12-07
+- Version: 1.2 (FR-18 bis FR-20 für Einsteiger ergänzt am 08.12.2026)
+- Datum: 2026-12-08
 - Status: **Approved for implementation**
 - Basis: Fork `travelhawk/bolt.diy`, Branch `feat/self-host-no-cloudflare`. Ein eigenes Repo folgt später.
 - Name: "cmd.diy" (festgelegt am 06.12.2026, vorher Arbeitsname "Code-Raum").
@@ -41,6 +41,7 @@
 - Teilen per öffentlichem Link, Ansicht nur zum Lesen, Remix
 - Raum-Galerie mit Vollbild-Ansicht
 - Aufgaben mit Text und Bildern, die die Leitung vorbereitet und im Termin freigibt
+- Einfache Ansicht für Teilnehmende, Startvorlagen pro Aufgabe und automatische Fehlerbehebung (FR-18 bis FR-20)
 - Verbrauchsübersicht für Admins
 - Automatische Löschung nach Frist
 - Deutsche Oberfläche und deutsche KI-Antworten als Standard, Englisch als Reserve
@@ -56,6 +57,7 @@
 - Kommerzielle Nutzung, zum Beispiel bezahlte Schulungen oder Kundenprojekte
 - Garantie, dass der lokale Betrieb in jedem WLAN funktioniert
 - Musterlösungen, Abgaben mit Bewertung, Timer pro Aufgabe und Abstimmungen
+- Visuelles Bearbeiten durch Klick auf ein Element in der Vorschau (zurückgestellt am 08.12.2026)
 
 ## Nutzerwege und UX
 
@@ -284,6 +286,54 @@ Akzeptanz:
 - Die Beamer-Ansicht zeigt die aktuelle Aufgabe mit Bild. Ohne freigegebene Aufgabe zeigt sie nur QR-Code und Passwort.
 - Nach dem Löschen eines Raums liefern seine Aufgabenbilder "nicht gefunden".
 
+### FR-18 Einfache Ansicht (Muss)
+
+Ziel: Teilnehmende bauen Apps, ohne Code verstehen zu müssen. Der Code bleibt erreichbar.
+
+- Im Kursraum startet der Editor für Teilnehmende in der **einfachen Ansicht**: Chat und Vorschau. Code-Editor, Änderungen (Diff) und Terminal sind ausgeblendet.
+- Ein Knopf "Code anzeigen" im Kopf des Arbeitsbereichs schaltet die volle Ansicht ein, "Code ausblenden" wieder aus. Die Wahl bleibt im Browser gespeichert.
+- In der einfachen Ansicht wechselt der Arbeitsbereich nicht zum Code, während die KI schreibt. Er zeigt die Vorschau, sobald sie läuft.
+- Download, Teilen, Deploy und alle anderen Funktionen bleiben erreichbar.
+- Außerhalb des Kursmodus ändert sich nichts.
+
+Akzeptanz:
+
+- **Gegeben** eine Person tritt zum ersten Mal einem Raum bei, **wenn** die KI ein Projekt erzeugt, **dann** sieht sie Chat und Vorschau, aber keinen Code-Editor und kein Terminal.
+- **Gegeben** die einfache Ansicht, **wenn** die Person "Code anzeigen" klickt, **dann** sieht sie Code, Änderungen und Terminal wie in bolt.diy. Nach dem Neuladen bleibt die volle Ansicht.
+
+### FR-19 Startvorlage pro Aufgabe (Muss)
+
+Ziel: Teilnehmende starten eine Aufgabe mit einem fertigen Grundgerüst statt bei null. Das spart KI-Kosten und Fehlversuche.
+
+- Die Leitung kann einer Aufgabe ein geteiltes Projekt als Startvorlage zuordnen. Sie wählt es aus den geteilten Projekten aller Räume. So kann sie eine Vorlage in einem eigenen Vorbereitungsraum bauen und teilen.
+- Beim Zuordnen werden die Dateien in die Aufgabe kopiert. Wird das geteilte Projekt später gelöscht oder läuft ab, bleibt die Vorlage erhalten. Die Leitung kann die Vorlage entfernen oder ersetzen.
+- Für die Größe gilt dieselbe Grenze wie für ein geteiltes Projekt (FR-11).
+- "Duplizieren" eines Raums übernimmt die Vorlagen der Aufgaben.
+- Teilnehmende sehen bei einer freigegebenen Aufgabe mit Vorlage den Knopf "Mit Vorlage starten". Er legt einen neuen Arbeitsbereich mit den Dateien an, öffnet ihn und startet die Vorschau. Die Aufgabe gilt als übernommen (FR-17): Titel, Text und Bilder stehen im Eingabefeld, nichts wird gesendet.
+- Das Starten mit Vorlage kostet keine KI-Tokens.
+- Nur Raum-Mitglieder mit gültiger Sitzung bekommen die Vorlage, und nur für freigegebene Aufgaben. Entwürfe und geteilte Links zeigen keine Vorlage.
+
+Akzeptanz:
+
+- **Gegeben** eine freigegebene Aufgabe mit Vorlage, **wenn** eine Person "Mit Vorlage starten" klickt, **dann** öffnet sich ein neuer Arbeitsbereich mit den Dateien der Vorlage, die Vorschau startet, der Aufgabentext steht im Eingabefeld, und das Budget der Person ist unverändert.
+- **Gegeben** eine Aufgabe mit Vorlage, **wenn** die Leitung das geteilte Ursprungsprojekt löscht, **dann** funktioniert "Mit Vorlage starten" weiter.
+- Die Vorlage eines Entwurfs liefert für Teilnehmende "nicht gefunden", auch über die API.
+
+### FR-20 Fehler automatisch beheben (Muss)
+
+Ziel: Einsteiger bleiben nicht an Fehlermeldungen hängen, die sie nicht verstehen.
+
+- Im Kursmodus gilt: Zeigt die Vorschau oder das Terminal einen Fehler und die KI antwortet gerade nicht, schickt cmd.diy nach 5 Sekunden die Bitte um Behebung mit der Fehlermeldung an die KI. Ein Hinweis zeigt den Countdown und "Abbrechen".
+- Höchstens 2 automatische Versuche hintereinander. Der Zähler beginnt neu, wenn die Person selbst eine Nachricht sendet. Danach erscheint der normale Hinweis mit Knopf.
+- Die Anfragen laufen normal über die Budgets (FR-09). Ist das Budget aufgebraucht, wird nichts automatisch gesendet.
+- Außerhalb des Kursmodus bleibt der Hinweis wie in bolt.diy, ohne automatisches Senden.
+
+Akzeptanz:
+
+- **Gegeben** eine Vorschau wirft einen Fehler, **wenn** die Person nichts tut, **dann** geht nach 5 Sekunden eine Anfrage mit der Fehlermeldung an die KI.
+- **Gegeben** der Countdown läuft, **wenn** die Person "Abbrechen" klickt, **dann** wird nichts gesendet.
+- **Gegeben** zwei automatische Versuche ohne eigene Nachricht dazwischen, **wenn** ein dritter Fehler kommt, **dann** wird nichts automatisch gesendet.
+
 ## Querschnitts- und nicht-funktionale Anforderungen
 
 - **NFR-01 Sicherheit:** Gateway-Key, Admin-Passwort und Raum-Passwörter liegen nur auf dem Server. Passwörter werden nicht im Klartext gespeichert. Admin- und Raum-APIs prüfen die Sitzung auf dem Server. Login und Beitritt sind gegen Durchprobieren gebremst. Geteilte Projekte laufen in der Vorschau isoliert und haben keinen Zugriff auf Sitzungen der Plattform.
@@ -311,6 +361,7 @@ Akzeptanz:
 - Die Oberfläche ist Deutsch mit Englisch als Reserve. Der höhere Merge-Aufwand ist akzeptiert.
 - Die Arbeit startet im Fork `travelhawk/bolt.diy`.
 - Aufgaben (FR-17): vorbereiten und im Termin freigeben, Bilder bis 3 MB, Zuordnung geteilter Projekte zur Aufgabe (bestätigt am 07.12.2026).
+- Einsteiger (FR-18 bis FR-20): einfache Ansicht, Startvorlagen aus geteilten Projekten, automatische Fehlerbehebung mit höchstens 2 Versuchen. Visuelles Bearbeiten per Klick ist zurückgestellt (bestätigt am 08.12.2026).
 
 **An den Coding-Agenten delegiert (mit Leitplanken)**
 

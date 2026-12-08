@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { FilesStore } from './files';
 import type { ArtifactState } from './workbench';
 import { WorkbenchStore } from './workbench';
+import { classroomStore } from '~/lib/classroom/store';
+import type { ClassroomMe } from '~/lib/classroom/types';
 import type { ActionCallbackData } from '~/lib/runtime/message-parser';
 
 vi.mock('~/lib/persistence', () => ({ description: atom(undefined) }));
@@ -244,5 +246,26 @@ describe('WorkbenchStore chat lifecycle', () => {
     expect(store.currentView.get()).toBe('preview');
     expect(runAction).toHaveBeenCalled();
     expect(abortAllActions).not.toHaveBeenCalled();
+  });
+
+  it('does not switch to Code while the AI writes in the simple view (FR-18)', async () => {
+    const store = new WorkbenchStore();
+    const action = { type: 'file' as const, filePath: 'src/App.tsx', content: 'export default function App() {}' };
+    store.artifacts.setKey('incoming', {
+      runner: { actions: map({ file: action }), runAction: vi.fn(async () => undefined) },
+    } as unknown as ArtifactState);
+    store.currentView.set('preview');
+    classroomStore.set({ mode: 'participant' } as ClassroomMe);
+
+    try {
+      await store._runAction({ artifactId: 'incoming', messageId: 'message', actionId: 'file', action }, true);
+      expect(store.currentView.get()).toBe('preview');
+
+      classroomStore.set(null);
+      await store._runAction({ artifactId: 'incoming', messageId: 'message', actionId: 'file', action }, true);
+      expect(store.currentView.get()).toBe('code');
+    } finally {
+      classroomStore.set(null);
+    }
   });
 });

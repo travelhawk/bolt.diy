@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { cardClass, FieldError, inputClass, primaryButtonClass } from './AdminUi';
 import { AdminApiError, errorMessage } from './api';
-import { createTask, deleteTaskImage, updateTask, uploadTaskImage } from './task-api';
+import {
+  createTask,
+  deleteTaskImage,
+  listAllShares,
+  removeTaskTemplate,
+  setTaskTemplate,
+  updateTask,
+  uploadTaskImage,
+} from './task-api';
 import {
   charCount,
   checkTaskImage,
@@ -15,7 +23,7 @@ import { Button } from '~/components/ui/Button';
 import { Input } from '~/components/ui/Input';
 import { Label } from '~/components/ui/Label';
 import { TASK_IMAGE_MIMES, TASK_LIMITS } from '~/lib/classroom/tasks';
-import type { AdminTask, TaskImage } from '~/lib/classroom/types';
+import type { AdminShareSummary, AdminTask, TaskImage } from '~/lib/classroom/types';
 import { t, useT } from '~/lib/i18n';
 import { classNames } from '~/utils/classNames';
 
@@ -26,6 +34,15 @@ interface PendingImage {
 }
 
 let pendingKey = 0;
+
+/* Start template change on save (FR-19): a share id to copy, or null to remove. */
+type TemplateChoice = { shareId: string; title: string } | null | undefined;
+
+type SharesState =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; shares: AdminShareSummary[] };
 
 function createPreview(file: File): string {
   return typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : '';
@@ -64,6 +81,8 @@ export function TaskForm({
   const [images, setImages] = useState<TaskImage[]>(task?.images ?? []);
   const [removed, setRemoved] = useState<string[]>([]);
   const [pending, setPending] = useState<PendingImage[]>([]);
+  const [templateChoice, setTemplateChoice] = useState<TemplateChoice>(undefined);
+  const [shares, setShares] = useState<SharesState>({ status: 'idle' });
   const fileInput = useRef<HTMLInputElement>(null);
   const pendingRef = useRef(pending);
   pendingRef.current = pending;
@@ -113,6 +132,17 @@ export function TaskForm({
     }
   }
 
+  /* The share list is loaded only when the leader wants to pick a template. */
+  async function loadShares() {
+    setShares({ status: 'loading' });
+
+    try {
+      setShares({ status: 'ready', shares: await listAllShares() });
+    } catch (error) {
+      setShares({ status: 'error', message: errorMessage(error) });
+    }
+  }
+
   function removeExisting(image: TaskImage) {
     setImages((current) => current.filter((entry) => entry.id !== image.id));
     setRemoved((current) => [...current, image.id]);
@@ -151,7 +181,8 @@ export function TaskForm({
      * "Released at start" releases the task right away. With new images it is
      * switched on only after they are saved, so nobody sees it without them.
      */
-    const deferStart = input.startReleased && pending.length > 0 && !current?.startReleased;
+    const deferStart =
+      input.startReleased && (pending.length > 0 || Boolean(templateChoice)) && !current?.startReleased;
 
     try {
       if (!current) {
@@ -208,6 +239,21 @@ export function TaskForm({
       setFormError(t('The task is saved, but not all images. Check the images and save again.'));
 
       return;
+    }
+
+    if (templateChoice !== undefined) {
+      try {
+        current = templateChoice
+          ? await setTaskTemplate(current.id, templateChoice.shareId)
+          : await removeTaskTemplate(current.id);
+        setSaved(current);
+        setTemplateChoice(undefined);
+      } catch (error) {
+        setBusy(false);
+        setFormError(`${t('The task is saved, but not the start template.')} ${errorMessage(error)}`);
+
+        return;
+      }
     }
 
     if (deferStart) {
@@ -333,6 +379,17 @@ export function TaskForm({
         <FieldError id="task-images-error" message={errors.images} />
       </div>
 
+      <TemplateField
+        current={templateChoice === undefined ? (saved?.template ?? null) : templateChoice}
+        changed={templateChoice !== undefined}
+        chosenShareId={templateChoice?.shareId ?? ''}
+        shares={shares}
+        disabled={busy}
+        onLoad={() => void loadShares()}
+        onChoose={(share) => setTemplateChoice(share ? { shareId: share.id, title: share.title } : undefined)}
+        onRemove={() => setTemplateChoice(saved?.template ? null : undefined)}
+      />
+
       <label className="flex items-start gap-2 text-sm">
         <input
           type="checkbox"
@@ -393,5 +450,98 @@ function ImageTile({
         <span className="i-ph:x text-sm" aria-hidden="true" />
       </button>
     </li>
+  );
+}
+
+/**
+ * Start template (FR-19): pick a shared project of any room; its files are
+ * copied into the task on save. Shows the current template and removes it.
+ */
+function TemplateField({
+  current,
+  changed,
+  chosenShareId,
+  shares,
+  disabled,
+  onLoad,
+  onChoose,
+  onRemove,
+}: {
+  current: { title: string } | null;
+  changed: boolean;
+
+  /** Share picked but not saved yet; '' for none. */
+  chosenShareId: string;
+  shares: SharesState;
+  disabled: boolean;
+  onLoad: () => void;
+  onChoose: (share: AdminShareSummary | undefined) => void;
+  onRemove: () => void;
+}) {
+  const tr = useT();
+  const rooms = new Map<string, { name: string; shares: AdminShareSummary[] }>();
+
+  if (shares.status === 'ready') {
+    for (const share of shares.shares) {
+      const room = rooms.get(share.roomId) ?? { name: share.roomName, shares: [] };
+      room.shares.push(share);
+      rooms.set(share.roomId, room);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-sm font-medium">{tr('Start template')}</span>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span data-testid="task-template-current" className="text-bolt-elements-textSecondary">
+          {current ? current.title : tr('No template')}
+          {changed && ` (${tr('applied when you save')})`}
+        </span>
+        {current && (
+          <Button type="button" size="sm" variant="outline" onClick={onRemove} disabled={disabled}>
+            {tr('Remove template')}
+          </Button>
+        )}
+        {shares.status === 'idle' && (
+          <Button type="button" size="sm" variant="outline" onClick={onLoad} disabled={disabled}>
+            {current ? tr('Replace template') : tr('Choose template')}
+          </Button>
+        )}
+      </div>
+      {shares.status === 'loading' && (
+        <p role="status" className="text-xs text-bolt-elements-textSecondary">
+          {tr('Loading…')}
+        </p>
+      )}
+      {shares.status === 'error' && <FieldError id="task-template-error" message={shares.message} />}
+      {shares.status === 'ready' &&
+        (shares.shares.length === 0 ? (
+          <p className="text-xs text-bolt-elements-textSecondary">
+            {tr('No shared projects yet. Share a project in a room first.')}
+          </p>
+        ) : (
+          <select
+            aria-label={tr('Shared project as template')}
+            value={chosenShareId}
+            disabled={disabled}
+            onChange={(event) => onChoose(shares.shares.find((share) => share.id === event.target.value))}
+            className={classNames(inputClass, 'h-9 rounded-md border px-2 text-sm')}
+          >
+            <option value="">{tr('Choose a shared project')}</option>
+            {[...rooms].map(([roomId, room]) => (
+              <optgroup key={roomId} label={room.name}>
+                {room.shares.map((share) => (
+                  <option key={share.id} value={share.id}>
+                    {share.authorName ? `${share.title} (${share.authorName})` : share.title}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        ))}
+      <p className="text-xs text-bolt-elements-textSecondary">
+        {tr('The files are copied into the task. Participants start with them and save AI costs.')}
+      </p>
+    </div>
   );
 }

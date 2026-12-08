@@ -5,7 +5,7 @@ import { AdminShell, ErrorState, LoadingState } from './AdminUi';
 import { RoomForm } from './RoomForm';
 import { adminRequest, errorMessage } from './api';
 import { duplicateToForm, emptyRoomForm, formToPayload, type RoomFormValues } from './room-form';
-import { copyTaskImages, listTasks } from './task-api';
+import { copyTaskImages, copyTaskTemplates, listTasks } from './task-api';
 import { useAdminRoom } from './useAdminRoom';
 import type { AdminRoom, AdminTask } from '~/lib/classroom/types';
 import { t, useT } from '~/lib/i18n';
@@ -14,7 +14,7 @@ import { t, useT } from '~/lib/i18n';
  * /admin/rooms/new and /admin/rooms/new?from=<id> (duplicate). A duplicate
  * copies all settings except password, link and data (FR-04); the server
  * creates a new password and slug. The source tasks are copied with their
- * images (FR-17): drafts stay drafts, "released at start" ones are released.
+ * images (FR-17) and start templates (FR-19): drafts stay drafts, "released at start" ones are released.
  */
 export function RoomCreate({ fromId }: { fromId?: string }) {
   const tr = useT();
@@ -36,6 +36,10 @@ export function RoomCreate({ fromId }: { fromId?: string }) {
 
     if (tasks.length > 0 && (await copyTaskImages(tasks, room.id)) > 0) {
       toast.error(t('Room created, but not all task images could be copied. Check the tasks.'));
+    }
+
+    if (tasks.length > 0 && (await copyTaskTemplates(tasks, room.id)) > 0) {
+      toast.error(t('Room created, but not all start templates could be copied. Check the tasks.'));
     }
 
     const own = values.password.trim();
