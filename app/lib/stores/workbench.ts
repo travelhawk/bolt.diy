@@ -4,6 +4,7 @@ import { FilesStore, type FileMap } from './files';
 import { PreviewsStore } from './previews';
 import { TerminalStore } from './terminal';
 import type { EditorDocument, ScrollPosition } from '~/components/editor/codemirror/CodeMirrorEditor';
+import { isSimpleView } from '~/lib/classroom/simple-view';
 import { description } from '~/lib/persistence';
 import { ActionRunner } from '~/lib/runtime/action-runner';
 import type { ActionCallbackData, ArtifactCallbackData } from '~/lib/runtime/message-parser';
@@ -849,7 +850,8 @@ export class WorkbenchStore {
         this.setSelectedFile(fullPath);
       }
 
-      if (this.currentView.value !== 'code' && this.userSelectedView.get() === undefined) {
+      // cmd.diy: the simple view keeps the preview while the AI writes (FR-18).
+      if (this.currentView.value !== 'code' && this.userSelectedView.get() === undefined && !isSimpleView()) {
         this.currentView.set('code');
       }
 
