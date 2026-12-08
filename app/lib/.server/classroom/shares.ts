@@ -4,7 +4,7 @@ import { getDb } from './db';
 import { ClassroomError, errors } from './errors';
 import { logEvent, logWarn } from './log';
 import { findRoomTaskId } from './tasks';
-import type { SharedFiles, SharedProject, ShareSummary } from '~/lib/classroom/types';
+import type { AdminShareSummary, SharedFiles, SharedProject, ShareSummary } from '~/lib/classroom/types';
 import { t } from '~/lib/i18n/t';
 
 /*
@@ -290,6 +290,36 @@ export function listRoomShares(
     url: shareUrl(row.id, origin, publicUrl),
     taskId: row.task_id ?? null,
     taskTitle: row.task_title ?? null,
+  }));
+}
+
+/** Shares of all rooms, newest first, without files: the leader picks a task template from them (FR-19). */
+export function listAllShares(origin: string, publicUrl?: string): AdminShareSummary[] {
+  const rows = getDb()
+    .prepare(
+      `SELECT s.id, s.room_id, s.participant_id, s.title, s.size_bytes, s.created_at, s.task_id,
+         p.name AS author_name, r.slug AS room_slug, r.name AS room_name, t.title AS task_title
+       FROM shares s
+       JOIN rooms r ON r.id = s.room_id
+       LEFT JOIN participants p ON p.id = s.participant_id
+       LEFT JOIN tasks t ON t.id = s.task_id
+       WHERE s.deleted_at IS NULL
+       ORDER BY s.created_at DESC, s.rowid DESC`,
+    )
+    .all() as unknown as Array<ShareRow & { room_name: string }>;
+
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    createdAt: row.created_at,
+    authorName: row.author_name ?? AUTHOR_FALLBACK,
+    participantId: row.participant_id,
+    sizeBytes: row.size_bytes,
+    url: shareUrl(row.id, origin, publicUrl),
+    taskId: row.task_id ?? null,
+    taskTitle: row.task_title ?? null,
+    roomId: row.room_id,
+    roomName: row.room_name,
   }));
 }
 

@@ -411,6 +411,9 @@ export const deClassroom: Record<string, string> = {
   'Show code': 'Code anzeigen',
   'Hide code': 'Code ausblenden',
 
+  // Classroom: start template per task (FR-19)
+  'Template not found.': 'Vorlage nicht gefunden.',
+
   // Classroom: automatic error fix (FR-20)
   'Fixing automatically in {seconds} s.': 'Wird in {seconds} s automatisch behoben.',
 };

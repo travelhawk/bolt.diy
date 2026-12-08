@@ -145,6 +145,23 @@ export const MIGRATIONS: string[] = [
 
   ALTER TABLE rooms ADD COLUMN tasks_version INTEGER NOT NULL DEFAULT 0;
   `,
+
+  /*
+   * v3: start template per task (FR-19). A gzipped copy of a shared
+   * project's files, so it survives when the share is deleted or expires.
+   */
+  `
+  CREATE TABLE task_templates (
+    task_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+    room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    files_gz BLOB NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    file_count INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX task_templates_room ON task_templates(room_id);
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

@@ -6,16 +6,20 @@ import * as adminRoom from './api.classroom.admin.rooms.$id';
 import * as adminRoomDuplicate from './api.classroom.admin.rooms.$id.duplicate';
 import * as adminRoomShares from './api.classroom.admin.rooms.$id.shares';
 import * as adminRoomTasks from './api.classroom.admin.rooms.$id.tasks';
+import * as adminShares from './api.classroom.admin.shares';
+import * as adminShareDelete from './api.classroom.admin.shares.$id';
 import * as adminTaskImage from './api.classroom.admin.task-images.$id';
 import * as adminTask from './api.classroom.admin.tasks.$id';
 import * as adminTaskImages from './api.classroom.admin.tasks.$id.images';
 import * as adminTaskRelease from './api.classroom.admin.tasks.$id.release';
+import * as adminTaskTemplate from './api.classroom.admin.tasks.$id.template';
 import * as adminTaskWithdraw from './api.classroom.admin.tasks.$id.withdraw';
 import * as join from './api.classroom.join';
 import * as share from './api.classroom.share';
 import * as shareGet from './api.classroom.share.$id';
 import * as taskImage from './api.classroom.task-images.$id';
 import * as tasks from './api.classroom.tasks';
+import * as taskTemplate from './api.classroom.tasks.$id.template';
 import { JPEG, PNG, TEST_ADMIN_PASSWORD, useClassroomTestEnv, WEBP } from '~/lib/.server/classroom/test-helpers';
 import { TASK_LIMITS } from '~/lib/classroom/tasks';
 import routes from '~/routes';
@@ -45,6 +49,10 @@ const MODULES: Record<string, RouteModule> = {
   'routes/api.classroom.share.$id.ts': shareGet,
   'routes/api.classroom.tasks.ts': tasks,
   'routes/api.classroom.task-images.$id.ts': taskImage,
+  'routes/api.classroom.admin.shares.ts': adminShares,
+  'routes/api.classroom.admin.shares.$id.ts': adminShareDelete,
+  'routes/api.classroom.admin.tasks.$id.template.ts': adminTaskTemplate,
+  'routes/api.classroom.tasks.$id.template.ts': taskTemplate,
 };
 
 const manifest = routes.filter((route) => route.file in MODULES);
@@ -519,5 +527,147 @@ describe('classroom tasks API (FR-17)', () => {
     expect((await admin.call('DELETE', `/api/classroom/admin/rooms/${room.id}`)).status).toBe(200);
     expect((await admin.call('GET', image.url)).status).toBe(404);
     expect((await admin.call('GET', copied.body.tasks[0].images[0].url)).status).toBe(200);
+  });
+
+  describe('start templates (FR-19)', () => {
+    const TEMPLATE_FILES = {
+      'package.json': { content: '{"scripts":{"dev":"vite"}}', isBinary: false },
+      'src/main.js': { content: 'console.log(1)', isBinary: false },
+    };
+
+    async function prepRoomShare(admin: Client) {
+      const prep = await createRoom(admin, { name: 'Vorbereitung' });
+      const author = await participant(prep, 'Mia', '198.51.100.20');
+      const shared = await author.call('POST', '/api/classroom/share', { title: 'Grundgerüst', files: TEMPLATE_FILES });
+      expect(shared.status).toBe(201);
+
+      return shared.body.id as string;
+    }
+
+    it('copies a share of another room as template; only members get it for released tasks', async () => {
+      const admin = await adminClient();
+      const shareId = await prepRoomShare(admin);
+      const room = await createRoom(admin);
+      const other = await createRoom(admin, { name: 'Fremder Raum' });
+      const anna = await participant(room, 'Anna');
+      const ben = await participant(other, 'Ben', '198.51.100.8');
+
+      const picker = await admin.call('GET', '/api/classroom/admin/shares');
+      expect(picker.body.shares).toEqual([expect.objectContaining({ id: shareId, roomName: 'Vorbereitung' })]);
+      expect(picker.body.shares[0]).not.toHaveProperty('files');
+
+      const task = await createTask(admin, room.id, { title: 'Mit Vorlage' });
+      const set = await admin.call('POST', `/api/classroom/admin/tasks/${task.id}/template`, { shareId });
+      expect(set.status).toBe(200);
+      expect(set.body.task.template).toMatchObject({
+        title: 'Grundgerüst',
+        fileCount: 2,
+        sizeBytes: expect.any(Number),
+      });
+
+      const url = `/api/classroom/tasks/${task.id}/template`;
+
+      // Draft: not found, also for members.
+      const draft = await anna.call('GET', url);
+      expect(draft.status).toBe(404);
+      expect(draft.body).toMatchObject({ code: 'template_not_found', message: 'Vorlage nicht gefunden.' });
+
+      await admin.call('POST', `/api/classroom/admin/tasks/${task.id}/release`);
+
+      const list = await anna.call('GET', '/api/classroom/tasks');
+      expect(list.body.tasks[0]).toMatchObject({ id: task.id, hasTemplate: true });
+
+      const ok = await anna.call('GET', url);
+      expect(ok.status).toBe(200);
+      expect(ok.body).toEqual({ title: 'Grundgerüst', files: TEMPLATE_FILES });
+      expect(ok.headers.get('cache-control')).toBe('private, no-store');
+
+      expect((await ben.call('GET', url)).status).toBe(404);
+      expect((await new Client().call('GET', url)).status).toBe(401);
+
+      // Participants cannot set or remove templates, and cannot list all shares.
+      expect((await anna.call('POST', `/api/classroom/admin/tasks/${task.id}/template`, { shareId })).status).toBe(401);
+      expect((await anna.call('DELETE', `/api/classroom/admin/tasks/${task.id}/template`)).status).toBe(401);
+      expect((await anna.call('GET', '/api/classroom/admin/shares')).status).toBe(401);
+
+      await admin.call('POST', `/api/classroom/admin/tasks/${task.id}/withdraw`);
+      expect((await anna.call('GET', url)).status).toBe(404);
+    });
+
+    it('keeps the template when the share is deleted; replace, remove and the size limit work', async () => {
+      const admin = await adminClient();
+      const shareId = await prepRoomShare(admin);
+      const room = await createRoom(admin);
+      const anna = await participant(room, 'Anna');
+      const task = await createTask(admin, room.id, { title: 'Start', startReleased: true });
+      const templatePath = `/api/classroom/admin/tasks/${task.id}/template`;
+
+      await admin.call('POST', templatePath, { shareId });
+      expect((await admin.call('DELETE', `/api/classroom/admin/shares/${shareId}`)).status).toBe(200);
+
+      const afterDelete = await anna.call('GET', `/api/classroom/tasks/${task.id}/template`);
+      expect(afterDelete.status).toBe(200);
+      expect(afterDelete.body.files).toEqual(TEMPLATE_FILES);
+
+      // The deleted share cannot be assigned again; the template stays.
+      const gone = await admin.call('POST', templatePath, { shareId });
+      expect(gone.status).toBe(404);
+      expect(gone.body.message).toBe('Geteiltes Projekt nicht gefunden.');
+
+      const replacement = await anna.call('POST', '/api/classroom/share', { title: 'Neu', files: FILES });
+      const replaced = await admin.call('POST', templatePath, { shareId: replacement.body.id });
+      expect(replaced.body.task.template).toMatchObject({ title: 'Neu', fileCount: 1 });
+      expect((await anna.call('GET', `/api/classroom/tasks/${task.id}/template`)).body.files).toEqual(FILES);
+
+      const removed = await admin.call('DELETE', templatePath);
+      expect(removed.body.task.template).toBeNull();
+      expect((await anna.call('GET', `/api/classroom/tasks/${task.id}/template`)).status).toBe(404);
+      expect((await anna.call('GET', '/api/classroom/tasks')).body.tasks[0].hasTemplate).toBe(false);
+
+      // Same limit as sharing: a share above the current limit is rejected.
+      process.env.SHARE_MAX_BYTES = '10';
+
+      try {
+        const tooLarge = await admin.call('POST', templatePath, { shareId: replacement.body.id });
+        expect(tooLarge.status).toBe(413);
+      } finally {
+        delete process.env.SHARE_MAX_BYTES;
+      }
+    });
+
+    it('duplicating a room copies the templates, on the server and via fromTaskId', async () => {
+      const admin = await adminClient();
+      const shareId = await prepRoomShare(admin);
+      const room = await createRoom(admin);
+      const task = await createTask(admin, room.id, { title: 'Start', startReleased: true });
+      await admin.call('POST', `/api/classroom/admin/tasks/${task.id}/template`, { shareId });
+
+      const copy = await admin.call('POST', `/api/classroom/admin/rooms/${room.id}/duplicate`);
+      const copied = await admin.call('GET', `/api/classroom/admin/rooms/${copy.body.room.id}/tasks`);
+      expect(copied.body.tasks[0].template).toMatchObject({ title: 'Grundgerüst', fileCount: 2 });
+
+      // Client-side duplicate: the new task copies the template of the source task.
+      const target = await createRoom(admin, { name: 'Kopie per Formular' });
+      const targetTask = await createTask(admin, target.id, { title: 'Start', startReleased: true });
+
+      const fromTask = await admin.call('POST', `/api/classroom/admin/tasks/${targetTask.id}/template`, {
+        fromTaskId: task.id,
+      });
+      expect(fromTask.body.task.template).toMatchObject({ title: 'Grundgerüst', fileCount: 2 });
+
+      const noTemplate = await createTask(admin, target.id, { title: 'Ohne' });
+
+      const missing = await admin.call('POST', `/api/classroom/admin/tasks/${targetTask.id}/template`, {
+        fromTaskId: noTemplate.id,
+      });
+      expect(missing.status).toBe(404);
+
+      // Deleting the source room leaves the copies intact.
+      await admin.call('DELETE', `/api/classroom/admin/rooms/${room.id}`);
+
+      const ben = await participant(target, 'Ben', '198.51.100.8');
+      const files = await ben.call('GET', `/api/classroom/tasks/${targetTask.id}/template`);
+      expect(files.body.files).toEqual(TEMPLATE_FILES);
+    });
   });
 });
