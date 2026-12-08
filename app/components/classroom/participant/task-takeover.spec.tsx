@@ -158,6 +158,17 @@ describe('task takeover into the chat (FR-17)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('uses the room model the chat will switch to when the model is not initialized yet (stale cookie)', async () => {
+    sessionStorage.setItem('cmd.diy.tasks.pendingTakeover', JSON.stringify({ chatId: 'chat-tpl', task: TASK }));
+    chatIdStore.set('chat-tpl');
+
+    // A stale cookie model outside the room; the room default (Sonnet) reads images.
+    render(<ChatHarness model="openai/gpt-old" />);
+
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(2));
+    expect(toastInfo).not.toHaveBeenCalled();
+  });
+
   it('attaches the images when the room model has unknown image support, like the server', async () => {
     classroomStore.set(participantSession({ models: [{ id: SONNET, label: 'Sonnet', description: '' }] }));
     render(<ChatHarness model={SONNET} />);
